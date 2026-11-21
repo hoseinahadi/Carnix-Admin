@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Users,
   Tag,
@@ -1804,15 +1804,30 @@ function ImageLibrary({
 
 function ProductCatalogTable({
   rows,
+  categories,
+  categoryLoading,
+  categoryError,
+  onRetryCategories,
+  vehicleOptions,
+  vehicleLoading,
+  onSaved,
   onEdit,
   onDetails,
   onDelete,
 }: {
   rows: AnyRecord[];
+  categories: CategoryOption[];
+  categoryLoading: boolean;
+  categoryError: string;
+  onRetryCategories: () => void;
+  vehicleOptions: VehicleModelOption[];
+  vehicleLoading: boolean;
+  onSaved: () => void;
   onEdit: (row: AnyRecord) => void;
   onDetails: (row: AnyRecord) => void;
   onDelete: (row: AnyRecord) => void;
 }) {
+  const [quickEditId, setQuickEditId] = useState<number | null>(null);
   return (
     <div className="table-wrap catalog-table-wrap">
       <table className="catalog-table">
@@ -1830,7 +1845,8 @@ function ProductCatalogTable({
         </thead>
         <tbody>
           {rows.map((row) => (
-            <tr key={row.productId}>
+            <Fragment key={row.productId}>
+            <tr>
               <td>
                 <button
                   className="catalog-product"
@@ -1890,6 +1906,14 @@ function ProductCatalogTable({
               <td>
                 <div className="catalog-actions">
                   <button
+                    onClick={() => setQuickEditId((current) => current === Number(row.productId) ? null : Number(row.productId))}
+                    aria-label={`ویرایش سریع ${row.productName}`}
+                    title={quickEditId === Number(row.productId) ? "بستن ویرایش سریع" : "ویرایش سریع دسته، خودرو و عکس"}
+                    aria-expanded={quickEditId === Number(row.productId)}
+                  >
+                    <SlidersHorizontal size={18} />
+                  </button>
+                  <button
                     onClick={() => onEdit(row)}
                     aria-label={`ویرایش ${row.productName}`}
                     title="ویرایش"
@@ -1914,11 +1938,129 @@ function ProductCatalogTable({
                 </div>
               </td>
             </tr>
+            {quickEditId === Number(row.productId) && (
+              <tr className="catalog-inline-edit-row">
+                <td colSpan={8}>
+                  <InlineProductQuickEditor
+                    row={row}
+                    categories={categories}
+                    categoryLoading={categoryLoading}
+                    categoryError={categoryError}
+                    onRetryCategories={onRetryCategories}
+                    vehicleOptions={vehicleOptions}
+                    vehicleLoading={vehicleLoading}
+                    onCancel={() => setQuickEditId(null)}
+                    onSaved={() => { setQuickEditId(null); onSaved(); }}
+                  />
+                </td>
+              </tr>
+            )}
+            </Fragment>
           ))}
         </tbody>
       </table>
     </div>
   );
+}
+
+function InlineProductQuickEditor({
+  row, categories, categoryLoading, categoryError, onRetryCategories,
+  vehicleOptions, vehicleLoading, onCancel, onSaved,
+}: {
+  row: AnyRecord;
+  categories: CategoryOption[];
+  categoryLoading: boolean;
+  categoryError: string;
+  onRetryCategories: () => void;
+  vehicleOptions: VehicleModelOption[];
+  vehicleLoading: boolean;
+  onCancel: () => void;
+  onSaved: () => void;
+}) {
+  const { show } = useToast();
+  const [loading, setLoading] = useState(true);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [record, setRecord] = useState<AnyRecord>({});
+  const [categoryId, setCategoryId] = useState(Number(row.categoryId) || 0);
+  const [vehicleIds, setVehicleIds] = useState<number[]>([]);
+  const [image, setImage] = useState<File | null>(null);
+  const [preview, setPreview] = useState("");
+
+  useEffect(() => {
+    let active = true;
+    setLoading(true);
+    setError("");
+    setRecord({});
+    api(`api/Product/${row.productId}`)
+      .then((response) => {
+        if (!active) return;
+        const data = unwrapData(response) || {};
+        setRecord(data);
+        setCategoryId(Number(norm(data, "categoryId") ?? row.categoryId) || 0);
+        const related = norm(data, "vehicleModels") ?? norm(data, "vehicleModelsDto") ?? norm(data, "VehicleModels") ?? [];
+        setVehicleIds(Array.isArray(related) ? related.map((item: AnyRecord) => Number(norm(item, "vehicleModelId") ?? norm(item, "modelId"))).filter((id: number) => id > 0) : []);
+      })
+      .catch((cause) => setError(cause instanceof Error ? cause.message : "دریافت اطلاعات محصول ناموفق بود."))
+      .finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
+  }, [row.productId, row.categoryId]);
+
+  useEffect(() => {
+    if (!image) { setPreview(""); return; }
+    const url = URL.createObjectURL(image);
+    setPreview(url);
+    return () => URL.revokeObjectURL(url);
+  }, [image]);
+
+  const save = async () => {
+    if (!categoryId) { show("دسته‌بندی محصول را انتخاب کنید.", "error"); return; }
+    setBusy(true); setError("");
+    try {
+      const body: AnyRecord = { ...record };
+      // Some API builds serialize DTO properties in PascalCase. Remove that
+      // collection first so the updated compatibility list is sent only once.
+      delete body.VehicleModels;
+      delete body.vehicleModels;
+      Object.assign(body, {
+        productId: Number(row.productId),
+        categoryId,
+        vehicleModels: vehicleIds.map((id) => {
+          const option = vehicleOptions.find((item) => item.id === id);
+          return { vehicleModelId: id, vehicleModelName: option?.name ?? "", vehicleMakeName: option?.makeName ?? "" };
+        }),
+      });
+      await api(`api/Product/${row.productId}`, { method: "PUT", body });
+      if (image) {
+        const url = await uploadProductImage(image, row.productId);
+        const existing = await fetchProductImages(row.productId);
+        const isMain = existing.length === 0;
+        await api("api/product-images/create", { method: "POST", body: {
+          productId: Number(row.productId), imageUrl: url, title: image.name,
+          altText: image.name, isMain, displayOrder: existing.length,
+          imageType: isMain ? "Main" : "Gallery",
+        }});
+      }
+      show("دسته‌بندی و خودروهای سازگار ذخیره شد.", "ok");
+      onSaved();
+    } catch (cause) {
+      const message = cause instanceof Error ? cause.message : "ذخیره تغییرات ناموفق بود.";
+      setError(message); show(message, "error");
+    } finally { setBusy(false); }
+  };
+
+  return <section className="catalog-inline-editor" aria-busy={loading || busy}>
+    <header><div><b>ویرایش سریع محصول</b><small>{row.productName || row.name} · کد {row.productCode || "—"}</small></div><button type="button" className="ghost" onClick={onCancel}>بستن <X size={15}/></button></header>
+    {loading ? <p>در حال دریافت اطلاعات کامل محصول…</p> : error && !record.productId && !record.ProductId ? <div className="category-load-error">{error}</div> : <>
+      <div className="catalog-inline-editor-grid">
+        <CategorySelect value={categoryId} categories={categories} loading={categoryLoading} error={categoryError} onRetry={onRetryCategories} onChange={setCategoryId}/>
+        <ProductVehicleModelPicker options={vehicleOptions} selected={vehicleIds} loading={vehicleLoading} onChange={setVehicleIds}/>
+        <label className="catalog-inline-image"><span>افزودن تصویر محصول (اختیاری)</span><input type="file" accept="image/jpeg,image/png,image/webp,image/avif" onChange={(event) => setImage(event.target.files?.[0] ?? null)}/>{preview && <img src={preview} alt="پیش‌نمایش تصویر جدید"/>}{record.imageUrl && !preview && <small>تصویر فعلی: {String(record.imageUrl).split("/").pop()}</small>}</label>
+      </div>
+      {error && <div className="category-load-error">{error}</div>}
+      <footer><button type="button" className="ghost" disabled={busy} onClick={onCancel}>انصراف</button><button type="button" className="primary" disabled={busy || loading} onClick={() => void save()}>{busy ? "در حال ذخیره…" : "ذخیره تغییرات"}</button></footer>
+    </>}
+  </section>;
 }
 
 function format(value: any, render?: string) {
@@ -2690,26 +2832,35 @@ export function ResourceManager({ config }: { config: ResourceConfig }) {
     if (config.key !== "products") return;
     let active = true;
     setVehicleModelsLoading(true);
+    // GetModelsAsync maps VehicleModel.VehicleModelId to ModelId in the
+    // legacy VehicleGenerationDto. This endpoint includes every model, even
+    // models without trims; trims/details would silently omit those models.
     api("api/vehicles/models")
       .then((response) => {
         if (!active) return;
-        const options = unwrapList(response)
-          .map((item: AnyRecord) => ({
-            id: Number(
-              norm(item, "modelId") ??
-                norm(item, "vehicleModelId") ??
-                norm(item, "vehicleGenerationId"),
-            ),
-            name: String(norm(item, "name") ?? ""),
-            makeName: String(
-              norm(item, "makeName") ?? norm(item, "vehicleMakeName") ?? "",
-            ),
-          }))
-          .filter((item: VehicleModelOption) => item.id > 0 && item.name);
-        setVehicleModelOptions(options);
+        const byModelId = new Map<number, VehicleModelOption>();
+        for (const item of unwrapList(response)) {
+          const id = Number(norm(item, "modelId"));
+          const name = String(norm(item, "name") ?? "").trim();
+          if (id > 0 && name && !byModelId.has(id))
+            byModelId.set(id, {
+              id,
+              name,
+              makeName: String(norm(item, "makeName") ?? "").trim(),
+            });
+        }
+        setVehicleModelOptions([...byModelId.values()]);
       })
-      .catch(() => {
-        if (active) setVehicleModelOptions([]);
+      .catch((cause) => {
+        if (active) {
+          setVehicleModelOptions([]);
+          show(
+            cause instanceof Error
+              ? `دریافت مدل‌های خودروی قابل اتصال به محصول ناموفق بود: ${cause.message}`
+              : "دریافت مدل‌های خودروی قابل اتصال به محصول ناموفق بود.",
+            "error",
+          );
+        }
       })
       .finally(() => {
         if (active) setVehicleModelsLoading(false);
@@ -2717,7 +2868,7 @@ export function ResourceManager({ config }: { config: ResourceConfig }) {
     return () => {
       active = false;
     };
-  }, [config.key]);
+  }, [config.key, show]);
   useEffect(() => {
     if (config.key === "featureOptions" || config.key === "categoryFeatures")
       void loadFeatures();
@@ -4115,6 +4266,13 @@ export function ResourceManager({ config }: { config: ResourceConfig }) {
         ) : config.key === "products" ? (
           <ProductCatalogTable
             rows={visibleRows}
+            categories={categories}
+            categoryLoading={categoryLoading}
+            categoryError={categoryError}
+            onRetryCategories={() => void loadCategories()}
+            vehicleOptions={vehicleModelOptions}
+            vehicleLoading={vehicleModelsLoading}
+            onSaved={() => void load()}
             onEdit={(row) => void openEdit(row)}
             onDetails={(row) => void openDetails(row)}
             onDelete={(row) => void remove(row)}
@@ -4458,6 +4616,44 @@ export function ResourceManager({ config }: { config: ResourceConfig }) {
                             </div>
                           </section>
                         ))}
+                      {editing && (
+                        <section className="product-editor-section product-editor-section-quick-links">
+                          <header>
+                            <b>دسته، خودرو و تصویر</b>
+                            <small>
+                              این موارد را همین‌جا ویرایش کنید؛ با دکمهٔ ذخیرهٔ محصول ثبت می‌شوند.
+                            </small>
+                          </header>
+                          <ProductVehicleModelPicker
+                            options={vehicleModelOptions}
+                            selected={vehicleModelIds}
+                            loading={vehicleModelsLoading}
+                            onChange={setVehicleModelIds}
+                          />
+                          <div className="product-add-image product-inline-image">
+                            <div className="form-section-heading">
+                              <div>
+                                <b>افزودن تصویر</b>
+                                <span>
+                                  تصویر فعلی حفظ می‌شود؛ تصویر تازه به گالری اضافه خواهد شد.
+                                </span>
+                              </div>
+                            </div>
+                            <Field
+                              f={{
+                                key: "imageUrl",
+                                label: "انتخاب تصویر",
+                                type: "image",
+                              } as FieldDef}
+                              value=""
+                              preview={previews.imageUrl}
+                              file={files.imageUrl}
+                              onChange={() => undefined}
+                              onFileChange={(file) => onFileChange("imageUrl", file)}
+                            />
+                          </div>
+                        </section>
+                      )}
                     </div>
                   ) : (
                     <div className="form-grid">
