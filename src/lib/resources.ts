@@ -33,7 +33,7 @@ export const resources:Record<string,ResourceConfig> = {
 export const navGroups = [
  {title:'نمای کلی',items:[['dashboard','داشبورد']]},
  {title:'کاتالوگ',items:[['products','مرکز کاتالوگ']]},
- {title:'قیمت‌گذاری',items:[['isaco-sync','همگام‌سازی ایساکو'],['priceHistory','تاریخچه قیمت']]},
+ {title:'قیمت‌گذاری',items:[['isaco-sync','همگام‌سازی ایساکو'],['supplier-prices','قیمت تأمین‌کننده‌ها'],['priceHistory','تاریخچه قیمت']]},
  {title:'فروش و پشتیبانی',items:[['orders','عملیات فروش'],['productDiscounts','کمپین‌های فروش']]},
  {title:'انبار',items:[['inventory','مرکز انبار']]},
  {title:'کاربران و دسترسی',items:[['users','کاربران'],['roles','نقش و دسترسی']]},

@@ -1,0 +1,17 @@
+.workspace { display: grid; gap: 1.25rem; }
+.hero, .panel { padding: clamp(1rem, 3vw, 2rem); border: 1px solid #e6e2ef; border-radius: 1.25rem; background: #fff; color: #242038; }
+.hero { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 1rem; background: linear-gradient(120deg, #f8f2ff, #f5f8ff); }
+.hero h1 { margin: 0 0 .45rem; font-size: clamp(1.35rem, 3vw, 2rem); }
+.hero p, .panel p { line-height: 1.9; margin: 0; color: #5e566f; }
+.upload { position: relative; display: inline-flex; align-items: center; gap: .55rem; padding: .8rem 1rem; border-radius: .75rem; background: #63488b; color: white; cursor: pointer; }
+.upload:focus-within { outline: 2px solid #372348; outline-offset: 3px; }
+.upload input { position: absolute; inset: 0; width: 100%; opacity: 0; cursor: pointer; }
+.toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 1rem; margin-bottom: 1rem; }
+.toolbar small { display: block; overflow-wrap: anywhere; color: #625974; }
+.toolbar input[type="search"] { flex: 1 1 14rem; min-width: 0; padding: .65rem; border: 1px solid #ded7ea; border-radius: .65rem; background: white; color: inherit; }
+.scroll { overflow-x: auto; }
+.scroll table { width: 100%; min-width: 46rem; border-collapse: collapse; text-align: right; }
+.scroll th, .scroll td { padding: .85rem .65rem; border-bottom: 1px solid #eeeaf4; }
+.scroll th { background: #f7f4fb; }
+.status { display: inline-block; padding: .2rem .55rem; border-radius: 1rem; background: #f0e9fa; color: #493562; }
+.error { color: #972b39; }

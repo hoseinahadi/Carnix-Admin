@@ -75,6 +75,7 @@ const icons: Record<string, LucideIcon> = {
   vehiclesModels: CarFront,
   'api-center': Activity,
   'isaco-sync': CircleDollarSign,
+  'supplier-prices': CircleDollarSign,
 };
 
 type NavGroup = (typeof navGroups)[number];
