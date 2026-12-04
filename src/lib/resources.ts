@@ -38,7 +38,7 @@ export const navGroups = [
  {title:'انبار',items:[['inventory','مرکز انبار']]},
  {title:'کاربران و دسترسی',items:[['users','کاربران'],['roles','نقش و دسترسی']]},
  {title:'محتوا',items:[['contents','محتوا و تعامل']]},
- {title:'خودرو',items:[['vehiclesMakes','کاتالوگ خودرو']]},
+ {title:'خودرو',items:[['vehiclesMakes','کاتالوگ خودرو'],['diagnostic-ai','هوش مصنوعی عیب‌یابی']]},
  {title:'تنظیمات',items:[['shippingMethods','ارسال و پرداخت'],['api-center','ابزارهای سیستم']]}
  ] as const;
 // Test

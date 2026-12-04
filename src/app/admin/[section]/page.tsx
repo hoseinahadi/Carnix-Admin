@@ -16,6 +16,7 @@ import { CampaignWorkspace } from '@/components/CampaignWorkspace';
 import { ContentWorkspace } from '@/components/ContentWorkspace';
 import { InventoryManagementWorkspace } from '@/components/InventoryManagementWorkspace';
 import { CatalogWorkspace } from '@/components/CatalogWorkspace';
+import { DiagnosticAiWorkspace } from '@/components/DiagnosticAiWorkspace';
 import { SupplierPricesWorkspace } from '@/components/SupplierPricesWorkspace';
 import { IsacoSyncWorkspace } from '@/components/IsacoSyncWorkspace';
 
@@ -34,6 +35,7 @@ export default function Page() {
   if (section === 'productDiscounts' || section === 'bundles') return <CampaignWorkspace section={section}/>;
   if (section === 'contents' || section === 'reviews') return <ContentWorkspace section={section}/>;
   if (section === 'shippingMethods' || section === 'paymentMethods') return withWorkspace(<CommerceSettingsWorkspace />);
+  if (section === 'diagnostic-ai') return <DiagnosticAiWorkspace />;
   if (section === 'supplier-prices') return <SupplierPricesWorkspace />;
   if (section === 'isaco-sync') return <IsacoSyncWorkspace />;
   if (section === 'vehiclesMakes' || section === 'vehiclesModels') return withWorkspace(<VehicleCatalogWorkspace />);
