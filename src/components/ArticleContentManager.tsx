@@ -1,17 +1,18 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
-import { api, unwrapList } from '@/lib/api';
+import { api, API_BASE, unwrapList } from '@/lib/api';
 import { useToast } from './Toast';
 import {CatalogDropdown} from './CatalogDropdown';
 
 type EditorForm = {
   contentTypeId: string; contentTemplateId: string; title: string; body: string; slug: string;
-  pageTitle: string; metaDescription: string; metaKeywords: string; canonicalUrl: string; blocks: string;
+  pageTitle: string; metaDescription: string; metaKeywords: string; canonicalUrl: string; blocks: string; coverUrl: string;
 };
-const emptyForm: EditorForm = { contentTypeId: '', contentTemplateId: '', title: '', body: '', slug: '', pageTitle: '', metaDescription: '', metaKeywords: '', canonicalUrl: '', blocks: '[]' };
+const emptyForm: EditorForm = { contentTypeId: '', contentTemplateId: '', title: '', body: '', slug: '', pageTitle: '', metaDescription: '', metaKeywords: '', canonicalUrl: '', blocks: '[]', coverUrl: '' };
 const field = (obj: any, name: string) => obj?.[name] ?? obj?.[name[0].toUpperCase() + name.slice(1)];
 const envelopeData = (value: any) => field(value, 'mainResults') ?? field(value, 'data') ?? field(value, 'result') ?? value;
+const isCover = (block: any) => field(block, 'blockName') === 'article-cover';
 const toForm = (value: any): EditorForm => {
   const seo = field(value, 'seoMetadata') || {};
   const blocks = field(value, 'blocks') || [];
@@ -20,7 +21,8 @@ const toForm = (value: any): EditorForm => {
     title: field(value, 'title') || '', body: field(value, 'body') || '', slug: field(seo, 'slug') || '',
     pageTitle: field(seo, 'pageTitle') || '', metaDescription: field(seo, 'metaDescription') || '',
     metaKeywords: field(seo, 'metaKeywords') || '', canonicalUrl: field(seo, 'canonicalUrl') || '',
-    blocks: JSON.stringify(blocks, null, 2),
+    coverUrl: field(blocks.find(isCover), 'blockContent') || '',
+    blocks: JSON.stringify(blocks.filter((block: any) => !isCover(block)), null, 2),
   };
 };
 
@@ -42,6 +44,7 @@ export function ArticleContentManager() {
   const [editingId, setEditingId] = useState<number | null>(null);
   const [activeTab, setActiveTab] = useState<'article' | 'seo' | 'blocks'>('article');
   const [form, setForm] = useState<EditorForm>(emptyForm);
+  const [uploadingCover, setUploadingCover] = useState(false);
   const [saving, setSaving] = useState(false);
   const [savedAt, setSavedAt] = useState('');
   const [loadingEditor, setLoadingEditor] = useState(false);
@@ -56,7 +59,7 @@ export function ArticleContentManager() {
   useEffect(() => { void load(); }, [status, page]);
 
   const updateForm = (key: keyof EditorForm, value: string) => setForm((current) => ({ ...current, [key]: value }));
-  const closeEditor = () => { if (saving) return; setEditorOpen(false); setEditingId(null); setForm(emptyForm); setActiveTab('article'); };
+  const closeEditor = () => { if (saving || uploadingCover) return; setEditorOpen(false); setEditingId(null); setForm(emptyForm); setActiveTab('article'); };
   const startCreate = () => { setEditingId(null); setForm(emptyForm); setActiveTab('article'); setEditorOpen(true); };
   const startEdit = async (row: any) => {
     const id = Number(field(row, 'dynamicContentId') ?? field(row, 'id'));
@@ -68,6 +71,18 @@ export function ArticleContentManager() {
       setForm(toForm(data));
     } catch (error: any) { show(error.message || 'دریافت اطلاعات مقاله ناموفق بود.', 'error'); setEditorOpen(false); setEditingId(null); }
     finally { setLoadingEditor(false); }
+  };
+
+  const uploadCover = async (file: File) => {
+    setUploadingCover(true);
+    try {
+      const formData = new FormData();
+      formData.append('file', file);
+      const result = await api<{ imageUrl: string }>('api/ContentManager/article-cover', { method: 'POST', formData });
+      updateForm('coverUrl', result.imageUrl);
+    } catch (error) {
+      show(error instanceof Error ? error.message : 'بارگذاری تصویر ناموفق بود.', 'error');
+    } finally { setUploadingCover(false); }
   };
 
   const save = async () => {
@@ -82,6 +97,14 @@ export function ArticleContentManager() {
     try { blocks = JSON.parse(form.blocks || '[]'); if (!Array.isArray(blocks)) throw new Error(); }
     catch { show('ساختار بلوک‌ها باید یک آرایه JSON معتبر باشد.', 'error'); setActiveTab('blocks'); return; }
 
+    const coverUrl = form.coverUrl.trim();
+    if (coverUrl && !coverUrl.startsWith('/uploads/articles/') && !/^https:\/\/[^\s]+$/i.test(coverUrl)) {
+      show('آدرس تصویر باید یک لینک HTTPS معتبر باشد.', 'error');
+      setActiveTab('article');
+      return;
+    }
+    blocks = blocks.filter(block => !isCover(block));
+    if (coverUrl) blocks.push({ blockName: 'article-cover', blockContent: coverUrl, orderIndex: 0 });
     setSaving(true);
     const body = {
       contentTypeId: typeId, contentTemplateId: templateId, title: form.title.trim(), body: form.body,
@@ -122,12 +145,16 @@ export function ArticleContentManager() {
       <nav className="content-editor-tabs" role="tablist" aria-label="بخش‌های فرم"><button type="button" role="tab" aria-selected={activeTab === 'article'} className={activeTab === 'article' ? 'active' : ''} onClick={() => setActiveTab('article')}><span>۱</span> متن مقاله</button><button type="button" role="tab" aria-selected={activeTab === 'seo'} className={activeTab === 'seo' ? 'active' : ''} onClick={() => setActiveTab('seo')}><span>۲</span> آدرس و سئو</button><button type="button" role="tab" aria-selected={activeTab === 'blocks'} className={activeTab === 'blocks' ? 'active' : ''} onClick={() => setActiveTab('blocks')}><span>۳</span> بلوک‌های پیشرفته</button></nav>
       <div className="content-editor-body">
         {loadingEditor ? <div className="content-editor-loading"><i/><span>در حال دریافت اطلاعات مقاله…</span></div> : <>
-          {activeTab === 'article' && <div className="content-form-panel"><div className="content-form-intro"><b>محتوا و ساختار</b><span>فیلدهای ستاره‌دار برای ذخیره الزامی هستند.</span></div><div className="content-form-grid"><label><span>عنوان مقاله <b>*</b></span><input autoFocus value={form.title} onChange={(event) => updateForm('title', event.target.value)} placeholder="عنوان روشن و توصیفی وارد کنید" /></label><CatalogDropdown label="نوع محتوا *" value={form.contentTypeId} placeholder="انتخاب نوع محتوا" searchable options={types.map((type)=>({value:String(type.id),label:type.name + (types.filter((item)=>item.name===type.name).length>1 ? ` · ${type.id}` : '')}))} onChange={(value)=>{updateForm('contentTypeId',value);updateForm('contentTemplateId','');}} /><CatalogDropdown label="قالب مقاله *" value={form.contentTemplateId} placeholder="انتخاب قالب" searchable options={templates.filter((template)=>String(template.contentTypeId)===form.contentTypeId).map((template)=>({value:String(template.id),label:template.name}))} onChange={(value)=>updateForm('contentTemplateId',value)} />{optionsError && <div className="content-form-wide"><span>{optionsError}</span><button className="ghost" onClick={()=>void loadOptions()}>تلاش مجدد</button></div>}<label className="content-form-wide"><span>متن مقاله <b>*</b></span><textarea className="content-body-input" value={form.body} onChange={(event) => updateForm('body', event.target.value)} placeholder="متن مقاله را بنویسید…"/><small>{form.body.length.toLocaleString('fa-IR')} نویسه</small></label></div></div>}
+          {activeTab === 'article' && <div className="content-form-panel"><div className="content-form-intro"><b>محتوا و ساختار</b><span>فیلدهای ستاره‌دار برای ذخیره الزامی هستند.</span></div><div className="content-form-grid"><label><span>عنوان مقاله <b>*</b></span><input autoFocus value={form.title} onChange={(event) => updateForm('title', event.target.value)} placeholder="عنوان روشن و توصیفی وارد کنید" /></label><CatalogDropdown label="نوع محتوا *" value={form.contentTypeId} placeholder="انتخاب نوع محتوا" searchable options={types.map((type)=>({value:String(type.id),label:type.name + (types.filter((item)=>item.name===type.name).length>1 ? ` · ${type.id}` : '')}))} onChange={(value)=>{updateForm('contentTypeId',value);updateForm('contentTemplateId','');}} /><CatalogDropdown label="قالب مقاله *" value={form.contentTemplateId} placeholder="انتخاب قالب" searchable options={templates.filter((template)=>String(template.contentTypeId)===form.contentTypeId).map((template)=>({value:String(template.id),label:template.name}))} onChange={(value)=>updateForm('contentTemplateId',value)} />{optionsError && <div className="content-form-wide"><span>{optionsError}</span><button className="ghost" onClick={()=>void loadOptions()}>تلاش مجدد</button></div>}<label className="content-form-wide"><span>تصویر شاخص مقاله</span><input type="text" dir="ltr" value={form.coverUrl} onChange={(event) => updateForm('coverUrl', event.target.value)} placeholder="https://example.com/cover.jpg" /><small>لینک تصویر را وارد کنید یا فایل را از بخش پایین بارگذاری کنید.</small></label><div className="content-form-wide"><label>بارگذاری تصویر شاخص <input type="file" accept="image/jpeg,image/png,image/webp" disabled={saving || uploadingCover} onChange={(event) => {
+            const file = event.currentTarget.files?.[0];
+            event.currentTarget.value = '';
+            if (file) void uploadCover(file);
+          }} /></label>{uploadingCover && <span role="status">در حال بارگذاری…</span>}{form.coverUrl && <><img src={form.coverUrl.startsWith('/') ? API_BASE + form.coverUrl : form.coverUrl} width={160} alt="پیش‌نمایش تصویر شاخص" /><button type="button" className="ghost" disabled={saving || uploadingCover} onClick={() => updateForm('coverUrl', '')}>حذف تصویر</button></>}</div><label className="content-form-wide"><span>متن مقاله <b>*</b></span><textarea className="content-body-input" value={form.body} onChange={(event) => updateForm('body', event.target.value)} placeholder="متن مقاله را بنویسید…"/><small>{form.body.length.toLocaleString('fa-IR')} نویسه</small></label></div></div>}
           {activeTab === 'seo' && <div className="content-form-panel"><div className="content-form-intro"><b>آدرس و بهینه‌سازی جست‌وجو</b><span>Slug در آدرس صفحه استفاده می‌شود و باید یکتا باشد.</span></div><div className="content-form-grid"><label><span>آدرس مقاله (Slug) <b>*</b></span><input dir="ltr" value={form.slug} onChange={(event) => updateForm('slug', event.target.value)} placeholder="example-article"/><small>فقط آدرس یکتا را وارد کنید، بدون دامنه سایت.</small></label><label><span>عنوان صفحه</span><input value={form.pageTitle} onChange={(event) => updateForm('pageTitle', event.target.value)} placeholder={form.title || 'عنوانی که در نتایج جست‌وجو نمایش داده می‌شود'}/></label><label className="content-form-wide"><span>توضیحات متا</span><textarea rows={4} maxLength={320} value={form.metaDescription} onChange={(event) => updateForm('metaDescription', event.target.value)} placeholder="خلاصه‌ای کوتاه و دقیق برای نتیجه جست‌وجو"/><small>{form.metaDescription.length.toLocaleString('fa-IR')} از ۳۲۰ نویسه</small></label><label className="content-form-wide"><span>کلیدواژه‌ها</span><input value={form.metaKeywords} onChange={(event) => updateForm('metaKeywords', event.target.value)} placeholder="آموزش خودرو، نگهداری، قطعات"/></label><label className="content-form-wide"><span>آدرس canonical</span><input dir="ltr" value={form.canonicalUrl} onChange={(event) => updateForm('canonicalUrl', event.target.value)} placeholder="https://example.com/article"/></label></div></div>}
           {activeTab === 'blocks' && <div className="content-form-panel"><div className="content-form-intro"><b>بلوک‌های سفارشی</b><span>برای مقاله ساده این بخش را با آرایه خالی نگه دارید.</span></div><label className="content-blocks-field"><span>آرایه بلوک‌ها (JSON)</span><textarea dir="ltr" spellCheck={false} rows={16} value={form.blocks} onChange={(event) => updateForm('blocks', event.target.value)} placeholder={'[{"blockName":"section","blockContent":"...","orderIndex":0}]'}/><small>فرمت هر مورد: blockName، blockContent و orderIndex</small></label></div>}
         </>}
       </div>
-      <footer className="content-editor-footer"><span aria-live="polite">{savedAt ? `آخرین ذخیره موفق: ${savedAt}` : editingId ? 'ذخیره، مقاله را در وضعیت فعلی نگه می‌دارد.' : 'مقاله پس از ایجاد به‌صورت پیش‌نویس باقی می‌ماند.'}</span><div><button className="ghost" onClick={closeEditor} disabled={saving}>انصراف</button><button className="primary" onClick={() => void save()} disabled={saving || loadingEditor}>{saving ? 'در حال ذخیره…' : editingId ? 'ذخیره و ادامه ویرایش' : 'ایجاد پیش‌نویس'}</button></div></footer>
+      <footer className="content-editor-footer"><span aria-live="polite">{savedAt ? `آخرین ذخیره موفق: ${savedAt}` : editingId ? 'ذخیره، مقاله را در وضعیت فعلی نگه می‌دارد.' : 'مقاله پس از ایجاد به‌صورت پیش‌نویس باقی می‌ماند.'}</span><div><button className="ghost" onClick={closeEditor} disabled={saving}>انصراف</button><button className="primary" onClick={() => void save()} disabled={saving || loadingEditor || uploadingCover}>{saving ? 'در حال ذخیره…' : editingId ? 'ذخیره و ادامه ویرایش' : 'ایجاد پیش‌نویس'}</button></div></footer>
     </section></div>}
   </>;
 }
