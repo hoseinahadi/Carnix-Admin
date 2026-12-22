@@ -3,16 +3,19 @@
 import { useEffect, useMemo, useState } from 'react';
 import { api, API_BASE, unwrapList } from '@/lib/api';
 import { useToast } from './Toast';
+import { ArticlePublishingGuide } from './ArticlePublishingGuide';
 import {CatalogDropdown} from './CatalogDropdown';
 
 type EditorForm = {
   contentTypeId: string; contentTemplateId: string; title: string; body: string; slug: string;
-  pageTitle: string; metaDescription: string; metaKeywords: string; canonicalUrl: string; blocks: string; coverUrl: string;
+  pageTitle: string; metaDescription: string; metaKeywords: string; canonicalUrl: string; blocks: string; coverUrl: string; articleCategory: string;
 };
-const emptyForm: EditorForm = { contentTypeId: '', contentTemplateId: '', title: '', body: '', slug: '', pageTitle: '', metaDescription: '', metaKeywords: '', canonicalUrl: '', blocks: '[]', coverUrl: '' };
+const emptyForm: EditorForm = { contentTypeId: '', contentTemplateId: '', title: '', body: '', slug: '', pageTitle: '', metaDescription: '', metaKeywords: '', canonicalUrl: '', blocks: '[]', coverUrl: '', articleCategory: '' };
 const field = (obj: any, name: string) => obj?.[name] ?? obj?.[name[0].toUpperCase() + name.slice(1)];
 const envelopeData = (value: any) => field(value, 'mainResults') ?? field(value, 'data') ?? field(value, 'result') ?? value;
 const isCover = (block: any) => field(block, 'blockName') === 'article-cover';
+const isCategory = (block: any) => field(block, 'blockName') === 'article-category';
+const isArticleMetadata = (block: any) => isCover(block) || isCategory(block);
 const toForm = (value: any): EditorForm => {
   const seo = field(value, 'seoMetadata') || {};
   const blocks = field(value, 'blocks') || [];
@@ -22,7 +25,8 @@ const toForm = (value: any): EditorForm => {
     pageTitle: field(seo, 'pageTitle') || '', metaDescription: field(seo, 'metaDescription') || '',
     metaKeywords: field(seo, 'metaKeywords') || '', canonicalUrl: field(seo, 'canonicalUrl') || '',
     coverUrl: field(blocks.find(isCover), 'blockContent') || '',
-    blocks: JSON.stringify(blocks.filter((block: any) => !isCover(block)), null, 2),
+    articleCategory: field(blocks.find(isCategory), 'blockContent') || '',
+    blocks: JSON.stringify(blocks.filter((block: any) => !isArticleMetadata(block)), null, 2),
   };
 };
 
@@ -40,9 +44,10 @@ export function ArticleContentManager() {
   const [optionsError, setOptionsError] = useState('');
   const loadOptions = async () => { try { const result:any = await api('api/ContentManager/editor-options'); setTypes(result.types || []); setTemplates(result.templates || []); setOptionsError(''); } catch { setOptionsError('دریافت نوع محتوا و قالب ناموفق بود.'); } };
   useEffect(() => { void loadOptions(); }, []);
+  const [showGuide, setShowGuide] = useState(false);
   const [editorOpen, setEditorOpen] = useState(false);
   const [editingId, setEditingId] = useState<number | null>(null);
-  const [activeTab, setActiveTab] = useState<'article' | 'seo' | 'blocks'>('article');
+  const [activeTab, setActiveTab] = useState<'article' | 'seo' | 'blocks' | 'guide'>('article');
   const [form, setForm] = useState<EditorForm>(emptyForm);
   const [uploadingCover, setUploadingCover] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -98,13 +103,10 @@ export function ArticleContentManager() {
     catch { show('ساختار بلوک‌ها باید یک آرایه JSON معتبر باشد.', 'error'); setActiveTab('blocks'); return; }
 
     const coverUrl = form.coverUrl.trim();
-    if (coverUrl && !coverUrl.startsWith('/uploads/articles/') && !/^https:\/\/[^\s]+$/i.test(coverUrl)) {
-      show('آدرس تصویر باید یک لینک HTTPS معتبر باشد.', 'error');
-      setActiveTab('article');
-      return;
-    }
-    blocks = blocks.filter(block => !isCover(block));
+    const articleCategory = form.articleCategory.trim();
+    blocks = blocks.filter(block => !isArticleMetadata(block));
     if (coverUrl) blocks.push({ blockName: 'article-cover', blockContent: coverUrl, orderIndex: 0 });
+    if (articleCategory) blocks.push({ blockName: 'article-category', blockContent: articleCategory, orderIndex: 0 });
     setSaving(true);
     const body = {
       contentTypeId: typeId, contentTemplateId: templateId, title: form.title.trim(), body: form.body,
@@ -135,17 +137,24 @@ export function ArticleContentManager() {
   const tabTitle = useMemo(() => editingId ? 'ویرایش مقاله' : 'مقاله جدید', [editingId]);
   return <>
     <div className="page-head"><div><div className="eyebrow">محتوا</div><h1>مقالات مجله</h1><p>مقاله‌ها را ایجاد، ویرایش و منتشر کنید.</p></div><button className="primary" onClick={startCreate}>＋ مقاله جدید</button></div>
+    <nav className="content-editor-tabs" aria-label="بخش‌های مقالات">
+      <button type="button" aria-pressed={!showGuide} className={!showGuide ? 'active' : ''} onClick={() => setShowGuide(false)}>فهرست مقالات</button>
+      <button type="button" aria-pressed={showGuide} className={showGuide ? 'active' : ''} onClick={() => setShowGuide(true)}>راهنمای ساخت و انتشار</button>
+    </nav>
+    {showGuide ? <ArticlePublishingGuide /> : <>
     <div className="toolbar"><div className="searchbox"><input value={search} onChange={(event)=>setSearch(event.target.value)} placeholder="جست‌وجوی عنوان در این صفحه" aria-label="جست‌وجوی عنوان مقاله" /></div><select className="select-filter" value={status} onChange={(event) => {setStatus(event.target.value);setPage(1);}}><option value="">همه وضعیت‌ها</option><option value="Draft">پیش‌نویس</option><option value="Published">منتشرشده</option></select><button className="ghost" onClick={load} disabled={loading}>↻ بروزرسانی</button></div>
     <div className="article-library">{loading ? <div className="loading"><i/><span>دریافت مقاله‌ها...</span></div> : loadError ? <div className="error-state"><b>دریافت مقاله‌ها ناموفق بود</b><span>{loadError}</span><button onClick={()=>void load()}>تلاش مجدد</button></div> : filteredArticles.map((row,index)=>{const id=Number(field(row,'dynamicContentId') ?? field(row,'id'));const published=field(row,'status')==='Published';return <article key={id || index}><header><span className={`badge ${published?'ok':'info'}`}>{published?'منتشرشده':'پیش‌نویس'}</span><small>مقاله {id.toLocaleString('fa-IR')}</small></header><h2>{field(row,'title') || 'بدون عنوان'}</h2><p dir="auto">{field(row,'slug') || 'آدرس هنوز ثبت نشده است.'}</p><div className="article-library-meta"><span>{types.find((type)=>type.id===field(row,'contentTypeId'))?.name || 'محتوا'}</span><time>{field(row,'createdAt') ? new Date(field(row,'createdAt')).toLocaleDateString('fa-IR') : '—'}</time></div><footer><button className="primary" onClick={()=>void startEdit(row)}>ویرایش مقاله</button>{!published && <button className="ghost" disabled={publishingId===id} onClick={()=>void publish(row)}>{publishingId===id?'در حال انتشار…':'انتشار'}</button>}</footer></article>})}{!loading && !loadError && !filteredArticles.length && <div className="empty"><b>{search ? 'مقاله‌ای با این جست‌وجو پیدا نشد.' : 'مقاله‌ای ثبت نشده است.'}</b><span>{search ? 'عنوان دیگری جست‌وجو کنید.' : 'برای شروع، مقاله جدید ایجاد کنید.'}</span></div>}</div>
     {total>50 && <div className="pagination"><button disabled={page<=1} onClick={()=>setPage((current)=>current-1)}>قبلی</button><span>صفحه {page.toLocaleString('fa-IR')} از {Math.ceil(total/50).toLocaleString('fa-IR')}</span><button disabled={page*50>=total} onClick={()=>setPage((current)=>current+1)}>بعدی</button></div>}
 
 
+    </>}
     {editorOpen && <div className="modal-layer content-editor-layer" onMouseDown={closeEditor}><section className="modal content-editor-modal" role="dialog" aria-modal="true" aria-labelledby="content-editor-title" onMouseDown={(event) => event.stopPropagation()}>
       <header className="content-editor-header"><div><span className="content-editor-kicker">مدیریت مجله</span><h2 id="content-editor-title">{tabTitle}</h2><p>{editingId ? 'متن، اطلاعات سئو و بلوک‌های مقاله را ویرایش کنید.' : 'مقاله به‌صورت پیش‌نویس ذخیره می‌شود و بعداً قابل انتشار است.'}</p></div><button className="content-editor-close" aria-label="بستن" onClick={closeEditor} disabled={saving}>×</button></header>
-      <nav className="content-editor-tabs" role="tablist" aria-label="بخش‌های فرم"><button type="button" role="tab" aria-selected={activeTab === 'article'} className={activeTab === 'article' ? 'active' : ''} onClick={() => setActiveTab('article')}><span>۱</span> متن مقاله</button><button type="button" role="tab" aria-selected={activeTab === 'seo'} className={activeTab === 'seo' ? 'active' : ''} onClick={() => setActiveTab('seo')}><span>۲</span> آدرس و سئو</button><button type="button" role="tab" aria-selected={activeTab === 'blocks'} className={activeTab === 'blocks' ? 'active' : ''} onClick={() => setActiveTab('blocks')}><span>۳</span> بلوک‌های پیشرفته</button></nav>
+      <nav className="content-editor-tabs" role="tablist" aria-label="بخش‌های فرم"><button type="button" role="tab" aria-selected={activeTab === 'article'} className={activeTab === 'article' ? 'active' : ''} onClick={() => setActiveTab('article')}><span>۱</span> متن مقاله</button><button type="button" role="tab" aria-selected={activeTab === 'seo'} className={activeTab === 'seo' ? 'active' : ''} onClick={() => setActiveTab('seo')}><span>۲</span> آدرس و سئو</button><button type="button" role="tab" aria-selected={activeTab === 'blocks'} className={activeTab === 'blocks' ? 'active' : ''} onClick={() => setActiveTab('blocks')}><span>۳</span> بلوک‌های پیشرفته</button><button type="button" role="tab" aria-selected={activeTab === 'guide'} className={activeTab === 'guide' ? 'active' : ''} onClick={() => setActiveTab('guide')}>راهنمای ساخت و انتشار</button></nav>
       <div className="content-editor-body">
         {loadingEditor ? <div className="content-editor-loading"><i/><span>در حال دریافت اطلاعات مقاله…</span></div> : <>
-          {activeTab === 'article' && <div className="content-form-panel"><div className="content-form-intro"><b>محتوا و ساختار</b><span>فیلدهای ستاره‌دار برای ذخیره الزامی هستند.</span></div><div className="content-form-grid"><label><span>عنوان مقاله <b>*</b></span><input autoFocus value={form.title} onChange={(event) => updateForm('title', event.target.value)} placeholder="عنوان روشن و توصیفی وارد کنید" /></label><CatalogDropdown label="نوع محتوا *" value={form.contentTypeId} placeholder="انتخاب نوع محتوا" searchable options={types.map((type)=>({value:String(type.id),label:type.name + (types.filter((item)=>item.name===type.name).length>1 ? ` · ${type.id}` : '')}))} onChange={(value)=>{updateForm('contentTypeId',value);updateForm('contentTemplateId','');}} /><CatalogDropdown label="قالب مقاله *" value={form.contentTemplateId} placeholder="انتخاب قالب" searchable options={templates.filter((template)=>String(template.contentTypeId)===form.contentTypeId).map((template)=>({value:String(template.id),label:template.name}))} onChange={(value)=>updateForm('contentTemplateId',value)} />{optionsError && <div className="content-form-wide"><span>{optionsError}</span><button className="ghost" onClick={()=>void loadOptions()}>تلاش مجدد</button></div>}<label className="content-form-wide"><span>تصویر شاخص مقاله</span><input type="text" dir="ltr" value={form.coverUrl} onChange={(event) => updateForm('coverUrl', event.target.value)} placeholder="https://example.com/cover.jpg" /><small>لینک تصویر را وارد کنید یا فایل را از بخش پایین بارگذاری کنید.</small></label><div className="content-form-wide"><label>بارگذاری تصویر شاخص <input type="file" accept="image/jpeg,image/png,image/webp" disabled={saving || uploadingCover} onChange={(event) => {
+          {activeTab === 'guide' && <ArticlePublishingGuide />}
+          {activeTab === 'article' && <div className="content-form-panel"><div className="content-form-intro"><b>محتوا و ساختار</b><span>فیلدهای ستاره‌دار برای ذخیره الزامی هستند.</span></div><div className="content-form-grid"><label><span>عنوان مقاله <b>*</b></span><input autoFocus value={form.title} onChange={(event) => updateForm('title', event.target.value)} placeholder="عنوان روشن و توصیفی وارد کنید" /></label><CatalogDropdown label="نوع محتوا *" value={form.contentTypeId} placeholder="انتخاب نوع محتوا" searchable options={types.map((type)=>({value:String(type.id),label:type.name + (types.filter((item)=>item.name===type.name).length>1 ? ` · ${type.id}` : '')}))} onChange={(value)=>{updateForm('contentTypeId',value);updateForm('contentTemplateId','');}} /><CatalogDropdown label="قالب مقاله *" value={form.contentTemplateId} placeholder="انتخاب قالب" searchable options={templates.filter((template)=>String(template.contentTypeId)===form.contentTypeId).map((template)=>({value:String(template.id),label:template.name}))} onChange={(value)=>updateForm('contentTemplateId',value)} />{optionsError && <div className="content-form-wide"><span>{optionsError}</span><button className="ghost" onClick={()=>void loadOptions()}>تلاش مجدد</button></div>}<label className="content-form-wide"><span>دسته‌بندی مجله</span><input value={form.articleCategory} maxLength={100} onChange={(event) => updateForm('articleCategory', event.target.value)} placeholder="مثلاً آموزش نگهداری خودرو" /><small>با خالی گذاشتن این فیلد، دسته‌بندی بر اساس نوع محتوا نمایش داده می‌شود.</small></label><div className="content-form-wide"><label>تصویر شاخص مقاله<span>انتخاب عکس از دستگاه</span> <input type="file" accept="image/jpeg,image/png,image/webp" disabled={saving || uploadingCover} onChange={(event) => {
             const file = event.currentTarget.files?.[0];
             event.currentTarget.value = '';
             if (file) void uploadCover(file);
