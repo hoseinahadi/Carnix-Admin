@@ -53,11 +53,13 @@ async function saveStatus(status: Record<string, unknown>) {
 }
 
 async function resolvePythonCommand(collectorDirectory: string) {
-  const localVenv = process.platform === 'win32'
-    ? path.resolve(collectorDirectory, '..', '.venv-isaco', 'Scripts', 'python.exe')
-    : path.resolve(collectorDirectory, '..', '.venv-isaco', 'bin', 'python');
   const configured = process.env.ISACO_PYTHON_COMMAND?.trim();
-  const candidates = [localVenv, configured ? path.normalize(configured) : ''].filter(Boolean);
+  if (configured) return configured;
+  const executable = process.platform === 'win32' ? ['Scripts', 'python.exe'] : ['bin', 'python'];
+  const candidates = [
+    path.join(isacoDataDirectory(), 'venv', ...executable),
+    path.resolve(collectorDirectory, '..', '.venv-isaco', ...executable),
+  ];
   for (const candidate of candidates) {
     try { await access(candidate); return candidate; }
     catch { /* Try the next installed interpreter. */ }
@@ -104,7 +106,7 @@ export async function POST(request: NextRequest) {
   try {
     await access(runner);
   } catch {
-    return NextResponse.json({ message: `فایل اجرای کرولر پیدا نشد: ${runner}` }, { status: 503 });
+    return NextResponse.json({ message: `فایل run_isaco.py در مسیر کرولر پیدا نشد. پوشه scripts/isaco و تنظیم ISACO_COLLECTOR_DIR را بررسی کنید.` }, { status: 503 });
   }
   const carnixApiBaseUrl = process.env.CARNIX_API_BASE_URL || process.env.NEXT_PUBLIC_API_BASE_URL || 'https://api.carnix.ir';
 

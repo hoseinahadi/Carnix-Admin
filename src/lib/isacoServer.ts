@@ -1,17 +1,18 @@
+import os from 'node:os';
 import path from 'node:path';
 import type { NextRequest } from 'next/server';
 import { NextResponse } from 'next/server';
 
 export function isacoDataDirectory() {
-  return process.env.ISACO_DATA_DIR
-    ? path.resolve(process.env.ISACO_DATA_DIR)
-    : path.resolve(process.cwd(), '..', 'Back_نمیدونم_مشکلش_چیه', 'data', 'isaco');
+  return process.env.ISACO_DATA_DIR?.trim()
+    ? path.resolve(process.env.ISACO_DATA_DIR.trim())
+    : path.join(process.env.LOCALAPPDATA || path.join(os.homedir(), '.local', 'state'), 'Carnix', 'Isaco');
 }
 
 export function isacoCollectorDirectory() {
-  return process.env.ISACO_COLLECTOR_DIR
-    ? path.resolve(process.env.ISACO_COLLECTOR_DIR)
-    : path.resolve(process.cwd(), '..', 'Back_نمیدونم_مشکلش_چیه', 'scripts');
+  return process.env.ISACO_COLLECTOR_DIR?.trim()
+    ? path.resolve(process.env.ISACO_COLLECTOR_DIR.trim())
+    : path.resolve(process.cwd(), 'scripts', 'isaco');
 }
 
 export async function authorizeIsacoRequest(request: NextRequest): Promise<string | NextResponse> {
