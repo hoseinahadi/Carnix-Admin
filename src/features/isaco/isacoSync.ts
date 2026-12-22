@@ -1,3 +1,10 @@
+const TOMAN_ROUNDING_STEP = 100_000;
+
+export function storePriceFromRial(value: unknown): number | null {
+  if (typeof value !== 'number' || !Number.isFinite(value) || value < 0) return null;
+  return Math.ceil(value / (10 * TOMAN_ROUNDING_STEP)) * TOMAN_ROUNDING_STEP;
+}
+
 export type IsacoPriceField = 'salePrice' | 'consumerPrice' | 'vatPrice';
 
 export interface IsacoPriceOption {
@@ -149,8 +156,8 @@ export function makeIsacoReport(products: StoreProduct[], items: IsacoItem[], fi
       };
     }
     const source = priceOptions.length === 1 ? { ...rawSource, ...priceOptions[0], priceOptions } : rawSource;
-    const proposedPrice = source[field];
-    if (typeof proposedPrice !== 'number' || !Number.isFinite(proposedPrice) || proposedPrice < 0) {
+    const proposedPrice = storePriceFromRial(source[field]);
+    if (proposedPrice === null) {
       return { local, source, match, proposedPrice: null, proposedIsacoCode: source.procurementCode || source.code || null, canUpdate: false, reason: 'قیمت انتخاب‌شده معتبر نیست.' };
     }
     return { local, source, match, proposedPrice, proposedIsacoCode: source.procurementCode || source.code || null, canUpdate: true, reason: 'تطبیق یکتا و آمادهٔ بازبینی' };

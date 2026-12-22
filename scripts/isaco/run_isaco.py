@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import math
 import json
 import os
 import shutil
@@ -120,6 +121,15 @@ def unwrap_api_list(payload: Any) -> tuple[list[dict[str, Any]], int]:
     return [item for item in rows if isinstance(item, dict)], total_pages
 
 
+# Match the storefront: round up to the next 100,000 toman.
+RIAL_PER_ROUNDING_STEP = 1_000_000
+TOMAN_ROUNDING_STEP = 100_000
+
+
+def store_price_from_rial(price: int | float) -> int:
+    return math.ceil(price / RIAL_PER_ROUNDING_STEP) * TOMAN_ROUNDING_STEP
+
+
 def sync_prices(output_path: Path, base_url: str, token: str, cancel_path: Path) -> dict[str, Any]:
     """Update only unique exact-code or exact-normalized-name product matches."""
     snapshot = json.loads(output_path.read_text(encoding="utf-8-sig"))
@@ -220,9 +230,9 @@ def sync_prices(output_path: Path, base_url: str, token: str, cancel_path: Path)
             continue
         try:
             price = source.get("salePrice")
-            if isinstance(price, bool) or not isinstance(price, (int, float)) or price < 0:
+            if isinstance(price, bool) or not isinstance(price, (int, float)) or not math.isfinite(price) or price < 0:
                 raise ValueError("قیمت فروش معتبر نیست")
-            query = urllib.parse.urlencode({"newPrice": price})
+            query = urllib.parse.urlencode({"newPrice": store_price_from_rial(price)})
             result = api_request(base_url, token, f"api/ProductPricing/{product_id}/base-price?{query}", "PATCH")
             if isinstance(result, dict) and (result.get("isSuccess") is False or result.get("IsSuccess") is False):
                 raise RuntimeError(str(result.get("message") or result.get("Message") or "API rejected the price update"))

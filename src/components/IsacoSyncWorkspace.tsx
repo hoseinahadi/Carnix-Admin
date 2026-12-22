@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Activity, AlertTriangle, ArrowDownToLine, Check, CircleDollarSign, Image as ImageIcon, LoaderCircle, PackageSearch, RefreshCw, Search, ShieldCheck, Upload, X } from 'lucide-react';
 import { api, tokenStore, unwrapData, unwrapList } from '@/lib/api';
 import { useAuth } from './AuthProvider';
-import { makeIsacoReport, normalizeName, parseIsacoSnapshot, priceOptionKey, type IsacoItem, type IsacoPriceField, type IsacoPriceOption, type IsacoRow, type StoreProduct } from '@/features/isaco/isacoSync';
+import { makeIsacoReport, normalizeName, parseIsacoSnapshot, priceOptionKey, storePriceFromRial, type IsacoItem, type IsacoPriceField, type IsacoPriceOption, type IsacoRow, type StoreProduct } from '@/features/isaco/isacoSync';
 import styles from './IsacoSyncWorkspace.module.scss';
 
 const priceOptions: { value: IsacoPriceField; label: string }[] = [
@@ -61,8 +61,8 @@ function hasImportableMetadata(item: IsacoItem | null) {
   return !!item && !!(item.compatibleVehicles?.length || item.replacementCodes?.length || item.alternativeCodes?.length || item.imageFiles?.length);
 }
 
-function formatPrice(value?: number | null) {
-  return typeof value === 'number' ? `${value.toLocaleString('fa-IR')} ریال` : '—';
+function formatPrice(value?: number | null, unit = 'تومان') {
+  return typeof value === 'number' ? `${value.toLocaleString('fa-IR')} ${unit}` : '—';
 }
 
 function localProductKey(product: StoreProduct) {
@@ -557,8 +557,8 @@ export function IsacoSyncWorkspace() {
     setRows(current => current?.map(row => {
       if (row.local.productId !== productId || !row.source) return row;
       const source = { ...row.source, ...option };
-      const proposedPrice = source[priceField];
-      const validPrice = typeof proposedPrice === 'number' && Number.isFinite(proposedPrice) && proposedPrice >= 0;
+      const proposedPrice = storePriceFromRial(source[priceField]);
+      const validPrice = proposedPrice !== null;
       return {
         ...row, source, match: row.resolvedBy ?? 'code', selectedPriceOptionKey: optionKey,
         proposedIsacoCode: option.procurementCode || option.procurementCodes?.[0] || source.code || null,
@@ -571,9 +571,9 @@ export function IsacoSyncWorkspace() {
   function changePriceField(field: IsacoPriceField) {
     setPriceField(field);
     setRows(current => current?.map(row => {
-      if (!row.source || row.match === 'unmatched') return row;
-      const proposedPrice = row.source[field];
-      const validPrice = typeof proposedPrice === 'number' && Number.isFinite(proposedPrice) && proposedPrice >= 0;
+      if (!row.source || row.match === 'unmatched' || row.match === 'ambiguous') return row;
+      const proposedPrice = storePriceFromRial(row.source[field]);
+      const validPrice = proposedPrice !== null;
       return { ...row, proposedPrice: validPrice ? proposedPrice : null, canUpdate: validPrice,
         reason: validPrice ? row.reason : 'قیمت انتخاب‌شده معتبر نیست.' };
     }) ?? null);
@@ -893,7 +893,7 @@ export function IsacoSyncWorkspace() {
                 <b>برای این محصول {row.priceOptions.length.toLocaleString('fa-IR')} گزینه پیدا شد؛ یکی را انتخاب کنید</b>
                 {row.priceOptions.map((option, index) => <label className={styles.priceChoiceOption} key={`${priceOptionKey(option)}-${index}`}>
                   <input type="radio" name={`isaco-option-${row.local.productId}`} checked={row.selectedPriceOptionKey === priceOptionKey(option)} onChange={() => selectPriceOption(row.local.productId, option)}/>
-                  <span>{[option.procurementCodes?.length ? `کد ${option.procurementCodes.join('، ')}` : option.procurementCode ? `کد ${option.procurementCode}` : '', option.brand || 'بدون مارک/گارانتی', option.unit].filter(Boolean).join(' · ')} — {formatPrice(option[priceField])}</span>
+                  <span>{[option.procurementCodes?.length ? `کد ${option.procurementCodes.join('، ')}` : option.procurementCode ? `کد ${option.procurementCode}` : '', option.brand || 'بدون مارک/گارانتی', option.unit].filter(Boolean).join(' · ')} — {formatPrice(option[priceField], 'ریال')}</span>
                 </label>)}
                 <small>{row.source?.name || row.local.productName}</small>
               </div>}
