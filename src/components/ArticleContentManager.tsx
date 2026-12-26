@@ -39,10 +39,19 @@ export function ArticleContentManager() {
   const [page, setPage] = useState(1);
   const [total, setTotal] = useState(0);
   const [search, setSearch] = useState('');
+  const [searchMatches, setSearchMatches] = useState<any[] | null>(null);
+  const [searchLoading, setSearchLoading] = useState(false);
+  const [searchError, setSearchError] = useState('');
   const [types, setTypes] = useState<any[]>([]);
   const [templates, setTemplates] = useState<any[]>([]);
+  const [articleCategories, setArticleCategories] = useState<string[]>([]);
   const [optionsError, setOptionsError] = useState('');
-  const loadOptions = async () => { try { const result:any = await api('api/ContentManager/editor-options'); setTypes(result.types || []); setTemplates(result.templates || []); setOptionsError(''); } catch { setOptionsError('دریافت نوع محتوا و قالب ناموفق بود.'); } };
+  const loadOptions = async () => {
+    try { const result: any = await api('api/ContentManager/editor-options'); setTypes(result.types || []); setTemplates(result.templates || []); setOptionsError(''); }
+    catch { setOptionsError('دریافت نوع محتوا و قالب ناموفق بود.'); }
+    try { const result: any = await api('api/ContentManager/article-categories'); setArticleCategories(Array.isArray(result.categories) ? result.categories : []); }
+    catch { setArticleCategories([]); }
+  };
   useEffect(() => { void loadOptions(); }, []);
   const [showGuide, setShowGuide] = useState(false);
   const [editorOpen, setEditorOpen] = useState(false);
@@ -62,8 +71,40 @@ export function ArticleContentManager() {
     finally { setLoading(false); }
   };
   useEffect(() => { void load(); }, [status, page]);
+  useEffect(() => {
+    const term = search.trim().toLocaleLowerCase();
+    if (!term) { setSearchMatches(null); setSearchError(''); setSearchLoading(false); return; }
+    let active = true;
+    const timer = setTimeout(async () => {
+      setSearchLoading(true); setSearchError('');
+      try {
+        const first = await api('api/ContentManager/all', { query: { page: 1, pageSize: 50, status } });
+        const firstData = envelopeData(first);
+        const allRows = [...unwrapList(first)];
+        const count = Number(field(firstData, 'totalCount') || allRows.length);
+        const pages = Math.ceil(count / 50);
+        for (let start = 2; start <= pages; start += 4) {
+          const batch = await Promise.all(Array.from({ length: Math.min(4, pages - start + 1) }, (_, index) =>
+            api('api/ContentManager/all', { query: { page: start + index, pageSize: 50, status } })
+          ));
+          allRows.push(...batch.flatMap(unwrapList));
+        }
+        if (active) setSearchMatches(allRows.filter((row) => String(field(row, 'title') || '').toLocaleLowerCase().includes(term)));
+      } catch (error: any) {
+        if (active) { setSearchMatches([]); setSearchError(error.message || 'جست‌وجوی مقاله‌ها ناموفق بود.'); }
+      } finally { if (active) setSearchLoading(false); }
+    }, 300);
+    return () => { active = false; clearTimeout(timer); };
+  }, [search, status]);
 
-  const updateForm = (key: keyof EditorForm, value: string) => setForm((current) => ({ ...current, [key]: value }));
+  const updateForm = (key: keyof EditorForm, value: string) => setForm((current) => {
+    if (key === 'articleCategory') {
+      const normalized = value.trim().replace(/\s+/g, ' ');
+      const existing = articleCategories.find((category) => category.trim().replace(/\s+/g, ' ').toLocaleLowerCase('fa') === normalized.toLocaleLowerCase('fa'));
+      return { ...current, articleCategory: existing ?? normalized };
+    }
+    return { ...current, [key]: value };
+  });
   const closeEditor = () => { if (saving || uploadingCover) return; setEditorOpen(false); setEditingId(null); setForm(emptyForm); setActiveTab('article'); };
   const startCreate = () => { setEditingId(null); setForm(emptyForm); setActiveTab('article'); setEditorOpen(true); };
   const startEdit = async (row: any) => {
@@ -83,6 +124,7 @@ export function ArticleContentManager() {
     try {
       const formData = new FormData();
       formData.append('file', file);
+      formData.append('purpose', 'articles');
       const result = await api<{ imageUrl: string }>('api/ContentManager/article-cover', { method: 'POST', formData });
       updateForm('coverUrl', result.imageUrl);
     } catch (error) {
@@ -121,6 +163,7 @@ export function ArticleContentManager() {
         await api('api/ContentManager/CreateFullContent', { method: 'POST', body });
         show('مقاله به‌صورت پیش‌نویس ایجاد شد.');
       }
+      if (articleCategory) setArticleCategories((current) => Array.from(new Set([...current, articleCategory])).sort((a, b) => a.localeCompare(b, 'fa')));
       if (!editingId) { setEditorOpen(false); setForm(emptyForm); } await load();
     } catch (error: any) { show(error.message || 'ذخیره مقاله انجام نشد.', 'error'); }
     finally { setSaving(false); }
@@ -133,7 +176,20 @@ export function ArticleContentManager() {
     catch (error: any) { show(error.message || 'انتشار مقاله ناموفق بود.', 'error'); }
     finally { setPublishingId(null); }
   };
-  const filteredArticles = rows.filter((row)=>String(field(row,'title') || '').includes(search.trim()));
+  const [deletingId, setDeletingId] = useState<number | null>(null);
+  const removeArticle = async (id: number, title: string) => {
+    if (!window.confirm(`مقاله «${title}» حذف شود؟`)) return;
+    setDeletingId(id);
+    try {
+      await api(`api/ContentManager/${id}`, { method: 'DELETE' });
+      show('مقاله حذف شد.');
+      if (rows.length === 1 && page > 1) setPage(page - 1);
+      else await load();
+    } catch (error) {
+      show(error instanceof Error ? error.message : 'حذف مقاله انجام نشد.', 'error');
+    } finally { setDeletingId(null); }
+  };
+  const filteredArticles = search.trim() ? (searchMatches || []) : rows;
   const tabTitle = useMemo(() => editingId ? 'ویرایش مقاله' : 'مقاله جدید', [editingId]);
   return <>
     <div className="page-head"><div><div className="eyebrow">محتوا</div><h1>مقالات مجله</h1><p>مقاله‌ها را ایجاد، ویرایش و منتشر کنید.</p></div><button className="primary" onClick={startCreate}>＋ مقاله جدید</button></div>
@@ -141,10 +197,10 @@ export function ArticleContentManager() {
       <button type="button" aria-pressed={!showGuide} className={!showGuide ? 'active' : ''} onClick={() => setShowGuide(false)}>فهرست مقالات</button>
       <button type="button" aria-pressed={showGuide} className={showGuide ? 'active' : ''} onClick={() => setShowGuide(true)}>راهنمای ساخت و انتشار</button>
     </nav>
-    {showGuide ? <ArticlePublishingGuide /> : <>
-    <div className="toolbar"><div className="searchbox"><input value={search} onChange={(event)=>setSearch(event.target.value)} placeholder="جست‌وجوی عنوان در این صفحه" aria-label="جست‌وجوی عنوان مقاله" /></div><select className="select-filter" value={status} onChange={(event) => {setStatus(event.target.value);setPage(1);}}><option value="">همه وضعیت‌ها</option><option value="Draft">پیش‌نویس</option><option value="Published">منتشرشده</option></select><button className="ghost" onClick={load} disabled={loading}>↻ بروزرسانی</button></div>
-    <div className="article-library">{loading ? <div className="loading"><i/><span>دریافت مقاله‌ها...</span></div> : loadError ? <div className="error-state"><b>دریافت مقاله‌ها ناموفق بود</b><span>{loadError}</span><button onClick={()=>void load()}>تلاش مجدد</button></div> : filteredArticles.map((row,index)=>{const id=Number(field(row,'dynamicContentId') ?? field(row,'id'));const published=field(row,'status')==='Published';return <article key={id || index}><header><span className={`badge ${published?'ok':'info'}`}>{published?'منتشرشده':'پیش‌نویس'}</span><small>مقاله {id.toLocaleString('fa-IR')}</small></header><h2>{field(row,'title') || 'بدون عنوان'}</h2><p dir="auto">{field(row,'slug') || 'آدرس هنوز ثبت نشده است.'}</p><div className="article-library-meta"><span>{types.find((type)=>type.id===field(row,'contentTypeId'))?.name || 'محتوا'}</span><time>{field(row,'createdAt') ? new Date(field(row,'createdAt')).toLocaleDateString('fa-IR') : '—'}</time></div><footer><button className="primary" onClick={()=>void startEdit(row)}>ویرایش مقاله</button>{!published && <button className="ghost" disabled={publishingId===id} onClick={()=>void publish(row)}>{publishingId===id?'در حال انتشار…':'انتشار'}</button>}</footer></article>})}{!loading && !loadError && !filteredArticles.length && <div className="empty"><b>{search ? 'مقاله‌ای با این جست‌وجو پیدا نشد.' : 'مقاله‌ای ثبت نشده است.'}</b><span>{search ? 'عنوان دیگری جست‌وجو کنید.' : 'برای شروع، مقاله جدید ایجاد کنید.'}</span></div>}</div>
-    {total>50 && <div className="pagination"><button disabled={page<=1} onClick={()=>setPage((current)=>current-1)}>قبلی</button><span>صفحه {page.toLocaleString('fa-IR')} از {Math.ceil(total/50).toLocaleString('fa-IR')}</span><button disabled={page*50>=total} onClick={()=>setPage((current)=>current+1)}>بعدی</button></div>}
+    {showGuide ? <ArticlePublishingGuide types={types} templates={templates} optionsError={optionsError} onRetry={() => void loadOptions()} /> : <>
+    <div className="toolbar"><div className="searchbox"><input value={search} onChange={(event)=>setSearch(event.target.value)} placeholder="جست‌وجوی عنوان در همه مقاله‌ها" aria-label="جست‌وجوی عنوان مقاله" /></div><select className="select-filter" value={status} onChange={(event) => {setStatus(event.target.value);setPage(1);}}><option value="">همه وضعیت‌ها</option><option value="Draft">پیش‌نویس</option><option value="Published">منتشرشده</option></select><button className="ghost" onClick={load} disabled={loading}>↻ بروزرسانی</button></div>
+    <div className="article-library">{loading || searchLoading ? <div className="loading"><i/><span>{searchLoading ? "جست‌وجو در مقاله‌ها…" : "دریافت مقاله‌ها..."}</span></div> : (searchError || loadError) ? <div className="error-state"><b>دریافت مقاله‌ها ناموفق بود</b><span>{searchError || loadError}</span><button onClick={()=>void load()}>تلاش مجدد</button></div> : filteredArticles.map((row,index)=>{const id=Number(field(row,'dynamicContentId') ?? field(row,'id'));const published=field(row,'status')==='Published';return <article key={id || index}><header><span className={`badge ${published?'ok':'info'}`}>{published?'منتشرشده':'پیش‌نویس'}</span><small>مقاله {id.toLocaleString('fa-IR')}</small></header><h2>{field(row,'title') || 'بدون عنوان'}</h2><p dir="auto">{field(row,'slug') || 'آدرس هنوز ثبت نشده است.'}</p><div className="article-library-meta"><span>{types.find((type)=>type.id===field(row,'contentTypeId'))?.name || 'محتوا'}</span><time>{field(row,'createdAt') ? new Date(field(row,'createdAt')).toLocaleDateString('fa-IR') : '—'}</time></div><footer><button className="primary" onClick={()=>void startEdit(row)}>ویرایش مقاله</button>{!published && <button className="ghost" disabled={publishingId===id} onClick={()=>void publish(row)}>{publishingId===id?'در حال انتشار…':'انتشار'}</button>}<button type="button" className="ghost" disabled={deletingId !== null || publishingId === id} onClick={() => void removeArticle(id, field(row, 'title') || 'بدون عنوان')}>{deletingId === id ? 'در حال حذف…' : 'حذف'}</button></footer></article>})}{!loading && !loadError && !filteredArticles.length && <div className="empty"><b>{search ? 'مقاله‌ای با این جست‌وجو پیدا نشد.' : 'مقاله‌ای ثبت نشده است.'}</b><span>{search ? 'عنوان دیگری جست‌وجو کنید.' : 'برای شروع، مقاله جدید ایجاد کنید.'}</span></div>}</div>
+    {!search.trim() && total>50 && <div className="pagination"><button disabled={page<=1} onClick={()=>setPage((current)=>current-1)}>قبلی</button><span>صفحه {page.toLocaleString('fa-IR')} از {Math.ceil(total/50).toLocaleString('fa-IR')}</span><button disabled={page*50>=total} onClick={()=>setPage((current)=>current+1)}>بعدی</button></div>}
 
 
     </>}
@@ -153,8 +209,8 @@ export function ArticleContentManager() {
       <nav className="content-editor-tabs" role="tablist" aria-label="بخش‌های فرم"><button type="button" role="tab" aria-selected={activeTab === 'article'} className={activeTab === 'article' ? 'active' : ''} onClick={() => setActiveTab('article')}><span>۱</span> متن مقاله</button><button type="button" role="tab" aria-selected={activeTab === 'seo'} className={activeTab === 'seo' ? 'active' : ''} onClick={() => setActiveTab('seo')}><span>۲</span> آدرس و سئو</button><button type="button" role="tab" aria-selected={activeTab === 'blocks'} className={activeTab === 'blocks' ? 'active' : ''} onClick={() => setActiveTab('blocks')}><span>۳</span> بلوک‌های پیشرفته</button><button type="button" role="tab" aria-selected={activeTab === 'guide'} className={activeTab === 'guide' ? 'active' : ''} onClick={() => setActiveTab('guide')}>راهنمای ساخت و انتشار</button></nav>
       <div className="content-editor-body">
         {loadingEditor ? <div className="content-editor-loading"><i/><span>در حال دریافت اطلاعات مقاله…</span></div> : <>
-          {activeTab === 'guide' && <ArticlePublishingGuide />}
-          {activeTab === 'article' && <div className="content-form-panel"><div className="content-form-intro"><b>محتوا و ساختار</b><span>فیلدهای ستاره‌دار برای ذخیره الزامی هستند.</span></div><div className="content-form-grid"><label><span>عنوان مقاله <b>*</b></span><input autoFocus value={form.title} onChange={(event) => updateForm('title', event.target.value)} placeholder="عنوان روشن و توصیفی وارد کنید" /></label><CatalogDropdown label="نوع محتوا *" value={form.contentTypeId} placeholder="انتخاب نوع محتوا" searchable options={types.map((type)=>({value:String(type.id),label:type.name + (types.filter((item)=>item.name===type.name).length>1 ? ` · ${type.id}` : '')}))} onChange={(value)=>{updateForm('contentTypeId',value);updateForm('contentTemplateId','');}} /><CatalogDropdown label="قالب مقاله *" value={form.contentTemplateId} placeholder="انتخاب قالب" searchable options={templates.filter((template)=>String(template.contentTypeId)===form.contentTypeId).map((template)=>({value:String(template.id),label:template.name}))} onChange={(value)=>updateForm('contentTemplateId',value)} />{optionsError && <div className="content-form-wide"><span>{optionsError}</span><button className="ghost" onClick={()=>void loadOptions()}>تلاش مجدد</button></div>}<label className="content-form-wide"><span>دسته‌بندی مجله</span><input value={form.articleCategory} maxLength={100} onChange={(event) => updateForm('articleCategory', event.target.value)} placeholder="مثلاً آموزش نگهداری خودرو" /><small>با خالی گذاشتن این فیلد، دسته‌بندی بر اساس نوع محتوا نمایش داده می‌شود.</small></label><div className="content-form-wide"><label>تصویر شاخص مقاله<span>انتخاب عکس از دستگاه</span> <input type="file" accept="image/jpeg,image/png,image/webp" disabled={saving || uploadingCover} onChange={(event) => {
+          {activeTab === 'guide' && <ArticlePublishingGuide types={types} templates={templates} optionsError={optionsError} onRetry={() => void loadOptions()} />}
+          {activeTab === 'article' && <div className="content-form-panel"><div className="content-form-intro"><b>محتوا و ساختار</b><span>فیلدهای ستاره‌دار برای ذخیره الزامی هستند.</span></div><div className="content-form-grid"><label><span>عنوان مقاله <b>*</b></span><input autoFocus value={form.title} onChange={(event) => updateForm('title', event.target.value)} placeholder="عنوان روشن و توصیفی وارد کنید" /></label><CatalogDropdown label="نوع محتوا *" value={form.contentTypeId} placeholder="انتخاب نوع محتوا" searchable options={types.map((type)=>({value:String(type.id),label:type.name + (types.filter((item)=>item.name===type.name).length>1 ? ` · ${type.id}` : '')}))} onChange={(value)=>{updateForm('contentTypeId',value);updateForm('contentTemplateId','');}} /><CatalogDropdown label="قالب مقاله *" value={form.contentTemplateId} placeholder="انتخاب قالب" searchable options={templates.filter((template)=>String(template.contentTypeId)===form.contentTypeId).map((template)=>({value:String(template.id),label:template.name}))} onChange={(value)=>updateForm('contentTemplateId',value)} />{optionsError && <div className="content-form-wide"><span>{optionsError}</span><button className="ghost" onClick={()=>void loadOptions()}>تلاش مجدد</button></div>}<label className="content-form-wide"><span>دسته‌بندی مجله</span><input list="article-category-options" value={form.articleCategory} maxLength={100} onChange={(event) => updateForm('articleCategory', event.target.value)} placeholder="انتخاب دستهٔ قبلی یا نوشتن دستهٔ جدید" /><datalist id="article-category-options">{articleCategories.map((category) => <option key={category} value={category}/>)}</datalist><small>{articleCategories.length ? 'برای حفظ یکپارچگی، دسته‌های قبلی را از پیشنهادها انتخاب کنید؛ در صورت نیاز دستهٔ تازه بنویسید.' : 'با خالی گذاشتن این فیلد، دسته‌بندی بر اساس نوع محتوا نمایش داده می‌شود.'}</small></label><div className="content-form-wide"><label>تصویر شاخص مقاله<span>انتخاب عکس از دستگاه</span> <input type="file" accept="image/jpeg,image/png,image/webp" disabled={saving || uploadingCover} onChange={(event) => {
             const file = event.currentTarget.files?.[0];
             event.currentTarget.value = '';
             if (file) void uploadCover(file);

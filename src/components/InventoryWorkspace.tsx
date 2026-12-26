@@ -181,12 +181,12 @@ export function InventoryWorkspace() {
       if (mode === "reserve")
         await api("api/ProductInventory/reserve", {
           method: "POST",
-          query: { productId, quantity },
+          query: { warehouseId: Number(form.warehouseId), productId, quantity },
         });
       if (mode === "release")
         await api("api/ProductInventory/release", {
           method: "POST",
-          query: { productId, quantity },
+          query: { warehouseId: Number(form.warehouseId), productId, quantity },
         });
       show("عملیات موجودی با موفقیت انجام شد.");
       setForm((current) => ({ ...current, quantity: "", delta: "" }));
@@ -280,7 +280,7 @@ export function InventoryWorkspace() {
                 </label>
               </>
             ) : (
-              !["reserve", "release"].includes(mode) && (
+              (
                 <label className="span-2">
                   <span>انبار</span>
                   <select
@@ -319,7 +319,7 @@ export function InventoryWorkspace() {
               disabled={
                 busy ||
                 loading ||
-                (!["reserve", "release"].includes(mode) && !warehouses.length)
+                (!warehouses.length || !form.warehouseId)
               }
               onClick={() => void run()}
             >

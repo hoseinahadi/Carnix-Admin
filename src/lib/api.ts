@@ -43,24 +43,46 @@ function queryString(query?:Record<string,unknown>) {
 export function fillPath(path:string, params:Record<string,string|number>) {
   return path.replace(/\{([^}:]+)(?::[^}]+)?\}/g, (_,k) => encodeURIComponent(String(params[k] ?? `{${k}}`)));
 }
-let refreshInFlight: Promise<boolean> | null = null;
-async function renewAccess(): Promise<boolean> {
-  const refreshToken = tokenStore.getRefresh();
-  if (!refreshToken) return false;
-  if (!refreshInFlight) refreshInFlight = (async () => {
+type Renewal = 'renewed' | 'rejected' | 'unavailable';
+let refreshInFlight: Promise<Renewal> | null = null;
+
+async function renewAccess(failedToken: string): Promise<Renewal> {
+  const attempt = async (): Promise<Renewal> => {
+    const currentToken = tokenStore.get();
+    if (currentToken && currentToken !== failedToken) return 'renewed';
+    if (!currentToken) return 'rejected';
+    const refreshToken = tokenStore.getRefresh();
+    if (!refreshToken) return 'rejected';
     try {
-      const response = await fetch(`${API_BASE}/api/Auth/refresh`, { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify({ refreshToken }), credentials: 'include', cache: 'no-store' });
-      if (!response.ok) return false;
+      const response = await fetch(`${API_BASE}/api/Auth/refresh`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+        body: JSON.stringify({ refreshToken }), credentials: 'include', cache: 'no-store',
+        signal: AbortSignal.timeout(15000),
+      });
+      if (tokenStore.get() !== currentToken || tokenStore.getRefresh() !== refreshToken) {
+        return tokenStore.get() ? 'renewed' : 'rejected';
+      }
+      if (response.status === 401) return 'rejected';
+      if (!response.ok) return 'unavailable';
       const result = await response.json();
       const tokens = result?.data ?? result?.Data;
       const access = tokens?.accessToken ?? tokens?.AccessToken;
       const nextRefresh = tokens?.refreshToken ?? tokens?.RefreshToken;
-      if (result?.isSuccess === false || typeof access !== 'string' || !access) return false;
+      if (result?.isSuccess === false || typeof access !== 'string' || !access) return 'unavailable';
+      if (tokenStore.get() !== currentToken || tokenStore.getRefresh() !== refreshToken) {
+        return tokenStore.get() ? 'renewed' : 'rejected';
+      }
       tokenStore.set(access, typeof nextRefresh === 'string' ? nextRefresh : refreshToken, tokenStore.isPersistent());
-      return true;
-    } catch { return false; }
-  })().finally(() => { refreshInFlight = null; });
-  return refreshInFlight;
+      return 'renewed';
+    } catch { return 'unavailable'; }
+  };
+  if (!refreshInFlight) {
+    const locks = typeof navigator === 'undefined' ? undefined : navigator.locks;
+    refreshInFlight = (locks && tokenStore.isPersistent()
+      ? locks.request<Promise<Renewal>>(`carnix-admin-refresh:${TOKEN_SCOPE}`, attempt).then(result => result)
+      : attempt()).catch(() => 'unavailable' as const).finally(() => { refreshInFlight = null; });
+  }
+  return refreshInFlight ?? Promise.resolve('unavailable');
 }
 export async function api<T=any>(path:string, options:ApiOptions = {}):Promise<T> {
   return request<T>(path, options, true);
@@ -78,8 +100,14 @@ async function request<T>(path:string, options:ApiOptions, allowRefresh:boolean)
   const text=await res.text(); let data:any=null;
   if(text){ try{data=JSON.parse(text)}catch{data=text} }
   if(!res.ok){
-    if (res.status === 401 && allowRefresh && !/^api\/Auth\/(login|refresh|logout)$/i.test(path) && await renewAccess()) {
-      return request<T>(path, options, false);
+    if (res.status === 401 && allowRefresh && token && !/^\/?api\/Auth\/(login|refresh|logout)(?:\?|$)/i.test(path)) {
+      const renewal = await renewAccess(token);
+      if (renewal === 'renewed') return request<T>(path, options, false);
+      if (renewal === 'unavailable') throw new Error('تمدید نشست موقتاً ممکن نیست. دوباره تلاش کنید.');
+      if (typeof window !== 'undefined' && tokenStore.get() === token) {
+        tokenStore.clear();
+        if (!location.pathname.startsWith('/login')) location.href = '/login';
+      }
     }
     const validationErrors = data?.errors && typeof data.errors === 'object'
       ? Object.entries(data.errors as Record<string, unknown>)
@@ -92,7 +120,6 @@ async function request<T>(path:string, options:ApiOptions, allowRefresh:boolean)
       ? `${baseMessage}: ${validationErrors.slice(0, 4).join('؛ ')}${validationErrors.length > 4 ? '؛ …' : ''}`
       : baseMessage;
     const err:any=new Error(msg); err.status=res.status; err.data=data;
-    if(res.status===401 && typeof window!=='undefined'){ tokenStore.clear(); if(!location.pathname.startsWith('/login')) location.href='/login'; }
     throw err;
   }
   if(data && typeof data==='object' && (data.isSuccess === false || data.IsSuccess === false)){

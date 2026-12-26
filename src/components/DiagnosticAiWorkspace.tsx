@@ -5,7 +5,11 @@ import { api } from '@/lib/api';
 import styles from './SupplierPricesWorkspace.module.css';
 
 const endpoint = 'api/admin/diagnostics/ai';
-type Settings = { enabled: boolean; model: string; prompt: string; allowedModels: string[]; providerReady: boolean; updatedAt?: string };
+type Model = { id: string; inputPrice: number | null; outputPrice: number | null; isFree: boolean; provider?: string | null };
+type Settings = {
+  enabled: boolean; model: string; prompt: string; providerName: string; providerEndpoint: string;
+  apiKeyConfigured: boolean; providerReady: boolean; updatedAt?: string;
+};
 type Usage = { id: number; isGuest: boolean; userId?: number; model: string; outcome: string; startedAt: string; durationMs?: number };
 type UsagePage = { items: Usage[]; nextBeforeId: number | null };
 const dateFormat = new Intl.DateTimeFormat('fa-IR', { dateStyle: 'medium', timeStyle: 'short' });
@@ -13,85 +17,152 @@ const outcomes: Record<string, string> = {
   started: 'در حال اجرا', completed: 'موفق', incomplete: 'ناتمام', timeout: 'پایان مهلت',
   unavailable: 'سرویس در دسترس نیست', cancelled: 'لغوشده',
 };
+const providers = [
+  { id: 'huggingface', name: 'Hugging Face', endpoint: 'https://router.huggingface.co/v1' },
+  { id: 'gapgpt', name: 'گپ‌جی‌پی‌تی', endpoint: 'https://api.gapgpt.ir/v1' },
+  { id: 'hibana', name: 'هیبانا', endpoint: 'https://api-ai.hibanacloud.ir/v1' },
+  { id: 'hooshi', name: 'هوشی', endpoint: 'https://api.hooshi.ai/v1' },
+  { id: 'hooshgar', name: 'هوشگر', endpoint: 'https://api.hooshgar.ir/v1' },
+  { id: 'darvareh', name: 'درواره', endpoint: 'https://api.darvareh.ir/v1' },
+  { id: 'novin', name: 'نوین‌کلاود', endpoint: 'https://iapi.novin.cloud/v1' },
+  { id: 'netarz', name: 'نت‌ارز', endpoint: 'https://netarz.ir/api/ai/v1' },
+  { id: 'custom', name: 'سرویس‌دهندهٔ دیگر', endpoint: '' },
+];
+const money = new Intl.NumberFormat('fa-IR', { maximumFractionDigits: 8 });
 
 export function DiagnosticAiWorkspace() {
   const [settings, setSettings] = useState<Settings>();
+  const [savedConnection, setSavedConnection] = useState<{ providerName: string; providerEndpoint: string }>();
   const [usage, setUsage] = useState<Usage[]>([]);
+  const [models, setModels] = useState<Model[]>([]);
+  const [freeOnly, setFreeOnly] = useState(true);
+  const [apiKey, setApiKey] = useState('');
+  const [clearApiKey, setClearApiKey] = useState(false);
   const [cursor, setCursor] = useState<number | null>(null);
   const [loadingUsage, setLoadingUsage] = useState(false);
+  const [loadingModels, setLoadingModels] = useState(false);
   const [saving, setSaving] = useState(false);
   const [settingsError, setSettingsError] = useState('');
   const [usageError, setUsageError] = useState('');
   const [message, setMessage] = useState('');
+  const visibleModels = settings?.providerName === 'huggingface' && freeOnly ? models.filter(model => model.isFree) : models;
+  const sameSavedConnection = !!settings && !!savedConnection && settings.providerName === savedConnection.providerName &&
+    settings.providerEndpoint.trim().replace(/\/+$/, '').toLowerCase() === savedConnection.providerEndpoint.trim().replace(/\/+$/, '').toLowerCase();
 
   async function loadSettings() {
     setSettingsError('');
     try {
-      setSettings(await api<Settings>(endpoint + '/settings'));
-    } catch {
-      setSettingsError('تنظیمات دریافت نشد. دسترسی ادمین و وضعیت سرویس را بررسی کنید.');
+      const result = await api<Settings>(endpoint + '/settings');
+      setSettings(result);
+      setSavedConnection({ providerName: result.providerName, providerEndpoint: result.providerEndpoint });
     }
+    catch { setSettingsError('تنظیمات دریافت نشد. دسترسی ادمین و وضعیت سرویس را بررسی کنید.'); }
   }
 
   async function loadUsage(beforeId: number | null = null) {
-    setLoadingUsage(true);
-    setUsageError('');
+    setLoadingUsage(true); setUsageError('');
     try {
       const page = await api<UsagePage>(endpoint + '/usage?take=30' + (beforeId === null ? '' : '&beforeId=' + beforeId));
-      setUsage(current => beforeId === null ? page.items : [...current, ...page.items]);
-      setCursor(page.nextBeforeId);
-    } catch {
-      setUsageError('دریافت سوابق ناموفق بود. دوباره تلاش کنید.');
-    } finally {
-      setLoadingUsage(false);
-    }
+      setUsage(current => beforeId === null ? page.items : [...current, ...page.items]); setCursor(page.nextBeforeId);
+    } catch { setUsageError('دریافت سوابق ناموفق بود. دوباره تلاش کنید.'); }
+    finally { setLoadingUsage(false); }
   }
 
-  useEffect(() => {
-    void loadSettings();
-    void loadUsage();
-  }, []);
+  useEffect(() => { void loadSettings(); void loadUsage(); }, []);
+
+  function selectProvider(providerName: string) {
+    const selected = providers.find(provider => provider.id === providerName);
+    if (!selected || !settings) return;
+    setSettings({ ...settings, providerName, providerEndpoint: selected.endpoint || settings.providerEndpoint, model: '' });
+    setApiKey(''); setClearApiKey(false);
+    setFreeOnly(providerName === 'huggingface');
+    setModels([]); setMessage('');
+  }
+
+  async function loadModels() {
+    if (!settings || loadingModels) return;
+    setLoadingModels(true); setSettingsError(''); setMessage('');
+    try {
+      const result = await api<{ models: Model[] }>(endpoint + '/models', { method: 'POST', body: {
+        providerEndpoint: settings.providerEndpoint, apiKey, useSavedKey: !apiKey && settings.apiKeyConfigured && sameSavedConnection,
+      } });
+      setModels(result.models);
+      setMessage(`${result.models.length.toLocaleString('fa-IR')} مدل از سرویس‌دهنده دریافت شد.`);
+      if (!result.models.some(model => model.id === settings.model)) setSettings({ ...settings, model: '' });
+    } catch (error) { setSettingsError(error instanceof Error ? error.message : 'دریافت فهرست مدل‌ها ناموفق بود.'); }
+    finally { setLoadingModels(false); }
+  }
 
   async function save(event: React.FormEvent) {
     event.preventDefault();
     if (!settings || saving) return;
-    setSaving(true);
-    setMessage('');
-    setSettingsError('');
+    setSaving(true); setMessage(''); setSettingsError('');
     try {
-      const { enabled, model, prompt } = settings;
-      await api(endpoint + '/settings', { method: 'PUT', body: { enabled, model, prompt } });
-      setMessage('تنظیمات ذخیره شد.');
+      await api(endpoint + '/settings', { method: 'PUT', body: {
+        enabled: settings.enabled, model: settings.model, prompt: settings.prompt,
+        providerName: settings.providerName, providerEndpoint: settings.providerEndpoint,
+        apiKey, clearApiKey: clearApiKey || (!apiKey && settings.apiKeyConfigured && !sameSavedConnection),
+      } });
+      setApiKey(''); setClearApiKey(false); setMessage('تنظیمات ذخیره شد. کلید API فقط به‌صورت رمز‌شده در بک‌اند نگهداری می‌شود.');
       await loadSettings();
-    } catch (error) {
-      setSettingsError(error instanceof Error ? error.message : 'ذخیرهٔ تنظیمات ناموفق بود.');
-    } finally {
-      setSaving(false);
-    }
+    } catch (error) { setSettingsError(error instanceof Error ? error.message : 'ذخیرهٔ تنظیمات ناموفق بود.'); }
+    finally { setSaving(false); }
   }
 
   return <section className={styles.workspace} dir="rtl">
-    <header className={styles.hero}><div>
-      <h1>هوش مصنوعی عیب‌یابی</h1>
-      <p>مدل، دستور تحلیل و سوابق مصرف ۳۰ روز اخیر را مدیریت کنید.</p>
-    </div></header>
+    <header className={styles.hero}><div><h1>هوش مصنوعی عیب‌یابی</h1>
+      <p>انتخاب مدل از Hugging Face یا سرویس‌دهنده‌های OpenAI-compatible و مدیریت سوابق مصرف.</p></div></header>
     <div className={styles.panel}>
-      <h2>تنظیمات تحلیل</h2>
+      <h2>اتصال و تنظیم تحلیل</h2>
       {settingsError && <p role="alert" className={styles.error}>{settingsError}</p>}
       {message && <p role="status">{message}</p>}
       {!settings ? <button type="button" onClick={() => void loadSettings()}>دریافت تنظیمات</button> :
         <form className={styles.workspace} onSubmit={save}>
-          <p>{settings.providerReady ? 'تنظیمات ارائه‌دهنده آماده است.' : 'تنظیمات ارائه‌دهنده در سرور کامل نیست.'}</p>
+          <p>{settings.providerReady ? 'اتصال و مدل آماده است.' : 'برای فعال‌سازی، نشانی، کلید API و مدل را بررسی کنید.'}</p>
           <fieldset disabled={saving} className={styles.workspace}>
-            <label><input type="checkbox" checked={settings.enabled}
-              disabled={!settings.providerReady && !settings.enabled}
-              onChange={event => setSettings({ ...settings, enabled: event.target.checked })} /> تحلیل هوش مصنوعی فعال باشد</label>
-            <label>مدل <select value={settings.model} required={settings.enabled}
-              onChange={event => setSettings({ ...settings, model: event.target.value })}>
-              <option value="">انتخاب مدل</option>
-              {settings.model && !settings.allowedModels.includes(settings.model) && <option value={settings.model} disabled>{settings.model}</option>}
-              {settings.allowedModels.map(model => <option key={model} value={model}>{model}</option>)}
+            <label>سرویس‌دهنده<select value={settings.providerName} onChange={event => selectProvider(event.target.value)}>
+              {providers.map(provider => <option key={provider.id} value={provider.id}>{provider.name}</option>)}
             </select></label>
+            <label>آدرس پایهٔ API<input type="url" required value={settings.providerEndpoint}
+              placeholder="https://example.com/v1" onChange={event => {
+                setSettings({ ...settings, providerEndpoint: event.target.value });
+                setApiKey(''); setModels([]);
+              }} />
+              <small>بک‌اند مسیر `/models` و `/chat/completions` را به آدرس پایه اضافه می‌کند. فقط HTTPS عمومی پذیرفته می‌شود.</small>
+            </label>
+            <label>کلید API<input type="password" autoComplete="new-password" value={apiKey}
+              placeholder={settings.apiKeyConfigured && sameSavedConnection ? 'کلید ذخیره‌شده؛ برای نگه‌داشتن خالی بگذارید' : 'کلید API همین سرویس‌دهنده را وارد کنید'}
+              onChange={event => { setApiKey(event.target.value); setClearApiKey(false); }} />
+              {settings.apiKeyConfigured && sameSavedConnection && <button type="button" onClick={() => { setClearApiKey(!clearApiKey); setApiKey(''); }}>
+                {clearApiKey ? 'حذف کلید لغو شود' : 'حذف کلید ذخیره‌شده'}
+              </button>}
+              <small>کلید را از پنل همان سرویس‌دهنده بسازید. شارژ و اعتبار در حساب همان سرویس مدیریت می‌شود؛ Carnix درخواست‌ها را با این کلید می‌فرستد. رمز حساب کاربری را وارد نکنید.</small>
+            </label>
+            <div className={styles.toolbar}>
+              <button type="button" disabled={loadingModels || !settings.providerEndpoint} onClick={() => void loadModels()}>
+                {loadingModels ? 'در حال دریافت مدل‌ها…' : 'بارگذاری مدل‌ها از سرویس‌دهنده'}
+              </button>
+              {settings.providerName === 'huggingface' && <><label><input type="checkbox" checked={freeOnly} onChange={event => setFreeOnly(event.target.checked)} /> فقط مسیرهای رایگان Hugging Face</label>
+                <small>رایگان بودن فقط وقتی نمایش داده می‌شود که API همان مسیر را رایگان علامت بزند؛ قیمت‌ها و ارائه‌دهنده ممکن است تغییر کنند.</small></>}
+            </div>
+            <label>مدل<select value={settings.model} required={settings.enabled} onChange={event => setSettings({ ...settings, model: event.target.value })}>
+              <option value="">انتخاب مدل</option>
+              {settings.model && !models.some(model => model.id === settings.model) && <option value={settings.model}>{settings.model} (ذخیره‌شده)</option>}
+              {visibleModels.map(model => <option key={model.id} value={model.id}>
+                {model.id}{model.isFree ? ' — رایگان در این مسیر' :
+                  model.inputPrice !== null || model.outputPrice !== null
+                    ? ` — ورودی ${model.inputPrice ?? '—'} / خروجی ${model.outputPrice ?? '—'}${settings.providerName === 'huggingface' ? ' دلار به‌ازای ۱M توکن' : ' (طبق API)'}` : ' — قیمت اعلام نشده'}
+              </option>)}
+            </select></label>
+            {models.length > 0 && <div className={styles.scroll}><table><thead><tr><th>مدل</th><th>{settings.providerName === 'huggingface' ? 'هزینهٔ ورودی (دلار / ۱M توکن)' : 'قیمت ورودی (طبق API)'}</th><th>{settings.providerName === 'huggingface' ? 'هزینهٔ خروجی (دلار / ۱M توکن)' : 'قیمت خروجی (طبق API)'}</th><th>وضعیت قیمت</th></tr></thead>
+              <tbody>{visibleModels.map(model => <tr key={model.id}><td>{model.id}</td>
+                <td>{model.inputPrice === null ? '—' : money.format(model.inputPrice)}</td>
+                <td>{model.outputPrice === null ? '—' : money.format(model.outputPrice)}</td>
+                <td>{model.isFree ? 'رایگان طبق API' : model.inputPrice === null && model.outputPrice === null ? 'اعلام نشده' : 'هزینه‌دار'}</td>
+              </tr>)}</tbody></table></div>}
+            {settings.providerName === 'huggingface' && models.length > 0 && visibleModels.length === 0 &&
+              <p>در فهرست زندهٔ فعلی، مسیر رایگان علامت‌گذاری نشده است. برای دیدن مدل‌های هزینه‌دار، «فقط مسیرهای رایگان» را خاموش کنید و پیش از فعال‌سازی قیمت هر مسیر را بررسی کنید.</p>}
+            <label><input type="checkbox" checked={settings.enabled} onChange={event => setSettings({ ...settings, enabled: event.target.checked })} /> تحلیل هوش مصنوعی فعال باشد</label>
             <label>دستور تحلیل<textarea style={{ display: 'block', width: '100%' }} rows={9} maxLength={8000} value={settings.prompt}
               required={settings.enabled} onChange={event => setSettings({ ...settings, prompt: event.target.value })} /></label>
             <button type="submit">{saving ? 'در حال ذخیره…' : 'ذخیره تنظیمات'}</button>
@@ -99,16 +170,13 @@ export function DiagnosticAiWorkspace() {
         </form>}
     </div>
     <div className={styles.panel}>
-      <div className={styles.toolbar}><h2>سوابق مصرف</h2>
-        <button type="button" disabled={loadingUsage} onClick={() => void loadUsage()}>به‌روزرسانی</button>
-      </div>
+      <div className={styles.toolbar}><h2>سوابق مصرف</h2><button type="button" disabled={loadingUsage} onClick={() => void loadUsage()}>به‌روزرسانی</button></div>
       {usageError && <p role="alert" className={styles.error}>{usageError}</p>}
       {usage.length ? <div className={styles.scroll}><table>
         <thead><tr>{['زمان', 'کاربر', 'مدل', 'نتیجه', 'مدت (میلی‌ثانیه)'].map(label => <th key={label} scope="col">{label}</th>)}</tr></thead>
-        <tbody>{usage.map(row => <tr key={row.id}>
-          <td>{dateFormat.format(new Date(row.startedAt))}</td><td>{row.isGuest ? 'مهمان' : row.userId}</td>
-          <td>{row.model}</td><td><span className={styles.status}>{outcomes[row.outcome] ?? row.outcome}</span></td>
-          <td>{row.durationMs ?? '—'}</td>
+        <tbody>{usage.map(row => <tr key={row.id}><td>{dateFormat.format(new Date(row.startedAt))}</td>
+          <td>{row.isGuest ? 'مهمان' : row.userId}</td><td>{row.model}</td>
+          <td><span className={styles.status}>{outcomes[row.outcome] ?? row.outcome}</span></td><td>{row.durationMs ?? '—'}</td>
         </tr>)}</tbody>
       </table></div> : !usageError && <p>{loadingUsage ? 'در حال دریافت سوابق…' : 'سابقه‌ای پیدا نشد.'}</p>}
       {cursor !== null && <button type="button" disabled={loadingUsage} onClick={() => void loadUsage(cursor)}>سوابق بیشتر</button>}

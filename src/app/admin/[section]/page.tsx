@@ -7,8 +7,6 @@ import { ResourceManager } from '@/components/ResourceManager';
 import { ProductTools } from '@/components/ProductTools';
 import { FeatureValuesWorkspace } from '@/components/FeatureValuesWorkspace';
 import { WorkspaceNav } from '@/components/WorkspaceNav';
-import { CommerceSettingsWorkspace } from '@/components/CommerceSettingsWorkspace';
-import { VehicleCatalogWorkspace } from '@/components/VehicleCatalogWorkspace';
 import { ProductAssetsWorkspace } from '@/components/ProductAssetsWorkspace';
 import { AccessWorkspace } from '@/components/AccessWorkspace';
 import { SalesWorkspace } from '@/components/SalesWorkspace';
@@ -34,11 +32,9 @@ export default function Page() {
   if (['orders', 'carrierAssignments', 'tickets', 'orderStatuses', 'carts', 'priceHistory'].includes(section)) return <SalesWorkspace section={section as 'orders' | 'carrierAssignments' | 'tickets' | 'orderStatuses' | 'carts' | 'priceHistory'}/>;
   if (section === 'productDiscounts' || section === 'bundles') return <CampaignWorkspace section={section}/>;
   if (section === 'contents' || section === 'reviews') return <ContentWorkspace section={section}/>;
-  if (section === 'shippingMethods' || section === 'paymentMethods') return withWorkspace(<CommerceSettingsWorkspace />);
   if (section === 'diagnostic-ai') return <DiagnosticAiWorkspace />;
   if (section === 'supplier-prices') return <SupplierPricesWorkspace />;
   if (section === 'isaco-sync') return <IsacoSyncWorkspace />;
-  if (section === 'vehiclesMakes' || section === 'vehiclesModels') return withWorkspace(<VehicleCatalogWorkspace />);
   if (['images', 'media', 'videos', 'views360'].includes(section)) return <ProductAssetsWorkspace section={section}/>;
 
   const config = resources[section];

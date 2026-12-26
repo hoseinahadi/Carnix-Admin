@@ -98,7 +98,7 @@ export function ProductFeaturesEditor({ productId }: { productId: number }) {
     if (!['number', 'boolean', 'select', 'multiselect'].includes(kind) && !text.trim()) { show('مقدار ویژگی را وارد کنید.', 'error'); return; }
     const pickedOption = choices.find((option) => numberId(option.featureOptionId) === optionId);
     const payload = {
-      valueString: kind === 'boolean' ? (bool ? 'بله' : 'خیر') : kind === 'number' ? text.trim() : pickedOption?.name ?? text.trim(),
+      valueString: kind === 'text' ? text.trim() : '',
       valueNumeric: kind === 'number' ? Number(text) : null,
       valueBoolean: kind === 'boolean' ? bool : null,
       optionId: kind === 'select' || kind === 'multiselect' ? optionId : null,
@@ -114,10 +114,10 @@ export function ProductFeaturesEditor({ productId }: { productId: number }) {
         }
         for (const id of selectedOptionIds.filter((entry) => !previous.has(entry))) {
           const option = choices.find((entry) => numberId(entry.featureOptionId) === id);
-          await api('api/FeatureValue', { method: 'POST', body: { productId, featureId, optionId: id, valueString: option?.name ?? '' } });
+          await api('api/FeatureValue', { method: 'POST', body: { productId, featureId, optionId: id, valueString: '' } });
         }
       } else if (editingId) {
-        await api(`api/FeatureValue/${editingId}`, { method: 'PUT', body: { ...payload, featureValueId: editingId, isActive: true } });
+        await api(`api/FeatureValue/${editingId}`, { method: 'PUT', body: { ...payload, featureValueId: editingId, productId, featureId, isActive: true } });
       } else {
         await api('api/FeatureValue', { method: 'POST', body: { ...payload, productId, featureId } });
       }
@@ -125,7 +125,7 @@ export function ProductFeaturesEditor({ productId }: { productId: number }) {
         const existingIds = new Set(values.filter((item) => numberId(item.featureId) === featureId).map((item) => numberId(item.optionId)));
         const added = selectedOptionIds.filter((id) => !existingIds.has(id)).map((id) => {
           const option = choices.find((item) => numberId(item.featureOptionId) === id);
-          return { ...payload, featureId, featureName: selected.name, optionId: id, optionName: option?.name, valueString: option?.name ?? '', isActive: true, tempKey: `new-${id}-${Date.now()}` };
+          return { ...payload, featureId, featureName: selected.name, optionId: id, optionName: option?.name, valueString: '', isActive: true, tempKey: `new-${id}-${Date.now()}` };
         });
         const kept = values.filter((item) => numberId(item.featureId) === featureId && selectedOptionIds.includes(numberId(item.optionId)));
         setValues((current) => [...current.filter((item) => numberId(item.featureId) !== featureId), ...kept, ...added]);

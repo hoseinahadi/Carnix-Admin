@@ -44,6 +44,7 @@ type CategoryOption = {
   record?: AnyRecord;
 };
 type BrandOption = { id: number; name: string };
+type SupplierOption = { id: number; name: string };
 type FeatureOption = { id: number; name: string; dataType: string };
 type VehicleModelOption = { id: number; name: string; makeName: string };
 type ProductEditorTab =
@@ -1074,6 +1075,7 @@ function BundleItemsManager({ bundleId, readOnly = false }: { bundleId: number; 
   const [quantity, setQuantity] = useState(1);
   const [unitPrice, setUnitPrice] = useState(0);
   const [skuId, setSkuId] = useState("");
+  const [skuOptions, setSkuOptions] = useState<AnyRecord[]>([]);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -1099,6 +1101,19 @@ function BundleItemsManager({ bundleId, readOnly = false }: { bundleId: number; 
   }, [bundleId]);
 
   useEffect(() => { void load(); }, [load]);
+
+  useEffect(() => {
+    let active = true;
+    setSkuId("");
+    if (!productId) {
+      setSkuOptions([]);
+      return () => { active = false; };
+    }
+    void api(`api/admin/product-skus/get-by-product/${productId}`)
+      .then((response) => { if (active) setSkuOptions(unwrapList(response)); })
+      .catch(() => { if (active) setSkuOptions([]); });
+    return () => { active = false; };
+  }, [productId]);
 
   const add = async () => {
     if (!productId || quantity < 1 || unitPrice < 0) return;
@@ -1132,7 +1147,7 @@ function BundleItemsManager({ bundleId, readOnly = false }: { bundleId: number; 
       <ProductReferenceField value={productId} required onChange={setProductId} />
       <label><span>تعداد *</span><input type="number" min="1" value={quantity} onChange={(event) => setQuantity(Math.max(1, Number(event.target.value) || 1))} /></label>
       <label><span>قیمت واحد هنگام ثبت (ریال) *</span><input type="number" min="0" value={unitPrice} onChange={(event) => setUnitPrice(Math.max(0, Number(event.target.value) || 0))} /></label>
-      <label><span>شناسه SKU (اختیاری)</span><input type="number" min="1" value={skuId} onChange={(event) => setSkuId(event.target.value)} placeholder="برای محصول ساده خالی بگذارید" /></label>
+      <label><span>تنوع محصول (اختیاری)</span><select value={skuId} onChange={(event) => setSkuId(event.target.value)} disabled={!productId || skuOptions.length === 0}><option value="">{!productId ? "ابتدا محصول را انتخاب کنید" : skuOptions.length ? "محصول ساده" : "برای این محصول تنوعی ثبت نشده"}</option>{skuOptions.map((sku) => <option key={String(norm(sku, "productSKUId") ?? norm(sku, "id"))} value={String(norm(sku, "productSKUId") ?? norm(sku, "id"))}>{String(norm(sku, "skuName") || norm(sku, "code") || norm(sku, "skuCode") || `SKU ${norm(sku, "productSKUId") ?? norm(sku, "id")}`)}</option>)}</select></label>
       <button type="button" className="primary" disabled={busy || !productId || quantity < 1} onClick={() => void add()}>{busy ? "در حال ثبت…" : "افزودن به باندل"}</button>
     </div>}
     {loading ? <div className="bundle-items-state">در حال دریافت اقلام باندل…</div> : error ? <div className="bundle-items-state error"><span>{error}</span><button type="button" className="ghost" onClick={() => void load()}>تلاش مجدد</button></div> : items.length ? <div className="bundle-item-list">{items.map((item) => {
@@ -1612,7 +1627,7 @@ function BrandCollection({
               onClick={() => onDelete(row)}
               aria-label={`حذف برند ${row.name}`}
             >
-              <Trash2 size={15} />
+              <Trash2 size={15} /> حذف
             </button>
           </footer>
         </article>
@@ -2571,15 +2586,35 @@ export function ResourceManager({ config }: { config: ResourceConfig }) {
   const [form, setForm] = useState<AnyRecord>(() => initial(config.fields));
   const [files, setFiles] = useState<FileMap>({});
   const [previews, setPreviews] = useState<PreviewMap>({});
+  const [vehicleMakeOptions, setVehicleMakeOptions] = useState<{ value: string; label: string }[]>([]);
+  useEffect(() => {
+    if (config.key !== "vehiclesModels") return;
+    let current = true;
+    api("api/admin/catalog-settings/vehicle-makes").then(response => {
+      if (current) setVehicleMakeOptions(unwrapList(response).map(row => ({
+        value: String(norm(row, "vehicleMakeId")),
+        label: String(norm(row, "name")),
+      })));
+    }).catch(error => {
+      if (current) show(error instanceof Error ? error.message : "دریافت خودروسازها ناموفق بود.", "error");
+    });
+    return () => { current = false; };
+  }, [config.key, show]);
   const [categories, setCategories] = useState<CategoryOption[]>([]);
   const [categoryLoading, setCategoryLoading] = useState(false);
   const [categoryError, setCategoryError] = useState("");
   const [brands, setBrands] = useState<BrandOption[]>([]);
   const [brandLoading, setBrandLoading] = useState(false);
   const [brandError, setBrandError] = useState("");
+  const [suppliers, setSuppliers] = useState<SupplierOption[]>([]);
+  const [supplierLoading, setSupplierLoading] = useState(false);
+  const [supplierError, setSupplierError] = useState("");
   const [features, setFeatures] = useState<FeatureOption[]>([]);
   const [featureLoading, setFeatureLoading] = useState(false);
   const [featureError, setFeatureError] = useState("");
+  const [featureOptionRows, setFeatureOptionRows] = useState<AnyRecord[]>([]);
+  const [skuOptions, setSkuOptions] = useState<DropdownOption[]>([]);
+  const [skuOptionsLoading, setSkuOptionsLoading] = useState(false);
   const [roles, setRoles] = useState<AnyRecord[]>([]);
   const [rolesLoading, setRolesLoading] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -2761,6 +2796,22 @@ export function ResourceManager({ config }: { config: ResourceConfig }) {
       setBrandLoading(false);
     }
   }, []);
+  const loadSuppliers = useCallback(async () => {
+    setSupplierLoading(true);
+    setSupplierError("");
+    try {
+      const response = await api("api/Product/supplier-options");
+      setSuppliers(unwrapList(response).map((supplier: AnyRecord) => ({
+        id: Number(norm(supplier, "supplierId")),
+        name: String(norm(supplier, "name") ?? "").trim(),
+      })).filter((supplier: SupplierOption) => supplier.id > 0 && supplier.name));
+    } catch (cause) {
+      setSupplierError(cause instanceof Error ? cause.message : "دریافت تأمین‌کننده‌ها ناموفق بود.");
+      setSuppliers([]);
+    } finally {
+      setSupplierLoading(false);
+    }
+  }, []);
   const loadFeatures = useCallback(async () => {
     setFeatureLoading(true);
     setFeatureError("");
@@ -2783,6 +2834,32 @@ export function ResourceManager({ config }: { config: ResourceConfig }) {
       setFeatureLoading(false);
     }
   }, []);
+  useEffect(() => {
+    if (config.key !== "featureValues") return;
+    let active = true;
+    api("api/FeatureOption")
+      .then((response) => { if (active) setFeatureOptionRows(unwrapList(response)); })
+      .catch((cause) => { if (active) show(cause instanceof Error ? cause.message : "دریافت گزینه‌های ویژگی ناموفق بود.", "error"); });
+    return () => { active = false; };
+  }, [config.key, show]);
+  useEffect(() => {
+    if (!(["warranties", "media"].includes(config.key))) return;
+    const productId = Number(form.productId);
+    if (productId <= 0) { setSkuOptions([]); return; }
+    let active = true;
+    setSkuOptionsLoading(true);
+    api(`api/admin/product-skus/get-by-product/${productId}`)
+      .then((response) => {
+        if (!active) return;
+        setSkuOptions(unwrapList(response).map((row: AnyRecord) => ({
+          value: String(norm(row, "id") ?? norm(row, "productSKUId") ?? ""),
+          label: `${String(norm(row, "skuCode") ?? norm(row, "code") ?? norm(row, "skuName") ?? "SKU")} · ${String(norm(row, "id") ?? norm(row, "productSKUId") ?? "")}`,
+        })).filter((option: DropdownOption) => option.value));
+      })
+      .catch((cause) => { if (active) { setSkuOptions([]); show(cause instanceof Error ? cause.message : "دریافت SKUهای محصول ناموفق بود.", "error"); } })
+      .finally(() => { if (active) setSkuOptionsLoading(false); });
+    return () => { active = false; };
+  }, [config.key, form.productId, show]);
   const loadRoles = useCallback(async () => {
     setRolesLoading(true);
     try {
@@ -2829,6 +2906,9 @@ export function ResourceManager({ config }: { config: ResourceConfig }) {
     if (config.key === "products") void loadBrands();
   }, [config.key, loadBrands]);
   useEffect(() => {
+    if (config.key === "products") void loadSuppliers();
+  }, [config.key, loadSuppliers]);
+  useEffect(() => {
     if (config.key !== "products") return;
     let active = true;
     setVehicleModelsLoading(true);
@@ -2870,7 +2950,7 @@ export function ResourceManager({ config }: { config: ResourceConfig }) {
     };
   }, [config.key, show]);
   useEffect(() => {
-    if (config.key === "featureOptions" || config.key === "categoryFeatures")
+    if (config.key === "featureOptions" || config.key === "categoryFeatures" || config.key === "featureValues")
       void loadFeatures();
   }, [config.key, loadFeatures]);
   useEffect(() => {
@@ -3358,6 +3438,16 @@ export function ResourceManager({ config }: { config: ResourceConfig }) {
         if (editing || !String(body.password ?? "").trim())
           delete body.password;
       }
+      const catalogImageKey = config.key === "media" && String(form.mediaType || "Image") === "Image" ? "mediaUrl"
+        : config.key === "vehiclesModels" || config.key === "categories" || config.key === "images" ? "imageUrl"
+          : config.key === "brands" || config.key === "vehiclesMakes" ? "logoUrl" : null;
+      if (catalogImageKey && files[catalogImageKey]) {
+        const formData = new FormData();
+        formData.append("file", files[catalogImageKey]!);
+        formData.append("purpose", "catalog");
+        const uploaded = await api<{ imageUrl: string }>("api/admin/catalog-settings/image", { method: "POST", formData });
+        body[catalogImageKey] = uploaded.imageUrl;
+      }
       if (editing) body[config.idKey] = Number(idOf(editing));
       const response = await api(path, { method: endpoint.method, body });
       if (config.key === "users" && editing) {
@@ -3671,7 +3761,17 @@ export function ResourceManager({ config }: { config: ResourceConfig }) {
   };
 
   const renderEditorField = (field: FieldDef) =>
-    config.key === "products" && field.key === "categoryId" ? (
+    config.key === "media" && field.key === "mediaUrl" ? (
+      <Field
+        key={field.key}
+        f={{ ...field, type: String(form.mediaType || "Image") === "Image" ? "image" : "text" }}
+        value={form[field.key]}
+        preview={previews[field.key]}
+        file={files[field.key]}
+        onChange={(value) => setForm((current) => ({ ...current, [field.key]: value }))}
+        onFileChange={(file) => onFileChange(field.key, file)}
+      />
+    ) : config.key === "products" && field.key === "categoryId" ? (
       <CategorySelect
         key={field.key}
         value={form[field.key]}
@@ -3682,6 +3782,25 @@ export function ResourceManager({ config }: { config: ResourceConfig }) {
         onChange={(value) =>
           setForm((current) => ({ ...current, categoryId: value }))
         }
+      />
+    ) : config.key === "vehiclesModels" && field.key === "vehicleMakeId" ? (
+      <CatalogDropdown key={field.key} label="خودروساز *" searchable
+        value={String(form.vehicleMakeId || "")}
+        options={vehicleMakeOptions}
+        placeholder="انتخاب خودروساز"
+        onChange={(value) => setForm(current => ({ ...current, vehicleMakeId: Number(value) }))}
+      />
+    ) : config.key === "paymentMethods" && field.key === "methodType" ? (
+      <CatalogDropdown key={field.key} label="نوع پرداخت *"
+        value={String(form.methodType || "")}
+        placeholder="انتخاب روش پرداخت"
+        options={[
+          { value: "ONLINE", label: "پرداخت آنلاین" },
+          { value: "INSTALLMENT", label: "پرداخت اقساطی" },
+          { value: "WALLET", label: "کیف پول" },
+          { value: "COD", label: "پرداخت در محل" },
+        ]}
+        onChange={(value) => setForm(current => ({ ...current, methodType: value }))}
       />
     ) : config.key === "products" && field.key === "brandId" ? (
       <BrandSelect
@@ -3837,6 +3956,17 @@ export function ResourceManager({ config }: { config: ResourceConfig }) {
         value={Array.isArray(form.productIds) ? form.productIds : Number(form.productId) > 0 ? [Number(form.productId)] : []}
         onChange={(ids) => setForm((current) => ({ ...current, productIds: ids, productId: ids[0] ?? 0 }))}
       />
+    ) : config.key === "products" && field.key === "supplierId" ? (
+      <CatalogDropdown
+        key={field.key}
+        label="تأمین‌کننده"
+        searchable
+        disabled={supplierLoading || !!supplierError}
+        value={String(form.supplierId || "")}
+        options={suppliers.map((supplier) => ({ value: String(supplier.id), label: supplier.name }))}
+        placeholder={supplierLoading ? "در حال دریافت تأمین‌کننده‌ها…" : supplierError || "بدون تأمین‌کننده / انتخاب تأمین‌کننده"}
+        onChange={(value) => setForm((current) => ({ ...current, supplierId: value ? Number(value) : null }))}
+      />
     ) : field.key === "productId" ? (
       <ProductReferenceField
         key={field.key}
@@ -3847,7 +3977,7 @@ export function ResourceManager({ config }: { config: ResourceConfig }) {
         }
       />
     ) : (config.key === "featureOptions" ||
-        config.key === "categoryFeatures") &&
+        config.key === "categoryFeatures" || config.key === "featureValues") &&
       field.key === "featureId" ? (
       <CatalogDropdown
         key={field.key}
@@ -3868,9 +3998,39 @@ export function ResourceManager({ config }: { config: ResourceConfig }) {
             ? "در حال دریافت ویژگی‌ها…"
             : featureError || "انتخاب ویژگی"
         }
-        onChange={(value) =>
-          setForm((current) => ({ ...current, featureId: Number(value) }))
-        }
+          onChange={(value) => setForm((current) => ({
+            ...current,
+            featureId: Number(value),
+            valueString: "",
+            valueNumeric: null,
+            valueBoolean: null,
+            optionId: null,
+          }))}
+      />
+    ) : config.key === "featureValues" && field.key === "optionId" ? (
+      <CatalogDropdown
+        key={field.key}
+        label="گزینهٔ ویژگی"
+        searchable
+        disabled={!Number(form.featureId)}
+        value={String(form.optionId || "")}
+        options={featureOptionRows
+          .filter((option) => Number(norm(option, "featureId")) === Number(form.featureId))
+          .map((option) => ({ value: String(norm(option, "featureOptionId") ?? norm(option, "id") ?? ""), label: String(norm(option, "name") ?? "") }))
+          .filter((option) => option.value)}
+        placeholder={Number(form.featureId) ? "انتخاب گزینه یا خالی گذاشتن" : "ابتدا ویژگی را انتخاب کنید"}
+        onChange={(value) => setForm((current) => ({ ...current, optionId: value ? Number(value) : null }))}
+      />
+    ) : (config.key === "warranties" && field.key === "productSKUID" || config.key === "media" && field.key === "skuId") ? (
+      <CatalogDropdown
+        key={field.key}
+        label="SKU"
+        searchable
+        disabled={!Number(form.productId) || skuOptionsLoading}
+        value={String(form[field.key] || "")}
+        options={skuOptions}
+        placeholder={!Number(form.productId) ? "ابتدا محصول را انتخاب کنید" : skuOptionsLoading ? "در حال دریافت SKUها…" : "بدون SKU / انتخاب SKU"}
+        onChange={(value) => setForm((current) => ({ ...current, [field.key]: value ? Number(value) : null }))}
       />
     ) : config.key === "categoryFeatures" && field.key === "categoryId" ? (
       <CatalogDropdown
@@ -3914,7 +4074,12 @@ export function ResourceManager({ config }: { config: ResourceConfig }) {
         config.key === "users" &&
         editing &&
         ["roleName", "password", "confirmPassword"].includes(field.key)
-      ),
+      ) &&
+      !(config.key === "featureValues" && (() => {
+        const selectedType = String(features.find((feature) => feature.id === Number(form.featureId))?.dataType ?? "").toLowerCase();
+        const allowedKey = selectedType === "text" ? "valueString" : selectedType === "number" ? "valueNumeric" : selectedType === "boolean" ? "valueBoolean" : ["select", "multiselect"].includes(selectedType) ? "optionId" : "";
+        return ["valueString", "valueNumeric", "valueBoolean", "optionId"].includes(field.key) && field.key !== allowedKey;
+      })()),
   );
   const productFieldGroups = [
     {

@@ -1,7 +1,8 @@
 'use client';
 
-import { useState } from 'react';
-import { Upload } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { Save, Upload } from 'lucide-react';
+import { api, unwrapList } from '@/lib/api';
 import styles from './SupplierPricesWorkspace.module.css';
 
 function parseCsv(input: string): string[][] {
@@ -48,10 +49,37 @@ export function SupplierPricesWorkspace() {
   const [error, setError] = useState('');
   const [query, setQuery] = useState('');
   const [onlyIssues, setOnlyIssues] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [saveMessage, setSaveMessage] = useState('');
+  const [hasLocalUpload, setHasLocalUpload] = useState(false);
   const filtered = rows.filter(row =>
     (!onlyIssues || row.status !== 'review') &&
     [row.description, row.supplier_code, suppliers[row.supplier]].some(value => value?.includes(query.trim()))
   );
+
+  useEffect(() => {
+    let active = true;
+    api('api/admin/supplier-prices?take=500')
+      .then(response => {
+        if (!active) return;
+        const saved = unwrapList(response).map((row: Record<string, unknown>) => ({
+          supplier: String(row.supplier ?? ''),
+          page: String(row.page ?? ''),
+          supplier_code: String(row.supplier_code ?? ''),
+          description: String(row.description ?? ''),
+          amount: String(row.amount ?? ''),
+          currency: String(row.currency ?? ''),
+          status: String(row.status ?? 'review'),
+          sourceFile: String(row.sourceFile ?? ''),
+        }));
+        setRows(saved);
+        setFilename(saved[0]?.sourceFile ?? '');
+      })
+      .catch(cause => {
+        if (active) setError(cause instanceof Error ? cause.message : 'دریافت پیش‌نویس قیمت‌ها ناموفق بود.');
+      });
+    return () => { active = false; };
+  }, []);
 
   async function loadFile(file?: File) {
     if (!file) return;
@@ -63,9 +91,39 @@ export function SupplierPricesWorkspace() {
       }
       setRows(data.map(row => Object.fromEntries(headers.map((key, index) => [key, row[index]]))));
       setFilename(file.name);
+      setHasLocalUpload(true);
       setError('');
+      setSaveMessage('');
     } catch {
       setError('فایل خوانده نشد. خروجی CSV ابزار استخراج قیمت را انتخاب کنید.');
+    }
+  }
+
+  async function saveDrafts() {
+    if (!rows.length || !filename) return;
+    setSaving(true);
+    setError('');
+    try {
+      const result = await api<{ insertedRows?: number; duplicateRows?: number }>('api/admin/supplier-prices/import', {
+        method: 'POST',
+        body: {
+          sourceFile: filename,
+          rows: rows.map(row => ({
+            supplier: row.supplier,
+            page: row.page,
+            supplierCode: row.supplier_code,
+            description: row.description,
+            amount: row.amount,
+            currency: row.currency,
+            status: row.status,
+          })),
+        },
+      });
+      setSaveMessage(`${Number(result.insertedRows ?? 0).toLocaleString('fa-IR')} ردیف ذخیره شد؛ ${Number(result.duplicateRows ?? 0).toLocaleString('fa-IR')} ردیف تکراری بود.`);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'ذخیره پیش‌نویس قیمت‌ها ناموفق بود.');
+    } finally {
+      setSaving(false);
     }
   }
 
@@ -73,7 +131,7 @@ export function SupplierPricesWorkspace() {
     <header className={styles.hero}>
       <div>
         <h1>قیمت تأمین‌کننده‌ها</h1>
-        <p>قیمت‌های استخراج‌شده از لیست تأمین‌کننده‌ها را قبل از ثبت بررسی کنید.</p>
+        <p>خروجی PDF را به‌عنوان پیش‌نویس قیمت تأمین‌کننده ذخیره و بازبینی کنید. این کار قیمت فروش محصول را تغییر نمی‌دهد.</p>
       </div>
       <label className={styles.upload}>
         <Upload size={19} aria-hidden="true" />
@@ -85,12 +143,14 @@ export function SupplierPricesWorkspace() {
       </label>
     </header>
     {error && <p role="alert" className={styles.error}>{error}</p>}
+    {saveMessage && <p role="status" className={styles.saved}>{saveMessage}</p>}
     <div className={styles.panel}>
       {rows.length === 0 ? <p>خروجی CSV همگام، مهرخواه یا برازش را برای بازبینی بارگذاری کنید.</p> : <>
         <div className={styles.toolbar}>
           <div><strong>{filtered.length.toLocaleString('fa-IR')} ردیف</strong><small>{filename}</small></div>
           <input type="search" aria-label="جست‌وجوی کالا" placeholder="نام کالا، کد یا تأمین‌کننده" value={query} onChange={event => setQuery(event.target.value)} />
           <label><input type="checkbox" checked={onlyIssues} onChange={event => setOnlyIssues(event.target.checked)} /> فقط موارد نیازمند بررسی</label>
+          <button type="button" className={styles.save} disabled={saving || !hasLocalUpload || !filename || rows.length === 0} onClick={() => void saveDrafts()}><Save size={16} />{saving ? 'در حال ذخیره…' : 'ذخیره پیش‌نویس‌ها'}</button>
         </div>
         <div className={styles.scroll}><table>
           <thead><tr>{['تأمین‌کننده', 'کد قطعه', 'شرح کالا', 'مبلغ', 'واحد', 'صفحه', 'وضعیت'].map(title => <th key={title} scope="col">{title}</th>)}</tr></thead>
