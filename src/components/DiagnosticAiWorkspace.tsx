@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { api } from '@/lib/api';
+import formStyles from './DiagnosticAiWorkspace.module.css';
 import styles from './SupplierPricesWorkspace.module.css';
 
 const endpoint = 'api/admin/diagnostics/ai';
@@ -98,7 +99,7 @@ export function DiagnosticAiWorkspace() {
       setModels(result.models);
       setMessage(`${result.models.length.toLocaleString('fa-IR')} مدل از سرویس‌دهنده دریافت شد.`);
     } catch (error) { setSettingsError(error instanceof Error ? error.message : 'دریافت فهرست مدل‌ها ناموفق بود.');
-      if (!key && !useSavedKey) setMessage('اگر سرویس برای فهرست مدل‌ها کلید می‌خواهد، کلید را وارد کنید و دوباره مدل‌ها را بارگذاری کنید.'); }
+      if (!key && !useSavedKey) setMessage('کلید API همین سرویس را در کادر «کلید API» وارد کنید و دوباره «بارگذاری مدل‌ها» را بزنید. بعضی سرویس‌ها، از جمله گپ‌جی‌پی‌تی، برای فهرست مدل‌ها هم کلید می‌خواهند.'); }
     finally { setLoadingModels(false); }
   }
 
@@ -118,7 +119,7 @@ export function DiagnosticAiWorkspace() {
     finally { setSaving(false); }
   }
 
-  return <section className={styles.workspace} dir="rtl">
+  return <section className={`${styles.workspace} ${formStyles.page}`} dir="rtl">
     <header className={styles.hero}><div><h1>هوش مصنوعی عیب‌یابی</h1>
       <p>انتخاب مدل از Hugging Face یا سرویس‌دهنده‌های OpenAI-compatible و مدیریت سوابق مصرف.</p></div></header>
     <div className={styles.panel}>
@@ -127,17 +128,17 @@ export function DiagnosticAiWorkspace() {
       {message && <p role="status">{message}</p>}
       {!settingsLoaded && <button type="button" disabled={loadingModels} onClick={() => void loadSettings()}>دریافت دوبارهٔ تنظیمات ذخیره‌شده</button>}
       {
-        <form className={styles.workspace} onSubmit={save}>
+        <form className={formStyles.form} onSubmit={save}>
           <p>{settings.providerReady ? 'اتصال و مدل آماده است.' : 'برای فعال‌سازی، نشانی، کلید API و مدل را بررسی کنید.'}</p>
-          <fieldset disabled={saving || loadingModels} className={styles.workspace}>
+          <fieldset disabled={saving || loadingModels} className={formStyles.fields}>
             <label>سرویس‌دهنده<select value={settings.providerName} onChange={event => selectProvider(event.target.value)}>
               <option value="">انتخاب سایت سرویس‌دهنده</option>
               {providers.map(provider => <option key={provider.id} value={provider.id}>{provider.name}</option>)}
             </select></label>
-            <label>آدرس پایهٔ API<input type="url" required value={settings.providerEndpoint}
+            <label>آدرس پایهٔ API<input dir="ltr" type="url" required value={settings.providerEndpoint}
               placeholder="https://example.com/v1" onChange={event => {
-                setSettings({ ...settings, providerEndpoint: event.target.value });
-                setApiKey(''); setModels([]);
+                setSettings({ ...settings, providerEndpoint: event.target.value, model: '' });
+                setApiKey(''); setModels([]); setMessage('');
               }} />
               <small>بک‌اند مسیر `/models` و `/chat/completions` را به آدرس پایه اضافه می‌کند. فقط HTTPS عمومی پذیرفته می‌شود.</small>
             </label>
@@ -145,11 +146,11 @@ export function DiagnosticAiWorkspace() {
               <button type="button" disabled={loadingModels || !settings.providerEndpoint} onClick={() => void loadModels()}>
                 {loadingModels ? 'در حال دریافت مدل‌ها…' : 'بارگذاری مدل‌ها از سرویس‌دهنده'}
               </button>
-              {settings.providerName === 'huggingface' && <><label><input type="checkbox" checked={freeOnly} onChange={event => setFreeOnly(event.target.checked)} /> فقط مسیرهای رایگان Hugging Face</label>
+              {settings.providerName === 'huggingface' && <><label className={formStyles.toggle}><input type="checkbox" checked={freeOnly} onChange={event => setFreeOnly(event.target.checked)} /> فقط مسیرهای رایگان Hugging Face</label>
                 <small>رایگان بودن فقط وقتی نمایش داده می‌شود که API همان مسیر را رایگان علامت بزند؛ قیمت‌ها و ارائه‌دهنده ممکن است تغییر کنند.</small></>}
             </div>
-            <label>مدل<select value={settings.model} required={settings.enabled} onChange={event => setSettings({ ...settings, model: event.target.value })}>
-              <option value="">انتخاب مدل</option>
+            <label>مدل<select disabled={!settings.model && visibleModels.length === 0} value={settings.model} required={settings.enabled} onChange={event => setSettings({ ...settings, model: event.target.value })}>
+              <option value="">{loadingModels ? 'در حال دریافت مدل‌ها…' : visibleModels.length ? 'انتخاب مدل' : 'هنوز مدلی برای انتخاب در دسترس نیست'}</option>
               {settings.model && !models.some(model => model.id === settings.model) && <option value={settings.model}>{settings.model} (ذخیره‌شده)</option>}
               {visibleModels.map(model => <option key={model.id} value={model.id}>
                 {model.id}{model.isFree ? ' — رایگان در این مسیر' :
@@ -165,7 +166,7 @@ export function DiagnosticAiWorkspace() {
               </tr>)}</tbody></table></div>}
             {settings.providerName === 'huggingface' && models.length > 0 && visibleModels.length === 0 &&
               <p>در فهرست زندهٔ فعلی، مسیر رایگان علامت‌گذاری نشده است. برای دیدن مدل‌های هزینه‌دار، «فقط مسیرهای رایگان» را خاموش کنید و پیش از فعال‌سازی قیمت هر مسیر را بررسی کنید.</p>}
-            <label>کلید API<input type="password" autoComplete="new-password" value={apiKey}
+            <label>کلید API<input dir="ltr" type="password" autoComplete="new-password" value={apiKey}
               placeholder={settings.apiKeyConfigured && sameSavedConnection ? 'کلید ذخیره‌شده؛ برای نگه‌داشتن خالی بگذارید' : 'کلید API همین سرویس‌دهنده را وارد کنید'}
               onChange={event => { setApiKey(event.target.value); setClearApiKey(false); }} />
               {settings.apiKeyConfigured && sameSavedConnection && <button type="button" onClick={() => { setClearApiKey(!clearApiKey); setApiKey(''); }}>
@@ -173,10 +174,10 @@ export function DiagnosticAiWorkspace() {
               </button>}
               <small>کلید را از پنل همان سرویس‌دهنده بسازید. شارژ و اعتبار در حساب همان سرویس مدیریت می‌شود؛ Carnix درخواست‌ها را با این کلید می‌فرستد. رمز حساب کاربری را وارد نکنید.</small>
             </label>
-            <label><input type="checkbox" checked={settings.enabled} onChange={event => setSettings({ ...settings, enabled: event.target.checked })} /> تحلیل هوش مصنوعی فعال باشد</label>
-            <label>دستور تحلیل<textarea style={{ display: 'block', width: '100%' }} rows={9} maxLength={8000} value={settings.prompt}
+            <label className={formStyles.toggle}><input type="checkbox" checked={settings.enabled} onChange={event => setSettings({ ...settings, enabled: event.target.checked })} /> تحلیل هوش مصنوعی فعال باشد</label>
+            <label className={formStyles.wide}>دستور تحلیل<textarea rows={9} maxLength={8000} value={settings.prompt}
               required={settings.enabled} onChange={event => setSettings({ ...settings, prompt: event.target.value })} /></label>
-            <button type="submit" disabled={!settingsLoaded}>{saving ? 'در حال ذخیره…' : 'ذخیره تنظیمات'}</button>
+            <button className={formStyles.primary} type="submit" disabled={!settingsLoaded}>{saving ? 'در حال ذخیره…' : 'ذخیره تنظیمات'}</button>
           </fieldset>
         </form>}
     </div>

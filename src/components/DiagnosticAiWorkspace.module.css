@@ -1,0 +1,43 @@
+.page button {
+  justify-self: start;
+  border: 1px solid #ded5ee;
+  border-radius: 10px;
+  padding: .65rem 1rem;
+  background: #f7f3ff;
+  color: #543c84;
+  font: inherit;
+  cursor: pointer;
+}
+.page button:disabled { opacity: .55; cursor: not-allowed; }
+.page .primary { color: white; background: #6d53d5; border-color: #6d53d5; }
+.form { display: grid; gap: 1rem; margin-top: 1rem; }
+.fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem 1.25rem;
+  min-inline-size: 0;
+  margin: 0;
+  padding: clamp(1rem, 3vw, 1.5rem);
+  border: 1px solid #e8def2;
+  border-radius: 16px;
+  background: #fbf9fe;
+}
+.fields label { display: grid; gap: .45rem; align-content: start; font-weight: 600; }
+.fields small { color: #625974; line-height: 1.75; font-weight: 400; }
+.fields :is(select, textarea, input:not([type="checkbox"])) {
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  box-sizing: border-box;
+  padding: .65rem .75rem;
+  border: 1px solid #e1d8ee;
+  border-radius: 10px;
+  background: white;
+  color: inherit;
+  font: inherit;
+}
+.fields :focus-visible, .page button:focus-visible { outline: 2px solid #6d53d5; outline-offset: 2px; }
+.fields .toggle { display: flex; align-items: center; gap: .55rem; }
+.toggle input { accent-color: #6d53d5; }
+.wide, .fields > div, .fields > p { grid-column: 1 / -1; }
+@media (max-width: 720px) { .fields { grid-template-columns: minmax(0, 1fr); } }
