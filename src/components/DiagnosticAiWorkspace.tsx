@@ -31,7 +31,8 @@ const providers = [
 const money = new Intl.NumberFormat('fa-IR', { maximumFractionDigits: 8 });
 
 export function DiagnosticAiWorkspace() {
-  const [settings, setSettings] = useState<Settings>();
+  const [settings, setSettings] = useState<Settings>({ enabled: false, model: '', prompt: '', providerName: '', providerEndpoint: '', apiKeyConfigured: false, providerReady: false });
+  const [settingsLoaded, setSettingsLoaded] = useState(false);
   const [savedConnection, setSavedConnection] = useState<{ providerName: string; providerEndpoint: string }>();
   const [usage, setUsage] = useState<Usage[]>([]);
   const [models, setModels] = useState<Model[]>([]);
@@ -54,9 +55,15 @@ export function DiagnosticAiWorkspace() {
     try {
       const result = await api<Settings>(endpoint + '/settings');
       setSettings(result);
+      setSettingsLoaded(true);
       setSavedConnection({ providerName: result.providerName, providerEndpoint: result.providerEndpoint });
     }
-    catch { setSettingsError('تنظیمات دریافت نشد. دسترسی ادمین و وضعیت سرویس را بررسی کنید.'); }
+    catch (error) {
+      const status = (error as { status?: number }).status;
+      setSettingsError(status === 401 || status === 403
+        ? `دسترسی به تنظیمات تأیید نشد (HTTP ${status}). نشست و دسترسی ادمین را بررسی کنید.`
+        : `دریافت تنظیمات ناموفق بود${status ? ` (HTTP ${status})` : ''}. دوباره تلاش کنید.`);
+    }
   }
 
   async function loadUsage(beforeId: number | null = null) {
@@ -73,29 +80,31 @@ export function DiagnosticAiWorkspace() {
   function selectProvider(providerName: string) {
     const selected = providers.find(provider => provider.id === providerName);
     if (!selected || !settings) return;
-    setSettings({ ...settings, providerName, providerEndpoint: selected.endpoint || settings.providerEndpoint, model: '' });
+    const next = { ...settings, providerName, providerEndpoint: selected.endpoint, model: '' };
+    setSettings(next);
     setApiKey(''); setClearApiKey(false);
     setFreeOnly(providerName === 'huggingface');
     setModels([]); setMessage('');
+    if (next.providerEndpoint) void loadModels(next, '', false);
   }
 
-  async function loadModels() {
+  async function loadModels(connection = settings, key = apiKey, useSavedKey = !apiKey && settings.apiKeyConfigured && sameSavedConnection) {
     if (!settings || loadingModels) return;
     setLoadingModels(true); setSettingsError(''); setMessage('');
     try {
       const result = await api<{ models: Model[] }>(endpoint + '/models', { method: 'POST', body: {
-        providerEndpoint: settings.providerEndpoint, apiKey, useSavedKey: !apiKey && settings.apiKeyConfigured && sameSavedConnection,
+        providerEndpoint: connection.providerEndpoint, apiKey: key, useSavedKey,
       } });
       setModels(result.models);
       setMessage(`${result.models.length.toLocaleString('fa-IR')} مدل از سرویس‌دهنده دریافت شد.`);
-      if (!result.models.some(model => model.id === settings.model)) setSettings({ ...settings, model: '' });
-    } catch (error) { setSettingsError(error instanceof Error ? error.message : 'دریافت فهرست مدل‌ها ناموفق بود.'); }
+    } catch (error) { setSettingsError(error instanceof Error ? error.message : 'دریافت فهرست مدل‌ها ناموفق بود.');
+      if (!key && !useSavedKey) setMessage('اگر سرویس برای فهرست مدل‌ها کلید می‌خواهد، کلید را وارد کنید و دوباره مدل‌ها را بارگذاری کنید.'); }
     finally { setLoadingModels(false); }
   }
 
   async function save(event: React.FormEvent) {
     event.preventDefault();
-    if (!settings || saving) return;
+    if (!settingsLoaded || saving) return;
     setSaving(true); setMessage(''); setSettingsError('');
     try {
       await api(endpoint + '/settings', { method: 'PUT', body: {
@@ -116,11 +125,13 @@ export function DiagnosticAiWorkspace() {
       <h2>اتصال و تنظیم تحلیل</h2>
       {settingsError && <p role="alert" className={styles.error}>{settingsError}</p>}
       {message && <p role="status">{message}</p>}
-      {!settings ? <button type="button" onClick={() => void loadSettings()}>دریافت تنظیمات</button> :
+      {!settingsLoaded && <button type="button" disabled={loadingModels} onClick={() => void loadSettings()}>دریافت دوبارهٔ تنظیمات ذخیره‌شده</button>}
+      {
         <form className={styles.workspace} onSubmit={save}>
           <p>{settings.providerReady ? 'اتصال و مدل آماده است.' : 'برای فعال‌سازی، نشانی، کلید API و مدل را بررسی کنید.'}</p>
-          <fieldset disabled={saving} className={styles.workspace}>
+          <fieldset disabled={saving || loadingModels} className={styles.workspace}>
             <label>سرویس‌دهنده<select value={settings.providerName} onChange={event => selectProvider(event.target.value)}>
+              <option value="">انتخاب سایت سرویس‌دهنده</option>
               {providers.map(provider => <option key={provider.id} value={provider.id}>{provider.name}</option>)}
             </select></label>
             <label>آدرس پایهٔ API<input type="url" required value={settings.providerEndpoint}
@@ -129,14 +140,6 @@ export function DiagnosticAiWorkspace() {
                 setApiKey(''); setModels([]);
               }} />
               <small>بک‌اند مسیر `/models` و `/chat/completions` را به آدرس پایه اضافه می‌کند. فقط HTTPS عمومی پذیرفته می‌شود.</small>
-            </label>
-            <label>کلید API<input type="password" autoComplete="new-password" value={apiKey}
-              placeholder={settings.apiKeyConfigured && sameSavedConnection ? 'کلید ذخیره‌شده؛ برای نگه‌داشتن خالی بگذارید' : 'کلید API همین سرویس‌دهنده را وارد کنید'}
-              onChange={event => { setApiKey(event.target.value); setClearApiKey(false); }} />
-              {settings.apiKeyConfigured && sameSavedConnection && <button type="button" onClick={() => { setClearApiKey(!clearApiKey); setApiKey(''); }}>
-                {clearApiKey ? 'حذف کلید لغو شود' : 'حذف کلید ذخیره‌شده'}
-              </button>}
-              <small>کلید را از پنل همان سرویس‌دهنده بسازید. شارژ و اعتبار در حساب همان سرویس مدیریت می‌شود؛ Carnix درخواست‌ها را با این کلید می‌فرستد. رمز حساب کاربری را وارد نکنید.</small>
             </label>
             <div className={styles.toolbar}>
               <button type="button" disabled={loadingModels || !settings.providerEndpoint} onClick={() => void loadModels()}>
@@ -162,10 +165,18 @@ export function DiagnosticAiWorkspace() {
               </tr>)}</tbody></table></div>}
             {settings.providerName === 'huggingface' && models.length > 0 && visibleModels.length === 0 &&
               <p>در فهرست زندهٔ فعلی، مسیر رایگان علامت‌گذاری نشده است. برای دیدن مدل‌های هزینه‌دار، «فقط مسیرهای رایگان» را خاموش کنید و پیش از فعال‌سازی قیمت هر مسیر را بررسی کنید.</p>}
+            <label>کلید API<input type="password" autoComplete="new-password" value={apiKey}
+              placeholder={settings.apiKeyConfigured && sameSavedConnection ? 'کلید ذخیره‌شده؛ برای نگه‌داشتن خالی بگذارید' : 'کلید API همین سرویس‌دهنده را وارد کنید'}
+              onChange={event => { setApiKey(event.target.value); setClearApiKey(false); }} />
+              {settings.apiKeyConfigured && sameSavedConnection && <button type="button" onClick={() => { setClearApiKey(!clearApiKey); setApiKey(''); }}>
+                {clearApiKey ? 'حذف کلید لغو شود' : 'حذف کلید ذخیره‌شده'}
+              </button>}
+              <small>کلید را از پنل همان سرویس‌دهنده بسازید. شارژ و اعتبار در حساب همان سرویس مدیریت می‌شود؛ Carnix درخواست‌ها را با این کلید می‌فرستد. رمز حساب کاربری را وارد نکنید.</small>
+            </label>
             <label><input type="checkbox" checked={settings.enabled} onChange={event => setSettings({ ...settings, enabled: event.target.checked })} /> تحلیل هوش مصنوعی فعال باشد</label>
             <label>دستور تحلیل<textarea style={{ display: 'block', width: '100%' }} rows={9} maxLength={8000} value={settings.prompt}
               required={settings.enabled} onChange={event => setSettings({ ...settings, prompt: event.target.value })} /></label>
-            <button type="submit">{saving ? 'در حال ذخیره…' : 'ذخیره تنظیمات'}</button>
+            <button type="submit" disabled={!settingsLoaded}>{saving ? 'در حال ذخیره…' : 'ذخیره تنظیمات'}</button>
           </fieldset>
         </form>}
     </div>
