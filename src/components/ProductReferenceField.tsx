@@ -25,6 +25,7 @@ export function ProductReferenceField({
   const [results, setResults] = useState<ProductHit[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const [retry, setRetry] = useState(0);
 
   useEffect(() => {
     if (!id) {
@@ -49,11 +50,10 @@ export function ProductReferenceField({
 
   useEffect(() => {
     const term = query.trim();
-    if (term.length < 2) {
-      setResults([]);
-      setError("");
-      return;
-    }
+    setResults([]);
+    setError("");
+    setLoading(term.length >= 2);
+    if (term.length < 2) return;
     const controller = new AbortController();
     const timer = setTimeout(async () => {
       setLoading(true);
@@ -82,8 +82,8 @@ export function ProductReferenceField({
                   productCode: String(direct?.productCode ?? ""),
                 },
               ];
-          } catch {
-            // A missing direct id is a normal empty search result.
+          } catch (cause) {
+            if ((cause as { status?: number }).status !== 404) throw cause;
           }
         }
         if (!controller.signal.aborted) setResults(found);
@@ -100,7 +100,7 @@ export function ProductReferenceField({
       clearTimeout(timer);
       controller.abort();
     };
-  }, [query]);
+  }, [query, retry]);
 
   return (
     <div className="product-reference-field">
@@ -135,7 +135,7 @@ export function ProductReferenceField({
         <small className="product-reference-status">در حال جست‌وجو...</small>
       )}
       {error && (
-        <small className="product-reference-status error">{error}</small>
+        <small className="product-reference-status error">{error} <button type="button" onClick={() => setRetry(value => value + 1)}>تلاش مجدد</button></small>
       )}
       {results.length > 0 && (
         <div className="product-reference-results">

@@ -1039,19 +1039,24 @@ function ProductMultiReferenceField({ value, onChange }: { value: number[]; onCh
     })).then((rows) => { if (active) setPicked(rows); });
     return () => { active = false; };
   }, [idsKey]);
+  const [searchError, setSearchError] = useState("");
+  const [searchRetry, setSearchRetry] = useState(0);
   useEffect(() => {
     const term = query.trim();
-    if (term.length < 2) { setResults([]); return; }
+    setResults([]);
+    setSearchError("");
+    setLoading(term.length >= 2);
+    if (term.length < 2) return;
     let active = true;
     const timer = window.setTimeout(() => {
       setLoading(true);
       api("api/Product/search", { query: { keyword: term, page: 1, pageSize: 15 } })
         .then((response) => { if (active) setResults(unwrapList(response)); })
-        .catch(() => { if (active) setResults([]); })
+        .catch(() => { if (active) setSearchError("جست‌وجوی محصول ناموفق بود."); })
         .finally(() => { if (active) setLoading(false); });
     }, 250);
     return () => { active = false; window.clearTimeout(timer); };
-  }, [query]);
+  }, [query, searchRetry]);
   const add = (product: AnyRecord) => {
     const id = Number(norm(product, "productId") ?? norm(product, "id"));
     if (!id || picked.some((item) => Number(norm(item, "productId") ?? norm(item, "id")) === id)) return;
@@ -1064,7 +1069,7 @@ function ProductMultiReferenceField({ value, onChange }: { value: number[]; onCh
     const next = picked.filter((item) => Number(norm(item, "productId") ?? norm(item, "id")) !== id);
     setPicked(next); onChange(next.map((item) => Number(norm(item, "productId") ?? norm(item, "id"))));
   };
-  return <div className="campaign-products-field"><label><span>محصول‌های کمپین *</span><div className="product-reference-input"><Search size={16}/><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="جست‌وجو با نام یا کد و افزودن محصول"/></div></label>{loading && <small>در حال جست‌وجو…</small>}{results.length > 0 && <div className="product-reference-results">{results.map((product, index) => <button type="button" key={norm(product,"productId") ?? index} onClick={() => add(product)}><strong>{norm(product,"productName") ?? norm(product,"name")}</strong><small>{norm(product,"productCode") ?? ""}</small></button>)}</div>}<div className="campaign-product-chips">{picked.map((product, index) => <span key={norm(product,"productId") ?? index}><b>{norm(product,"productName") ?? norm(product,"name") ?? `محصول ${norm(product,"productId")}`}</b><small>{norm(product,"productCode") ?? `#${norm(product,"productId")}`}</small><button type="button" onClick={() => remove(product)} aria-label="حذف محصول از کمپین">×</button></span>)}{picked.length === 0 && <small>برای ساخت تخفیف مشترک، یک یا چند محصول را انتخاب کنید.</small>}</div></div>;
+  return <div className="campaign-products-field"><label><span>محصول‌های کمپین *</span><div className="product-reference-input"><Search size={16}/><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="جست‌وجو با نام یا کد و افزودن محصول"/></div></label>{loading && <small>در حال جست‌وجو…</small>}{searchError && <p role="alert">{searchError} <button type="button" className="ghost" onClick={() => setSearchRetry(value => value + 1)}>تلاش مجدد</button></p>}{!loading && !searchError && query.trim().length >= 2 && !results.length && <small>محصولی پیدا نشد.</small>}{results.length > 0 && <div className="product-reference-results">{results.map((product, index) => <button type="button" key={norm(product,"productId") ?? index} onClick={() => add(product)}><strong>{norm(product,"productName") ?? norm(product,"name")}</strong><small>{norm(product,"productCode") ?? ""}</small></button>)}</div>}<div className="campaign-product-chips">{picked.map((product, index) => <span key={norm(product,"productId") ?? index}><b>{norm(product,"productName") ?? norm(product,"name") ?? `محصول ${norm(product,"productId")}`}</b><small>{norm(product,"productCode") ?? `#${norm(product,"productId")}`}</small><button type="button" onClick={() => remove(product)} aria-label="حذف محصول از کمپین">×</button></span>)}{picked.length === 0 && <small>برای ساخت تخفیف مشترک، یک یا چند محصول را انتخاب کنید.</small>}</div></div>;
 }
 
 function BundleItemsManager({ bundleId, readOnly = false }: { bundleId: number; readOnly?: boolean }) {
@@ -1102,21 +1107,28 @@ function BundleItemsManager({ bundleId, readOnly = false }: { bundleId: number; 
 
   useEffect(() => { void load(); }, [load]);
 
+  const [skuState, setSkuState] = useState<'loading' | 'ready' | 'error'>('ready');
+  const [skuRetry, setSkuRetry] = useState(0);
+
   useEffect(() => {
-    let active = true;
+    const controller = new AbortController();
     setSkuId("");
-    if (!productId) {
-      setSkuOptions([]);
-      return () => { active = false; };
-    }
-    void api(`api/admin/product-skus/get-by-product/${productId}`)
-      .then((response) => { if (active) setSkuOptions(unwrapList(response)); })
-      .catch(() => { if (active) setSkuOptions([]); });
-    return () => { active = false; };
-  }, [productId]);
+    setSkuOptions([]);
+    setSkuState(productId ? 'loading' : 'ready');
+    if (!productId) return;
+    void api(`api/admin/product-skus/get-by-product/${productId}`, { signal: controller.signal })
+      .then(response => {
+        if (!controller.signal.aborted) {
+          setSkuOptions(unwrapList(response));
+          setSkuState('ready');
+        }
+      })
+      .catch(() => { if (!controller.signal.aborted) setSkuState('error'); });
+    return () => controller.abort();
+  }, [productId, skuRetry]);
 
   const add = async () => {
-    if (!productId || quantity < 1 || unitPrice < 0) return;
+    if (!productId || quantity < 1 || unitPrice < 0 || skuState !== "ready") return;
     setBusy(true);
     try {
       await api("api/product-bundle-items/create", { method: "POST", body: { productBundleItemId: 0, productBundleId: bundleId, productId, productSKUID: skuId ? Number(skuId) : null, quantity, unitPriceAtCreation: unitPrice } });
@@ -1147,8 +1159,8 @@ function BundleItemsManager({ bundleId, readOnly = false }: { bundleId: number; 
       <ProductReferenceField value={productId} required onChange={setProductId} />
       <label><span>تعداد *</span><input type="number" min="1" value={quantity} onChange={(event) => setQuantity(Math.max(1, Number(event.target.value) || 1))} /></label>
       <label><span>قیمت واحد هنگام ثبت (ریال) *</span><input type="number" min="0" value={unitPrice} onChange={(event) => setUnitPrice(Math.max(0, Number(event.target.value) || 0))} /></label>
-      <label><span>تنوع محصول (اختیاری)</span><select value={skuId} onChange={(event) => setSkuId(event.target.value)} disabled={!productId || skuOptions.length === 0}><option value="">{!productId ? "ابتدا محصول را انتخاب کنید" : skuOptions.length ? "محصول ساده" : "برای این محصول تنوعی ثبت نشده"}</option>{skuOptions.map((sku) => <option key={String(norm(sku, "productSKUId") ?? norm(sku, "id"))} value={String(norm(sku, "productSKUId") ?? norm(sku, "id"))}>{String(norm(sku, "skuName") || norm(sku, "code") || norm(sku, "skuCode") || `SKU ${norm(sku, "productSKUId") ?? norm(sku, "id")}`)}</option>)}</select></label>
-      <button type="button" className="primary" disabled={busy || !productId || quantity < 1} onClick={() => void add()}>{busy ? "در حال ثبت…" : "افزودن به باندل"}</button>
+      <label><span>تنوع محصول (اختیاری)</span><select value={skuId} onChange={(event) => setSkuId(event.target.value)} disabled={!productId || skuOptions.length === 0}><option value="">{!productId ? "ابتدا محصول را انتخاب کنید" : skuState === "loading" ? "در حال دریافت تنوع…" : skuState === "error" ? "دریافت تنوع ناموفق بود" : skuOptions.length ? "محصول ساده" : "برای این محصول تنوعی ثبت نشده"}</option>{skuOptions.map((sku) => <option key={String(norm(sku, "productSKUId") ?? norm(sku, "id"))} value={String(norm(sku, "productSKUId") ?? norm(sku, "id"))}>{String(norm(sku, "skuName") || norm(sku, "code") || norm(sku, "skuCode") || `SKU ${norm(sku, "productSKUId") ?? norm(sku, "id")}`)}</option>)}</select></label>{skuState === "error" && <button type="button" className="ghost" onClick={() => setSkuRetry(value => value + 1)}>دریافت دوباره تنوع</button>}
+      <button type="button" className="primary" disabled={busy || !productId || quantity < 1 || skuState !== "ready"} onClick={() => void add()}>{busy ? "در حال ثبت…" : "افزودن به باندل"}</button>
     </div>}
     {loading ? <div className="bundle-items-state">در حال دریافت اقلام باندل…</div> : error ? <div className="bundle-items-state error"><span>{error}</span><button type="button" className="ghost" onClick={() => void load()}>تلاش مجدد</button></div> : items.length ? <div className="bundle-item-list">{items.map((item) => {
       const itemId = Number(norm(item, "productBundleItemId") ?? norm(item, "id"));
@@ -2586,20 +2598,25 @@ export function ResourceManager({ config }: { config: ResourceConfig }) {
   const [form, setForm] = useState<AnyRecord>(() => initial(config.fields));
   const [files, setFiles] = useState<FileMap>({});
   const [previews, setPreviews] = useState<PreviewMap>({});
+  const [vehicleMakeLoading, setVehicleMakeLoading] = useState(false);
+  const [vehicleMakeError, setVehicleMakeError] = useState(false);
+  const [vehicleMakeRetry, setVehicleMakeRetry] = useState(0);
   const [vehicleMakeOptions, setVehicleMakeOptions] = useState<{ value: string; label: string }[]>([]);
   useEffect(() => {
     if (config.key !== "vehiclesModels") return;
     let current = true;
+    setVehicleMakeLoading(true);
+    setVehicleMakeError(false);
     api("api/admin/catalog-settings/vehicle-makes").then(response => {
       if (current) setVehicleMakeOptions(unwrapList(response).map(row => ({
         value: String(norm(row, "vehicleMakeId")),
         label: String(norm(row, "name")),
       })));
-    }).catch(error => {
-      if (current) show(error instanceof Error ? error.message : "دریافت خودروسازها ناموفق بود.", "error");
-    });
+    }).catch(() => {
+      if (current) setVehicleMakeError(true);
+    }).finally(() => { if (current) setVehicleMakeLoading(false); });
     return () => { current = false; };
-  }, [config.key, show]);
+  }, [config.key, vehicleMakeRetry]);
   const [categories, setCategories] = useState<CategoryOption[]>([]);
   const [categoryLoading, setCategoryLoading] = useState(false);
   const [categoryError, setCategoryError] = useState("");
@@ -3784,12 +3801,13 @@ export function ResourceManager({ config }: { config: ResourceConfig }) {
         }
       />
     ) : config.key === "vehiclesModels" && field.key === "vehicleMakeId" ? (
-      <CatalogDropdown key={field.key} label="خودروساز *" searchable
+      <div key={field.key}><CatalogDropdown label="خودروساز *" searchable
+        disabled={vehicleMakeLoading || vehicleMakeError}
         value={String(form.vehicleMakeId || "")}
         options={vehicleMakeOptions}
-        placeholder="انتخاب خودروساز"
+        placeholder={vehicleMakeLoading ? "در حال دریافت خودروسازها…" : vehicleMakeError ? "دریافت خودروسازها ناموفق بود" : "انتخاب خودروساز با نام"}
         onChange={(value) => setForm(current => ({ ...current, vehicleMakeId: Number(value) }))}
-      />
+      />{vehicleMakeError && <button type="button" className="ghost" onClick={() => setVehicleMakeRetry(value => value + 1)}>دریافت دوباره خودروسازها</button>}</div>
     ) : config.key === "paymentMethods" && field.key === "methodType" ? (
       <CatalogDropdown key={field.key} label="نوع پرداخت *"
         value={String(form.methodType || "")}
