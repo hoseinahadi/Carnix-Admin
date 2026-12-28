@@ -41,3 +41,25 @@
 .toggle input { accent-color: #6d53d5; }
 .wide, .fields > div, .fields > p { grid-column: 1 / -1; }
 @media (max-width: 720px) { .fields { grid-template-columns: minmax(0, 1fr); } }
+.modelBrowser { display: grid; gap: .75rem; min-width: 0; }
+.modelBrowser label { max-width: 32rem; }
+.modelBrowser tbody tr { cursor: pointer; }
+.modelBrowser tbody tr:hover, .selectedModel { background: #f0e9fc; }
+.modelBrowser .modelButton {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .5rem;
+  padding: .3rem .5rem;
+  text-align: start;
+  border-color: transparent;
+  background: transparent;
+}
+.modelButton span {
+  padding: .2rem .5rem;
+  border-radius: 1rem;
+  background: #e6daf8;
+  color: #543c84;
+  font-size: .8rem;
+}
+.modelPagination { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem; }

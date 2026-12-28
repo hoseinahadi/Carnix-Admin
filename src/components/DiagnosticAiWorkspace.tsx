@@ -29,6 +29,7 @@ const providers = [
   { id: 'netarz', name: 'نت‌ارز', endpoint: 'https://netarz.ir/api/ai/v1' },
   { id: 'custom', name: 'سرویس‌دهندهٔ دیگر', endpoint: '' },
 ];
+const modelPageSize = 15;
 const money = new Intl.NumberFormat('fa-IR', { maximumFractionDigits: 8 });
 
 export function DiagnosticAiWorkspace() {
@@ -37,6 +38,8 @@ export function DiagnosticAiWorkspace() {
   const [savedConnection, setSavedConnection] = useState<{ providerName: string; providerEndpoint: string }>();
   const [usage, setUsage] = useState<Usage[]>([]);
   const [models, setModels] = useState<Model[]>([]);
+  const [modelSearch, setModelSearch] = useState('');
+  const [modelPage, setModelPage] = useState(1);
   const [freeOnly, setFreeOnly] = useState(true);
   const [apiKey, setApiKey] = useState('');
   const [clearApiKey, setClearApiKey] = useState(false);
@@ -48,6 +51,13 @@ export function DiagnosticAiWorkspace() {
   const [usageError, setUsageError] = useState('');
   const [message, setMessage] = useState('');
   const visibleModels = settings?.providerName === 'huggingface' && freeOnly ? models.filter(model => model.isFree) : models;
+  const modelQuery = modelSearch.trim().toLowerCase();
+  const matchingModels = visibleModels.filter(model =>
+    !modelQuery || model.id.toLowerCase().includes(modelQuery) || model.provider?.toLowerCase().includes(modelQuery));
+  const modelPageCount = Math.max(1, Math.ceil(matchingModels.length / modelPageSize));
+  const currentModelPage = Math.min(modelPage, modelPageCount);
+  const modelPageStart = (currentModelPage - 1) * modelPageSize;
+  const pageModels = matchingModels.slice(modelPageStart, modelPageStart + modelPageSize);
   const sameSavedConnection = !!settings && !!savedConnection && settings.providerName === savedConnection.providerName &&
     settings.providerEndpoint.trim().replace(/\/+$/, '').toLowerCase() === savedConnection.providerEndpoint.trim().replace(/\/+$/, '').toLowerCase();
 
@@ -85,7 +95,7 @@ export function DiagnosticAiWorkspace() {
     setSettings(next);
     setApiKey(''); setClearApiKey(false);
     setFreeOnly(providerName === 'huggingface');
-    setModels([]); setMessage('');
+    setModels([]); setModelSearch(''); setModelPage(1); setMessage('');
     if (next.providerEndpoint) void loadModels(next, '', false);
   }
 
@@ -97,6 +107,7 @@ export function DiagnosticAiWorkspace() {
         providerEndpoint: connection.providerEndpoint, apiKey: key, useSavedKey,
       } });
       setModels(result.models);
+      setModelPage(1);
       setMessage(`${result.models.length.toLocaleString('fa-IR')} مدل از سرویس‌دهنده دریافت شد.`);
     } catch (error) { setSettingsError(error instanceof Error ? error.message : 'دریافت فهرست مدل‌ها ناموفق بود.');
       if (!key && !useSavedKey) setMessage('کلید API همین سرویس را در کادر «کلید API» وارد کنید و دوباره «بارگذاری مدل‌ها» را بزنید. بعضی سرویس‌ها، از جمله گپ‌جی‌پی‌تی، برای فهرست مدل‌ها هم کلید می‌خواهند.'); }
@@ -106,6 +117,10 @@ export function DiagnosticAiWorkspace() {
   async function save(event: React.FormEvent) {
     event.preventDefault();
     if (!settingsLoaded || saving) return;
+    if (settings.enabled && !settings.model) {
+      setSettingsError('برای فعال‌کردن تحلیل، یک مدل از جدول انتخاب کنید.');
+      return;
+    }
     setSaving(true); setMessage(''); setSettingsError('');
     try {
       await api(endpoint + '/settings', { method: 'PUT', body: {
@@ -138,7 +153,7 @@ export function DiagnosticAiWorkspace() {
             <label>آدرس پایهٔ API<input dir="ltr" type="url" required value={settings.providerEndpoint}
               placeholder="https://example.com/v1" onChange={event => {
                 setSettings({ ...settings, providerEndpoint: event.target.value, model: '' });
-                setApiKey(''); setModels([]); setMessage('');
+                setApiKey(''); setModels([]); setModelSearch(''); setModelPage(1); setMessage('');
               }} />
               <small>بک‌اند مسیر `/models` و `/chat/completions` را به آدرس پایه اضافه می‌کند. فقط HTTPS عمومی پذیرفته می‌شود.</small>
             </label>
@@ -146,24 +161,41 @@ export function DiagnosticAiWorkspace() {
               <button type="button" disabled={loadingModels || !settings.providerEndpoint} onClick={() => void loadModels()}>
                 {loadingModels ? 'در حال دریافت مدل‌ها…' : 'بارگذاری مدل‌ها از سرویس‌دهنده'}
               </button>
-              {settings.providerName === 'huggingface' && <><label className={formStyles.toggle}><input type="checkbox" checked={freeOnly} onChange={event => setFreeOnly(event.target.checked)} /> فقط مسیرهای رایگان Hugging Face</label>
+              {settings.providerName === 'huggingface' && <><label className={formStyles.toggle}><input type="checkbox" checked={freeOnly} onChange={event => { setFreeOnly(event.target.checked); setModelPage(1); }} /> فقط مسیرهای رایگان Hugging Face</label>
                 <small>رایگان بودن فقط وقتی نمایش داده می‌شود که API همان مسیر را رایگان علامت بزند؛ قیمت‌ها و ارائه‌دهنده ممکن است تغییر کنند.</small></>}
             </div>
-            <label>مدل<select disabled={!settings.model && visibleModels.length === 0} value={settings.model} required={settings.enabled} onChange={event => setSettings({ ...settings, model: event.target.value })}>
-              <option value="">{loadingModels ? 'در حال دریافت مدل‌ها…' : visibleModels.length ? 'انتخاب مدل' : 'هنوز مدلی برای انتخاب در دسترس نیست'}</option>
-              {settings.model && !models.some(model => model.id === settings.model) && <option value={settings.model}>{settings.model} (ذخیره‌شده)</option>}
-              {visibleModels.map(model => <option key={model.id} value={model.id}>
-                {model.id}{model.isFree ? ' — رایگان در این مسیر' :
-                  model.inputPrice !== null || model.outputPrice !== null
-                    ? ` — ورودی ${model.inputPrice ?? '—'} / خروجی ${model.outputPrice ?? '—'}${settings.providerName === 'huggingface' ? ' دلار به‌ازای ۱M توکن' : ' (طبق API)'}` : ' — قیمت اعلام نشده'}
-              </option>)}
-            </select></label>
-            {models.length > 0 && <div className={styles.scroll}><table><thead><tr><th>مدل</th><th>{settings.providerName === 'huggingface' ? 'هزینهٔ ورودی (دلار / ۱M توکن)' : 'قیمت ورودی (طبق API)'}</th><th>{settings.providerName === 'huggingface' ? 'هزینهٔ خروجی (دلار / ۱M توکن)' : 'قیمت خروجی (طبق API)'}</th><th>وضعیت قیمت</th></tr></thead>
-              <tbody>{visibleModels.map(model => <tr key={model.id}><td>{model.id}</td>
-                <td>{model.inputPrice === null ? '—' : money.format(model.inputPrice)}</td>
-                <td>{model.outputPrice === null ? '—' : money.format(model.outputPrice)}</td>
-                <td>{model.isFree ? 'رایگان طبق API' : model.inputPrice === null && model.outputPrice === null ? 'اعلام نشده' : 'هزینه‌دار'}</td>
-              </tr>)}</tbody></table></div>}
+            <div className={formStyles.modelBrowser}>
+              <p>مدل انتخاب‌شده: <bdi>{settings.model || 'هنوز انتخاب نشده'}</bdi></p>
+              {models.length > 0 && <>
+                <label>جست‌وجوی مدل<input type="search" dir="auto" value={modelSearch} placeholder="نام مدل یا ارائه‌دهنده"
+                  onChange={event => { setModelSearch(event.target.value); setModelPage(1); }} /></label>
+                {pageModels.length > 0 ? <>
+                  <div className={styles.scroll}>
+                    <table>
+                      <thead><tr><th>مدل</th><th>{settings.providerName === 'huggingface' ? 'هزینهٔ ورودی (دلار / ۱M توکن)' : 'قیمت ورودی (طبق API)'}</th><th>{settings.providerName === 'huggingface' ? 'هزینهٔ خروجی (دلار / ۱M توکن)' : 'قیمت خروجی (طبق API)'}</th><th>وضعیت قیمت</th></tr></thead>
+                      <tbody>{pageModels.map(model => {
+                        const selected = settings.model === model.id;
+                        const select = () => setSettings(current => ({ ...current, model: model.id }));
+                        return <tr key={model.id} className={selected ? formStyles.selectedModel : undefined} onClick={select}>
+                          <td><button type="button" className={formStyles.modelButton} aria-pressed={selected} onClick={event => {
+                            event.stopPropagation();
+                            select();
+                          }}><bdi>{model.id}</bdi>{selected && <span>انتخاب‌شده</span>}</button></td>
+                          <td>{model.inputPrice === null ? '—' : money.format(model.inputPrice)}</td>
+                          <td>{model.outputPrice === null ? '—' : money.format(model.outputPrice)}</td>
+                          <td>{model.isFree ? 'رایگان طبق API' : model.inputPrice === null && model.outputPrice === null ? 'اعلام نشده' : 'هزینه‌دار'}</td>
+                        </tr>;
+                      })}</tbody>
+                    </table>
+                  </div>
+                  <nav className={formStyles.modelPagination} aria-label="صفحه‌بندی مدل‌ها">
+                    <button type="button" disabled={currentModelPage === 1} onClick={() => setModelPage(currentModelPage - 1)}>قبلی</button>
+                    <span role="status">صفحهٔ {currentModelPage.toLocaleString('fa-IR')} از {modelPageCount.toLocaleString('fa-IR')} · {matchingModels.length.toLocaleString('fa-IR')} مدل</span>
+                    <button type="button" disabled={currentModelPage === modelPageCount} onClick={() => setModelPage(currentModelPage + 1)}>بعدی</button>
+                  </nav>
+                </> : visibleModels.length > 0 && <p role="status">مدلی با این جست‌وجو پیدا نشد.</p>}
+              </>}
+            </div>
             {settings.providerName === 'huggingface' && models.length > 0 && visibleModels.length === 0 &&
               <p>در فهرست زندهٔ فعلی، مسیر رایگان علامت‌گذاری نشده است. برای دیدن مدل‌های هزینه‌دار، «فقط مسیرهای رایگان» را خاموش کنید و پیش از فعال‌سازی قیمت هر مسیر را بررسی کنید.</p>}
             <label>کلید API<input dir="ltr" type="password" autoComplete="new-password" value={apiKey}
@@ -177,7 +209,7 @@ export function DiagnosticAiWorkspace() {
             <label className={formStyles.toggle}><input type="checkbox" checked={settings.enabled} onChange={event => setSettings({ ...settings, enabled: event.target.checked })} /> تحلیل هوش مصنوعی فعال باشد</label>
             <label className={formStyles.wide}>دستور تحلیل<textarea rows={9} maxLength={8000} value={settings.prompt}
               required={settings.enabled} onChange={event => setSettings({ ...settings, prompt: event.target.value })} /></label>
-            <button className={formStyles.primary} type="submit" disabled={!settingsLoaded}>{saving ? 'در حال ذخیره…' : 'ذخیره تنظیمات'}</button>
+            <button className={formStyles.primary} type="submit" disabled={!settingsLoaded || (settings.enabled && !settings.model)}>{saving ? 'در حال ذخیره…' : 'ذخیره تنظیمات'}</button>
           </fieldset>
         </form>}
     </div>
