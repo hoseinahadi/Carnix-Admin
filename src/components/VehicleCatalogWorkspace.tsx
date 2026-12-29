@@ -27,9 +27,11 @@ export function VehicleCatalogWorkspace() {
   const [selectedMakeId, setSelectedMakeId] = useState(0);
   const [query, setQuery] = useState('');
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
 
   const load = useCallback(async () => {
     setLoading(true);
+    setLoadError('');
     try {
       const [makeResponse, modelResponse] = await Promise.all([
         api('api/vehicles/makes'),
@@ -38,7 +40,9 @@ export function VehicleCatalogWorkspace() {
       setMakes(unwrapList(makeResponse));
       setModels(unwrapList(modelResponse));
     } catch (cause: any) {
-      show(cause.message || 'دریافت اطلاعات خودروها انجام نشد.', 'error');
+      const message = cause.message || 'دریافت اطلاعات خودروها انجام نشد.';
+      setLoadError(message);
+      show(message, 'error');
     } finally { setLoading(false); }
   }, [show]);
 
@@ -62,7 +66,8 @@ export function VehicleCatalogWorkspace() {
     <div className="page-head vehicle-page-head"><div><div className="eyebrow">کاتالوگ خودرو</div><h1>خودروسازها و مدل‌ها</h1><p>برند و مدل خودرو را کنار هم ببینید؛ انتخاب هر خودروساز، مدل‌های مربوط به همان برند را بدون خروج از صفحه فیلتر می‌کند.</p></div><button type="button" className="ghost" disabled={loading} onClick={() => void load()}><RefreshCw size={16}/>{loading ? 'در حال دریافت…' : 'به‌روزرسانی'}</button></div>
     <div className="vehicle-summary"><article><Globe2/><span><small>خودروساز ثبت‌شده</small><b>{makes.length.toLocaleString('fa-IR')}</b></span></article><article><CarFront/><span><small>مدل و نسل ثبت‌شده</small><b>{models.length.toLocaleString('fa-IR')}</b></span></article><article><CheckCircle2/><span><small>مدل فعال</small><b>{models.filter(model => read(model, 'isActive') !== false).length.toLocaleString('fa-IR')}</b></span></article></div>
     <div className="vehicle-search card"><div className="searchbox"><Search size={16}/><input value={query} onChange={event => setQuery(event.target.value)} placeholder="جست‌وجوی برند، مدل یا نوع بدنه…" aria-label="جست‌وجوی خودرو"/></div>{selectedMake && <button type="button" onClick={() => setSelectedMakeId(0)}>حذف فیلتر «{String(read(selectedMake, 'name'))}» ×</button>}</div>
-    {loading ? <div className="loading card"><i/><span>در حال دریافت کاتالوگ خودرو…</span></div> : <div className="vehicle-workspace">
+    {loadError && <div className="error-state card" role="alert"><b>دریافت کاتالوگ خودرو ناموفق بود</b><span>{loadError}</span><button type="button" className="ghost" disabled={loading} onClick={() => void load()}>تلاش مجدد</button></div>}
+    {loading ? <div className="loading card" role="status"><i/><span>در حال دریافت کاتالوگ خودرو…</span></div> : <div className="vehicle-workspace">
       <aside className="card vehicle-makes"><header><div><b>خودروسازها</b><small>برای دیدن مدل‌ها انتخاب کنید</small></div><strong>{visibleMakes.length.toLocaleString('fa-IR')}</strong></header><button type="button" className={!selectedMakeId ? 'active' : ''} onClick={() => setSelectedMakeId(0)}><span className="vehicle-make-logo"><CarFront/></span><span><b>همه خودروها</b><small>{models.length.toLocaleString('fa-IR')} مدل</small></span></button>{visibleMakes.map((make, index) => { const makeId = id(make, 'vehicleMakeId'); const logo = imageUrl(read(make, 'logoUrl')); return <button type="button" className={selectedMakeId === makeId ? 'active' : ''} onClick={() => setSelectedMakeId(makeId)} key={makeId || index}><span className="vehicle-make-logo">{logo ? <img src={logo} alt="" onError={event => { event.currentTarget.style.display = 'none'; }}/>:<CarFront/>}</span><span><b>{String(read(make, 'name') || `خودروساز ${index + 1}`)}</b><small>{String(read(make, 'englishName') || read(make, 'country') || '—')} · {modelCount(makeId).toLocaleString('fa-IR')} مدل</small></span>{read(make, 'isActive') === false && <XCircle className="vehicle-inactive"/>}</button>; })}{!visibleMakes.length && <div className="empty small">خودروسازی پیدا نشد.</div>}</aside>
       <section className="card vehicle-models"><header><div><b>{selectedMake ? `مدل‌های ${String(read(selectedMake, 'name'))}` : 'همه مدل‌ها'}</b><small>اطلاعات مرجع سازگاری محصولات</small></div><strong>{visibleModels.length.toLocaleString('fa-IR')}</strong></header><div className="vehicle-model-grid">{visibleModels.map((model, index) => { const photo = imageUrl(read(model, 'imageUrl')); const yearStart = read(model, 'yearStart'); const yearEnd = read(model, 'yearEnd'); return <article key={String(read(model, 'vehicleGenerationId', 'modelId') ?? index)}><div className="vehicle-model-image">{photo ? <img loading="lazy" src={photo} alt={String(read(model, 'name') || 'خودرو')} onError={event => { event.currentTarget.style.display = 'none'; }}/>:<CarFront/>}</div><div><div className="vehicle-model-title"><b>{String(read(model, 'name') || `مدل ${index + 1}`)}</b><span className={`badge ${read(model, 'isActive') === false ? 'muted' : 'ok'}`}>{read(model, 'isActive') === false ? 'غیرفعال' : 'فعال'}</span></div><small>{String(read(model, 'makeName') || read(makes.find(make => id(make, 'vehicleMakeId') === id(model, 'vehicleMakeId')) || {}, 'name') || 'برند نامشخص')}</small><div className="vehicle-model-meta">{read(model, 'bodyType') && <span>{String(read(model, 'bodyType'))}</span>}{(yearStart || yearEnd) && <span>{String(yearStart || '—')} تا {String(yearEnd || 'اکنون')}</span>}<span>شناسه {String(read(model, 'modelId') || '—')}</span></div></div></article>; })}{!visibleModels.length && <div className="empty small">مدلی با فیلتر فعلی پیدا نشد.</div>}</div></section>
     </div>}
