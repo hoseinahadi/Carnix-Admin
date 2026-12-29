@@ -1,0 +1,29 @@
+.layout { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(300px, .8fr); gap: 16px; align-items: start; }
+.list, .editor { min-width: 0; padding: 20px; }
+.listHead, .editor > header { display: flex; justify-content: space-between; align-items: flex-start; gap: 14px; margin-bottom: 16px; }
+.listHead h2, .editor h2 { margin: 0 0 5px; font-size: 18px; }
+.listHead small, .editor header small { color: #6b707a; }
+.search { display: grid; gap: 5px; width: min(320px, 100%); color: #465166; font-size: 12px; }
+.search input, .editor input:not([type=checkbox]), .editor textarea { width: 100%; min-height: 44px; padding: 10px 12px; border: 1px solid #7597c3; border-radius: 10px; outline: 0; color: #202a3b; background: #fff; }
+.editor textarea { resize: vertical; line-height: 1.8; }
+.search input:focus, .editor input:focus, .editor textarea:focus { border-color: #547fe0; box-shadow: 0 0 0 3px #386fe21f; }
+.rows { display: grid; }
+.rows article { padding: 16px 0; border-top: 1px solid #e8eaf0; }
+.rows article > header { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.rows h3 { margin: 0 0 5px; font-size: 15px; line-height: 1.7; }
+.rows header div > span { color: #6b707a; font-size: 12px; }
+.rows p { margin: 12px 0; line-height: 1.8; white-space: pre-wrap; overflow-wrap: anywhere; }
+.rows footer { display: flex; gap: 8px; }
+.activeBadge, .inactiveBadge { flex: 0 0 auto; padding: 4px 9px; border-radius: 999px; font-size: 12px; }
+.activeBadge { color: #087648; background: #e7f7ef; }
+.inactiveBadge { color: #6b707a; background: #eff1f4; }
+.delete { min-height: 40px; padding: 0 13px; border: 1px solid #efcdcd; border-radius: 9px; color: #a82d25; background: #fff7f6; }
+.editor { display: grid; gap: 15px; position: sticky; top: 96px; }
+.editor > label { display: grid; gap: 7px; color: #263248; font-weight: 700; }
+.formGrid { display: grid; grid-template-columns: 1fr 130px; gap: 12px; }
+.formGrid label { display: grid; align-content: start; gap: 7px; color: #263248; font-weight: 700; }
+.toggle { display: flex!important; align-items: center; gap: 9px!important; }
+.toggle input { width: 18px; height: 18px; }
+.error { margin: 0; padding: 12px; border: 1px solid #f4c8c3; border-radius: 10px; color: #a82d25; background: #fff2f0; }
+@media (max-width: 920px) { .layout { grid-template-columns: 1fr; } .editor { position: static; } }
+@media (max-width: 600px) { .listHead { flex-direction: column; } .search { width: 100%; } .formGrid { grid-template-columns: 1fr; } }

@@ -1,7 +1,7 @@
 # Backend Coverage
 
-- Controllers: **63**
-- HTTP actions: **366**
+- Controllers: **64**
+- HTTP actions: **370**
 - Authentication: `Authorization: ApiToken <token>` for protected routes
 
 ## Controller inventory
@@ -497,3 +497,9 @@
 - `POST api/wholesale` — `Create`
 - `GET api/wholesale/track/{trackingCode}` — `Track`
 - `GET api/wholesale/mine` — `Mine` 🔐
+
+### AdminFaqController — 4 endpoints
+- `GET api/admin/faqs` — `List` 🔐
+- `POST api/admin/faqs` — `Create` 🔐
+- `PUT api/admin/faqs/{id:int}` — `Update` 🔐
+- `DELETE api/admin/faqs/{id:int}` — `Delete` 🔐

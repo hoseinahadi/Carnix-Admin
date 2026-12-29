@@ -86,7 +86,7 @@ const workspaceSections: Record<string, string[]> = {
   productDiscounts: ['productDiscounts', 'bundles'],
   inventory: ['inventory', 'warehouses'],
   roles: ['roles', 'permissions'],
-  contents: ['contents', 'reviews', 'site-pages'],
+  contents: ['contents', 'reviews', 'site-pages', 'faqs'],
 };
 
 const sectionMatches = (path: string, key: string) => {

@@ -33,7 +33,7 @@ export default function Page() {
   if (['products', 'categories', 'brands', 'features'].includes(section)) return <CatalogWorkspace section={section as 'products' | 'categories' | 'brands' | 'features'}/>;
   if (['orders', 'carrierAssignments', 'tickets', 'orderStatuses', 'carts', 'priceHistory'].includes(section)) return <SalesWorkspace section={section as 'orders' | 'carrierAssignments' | 'tickets' | 'orderStatuses' | 'carts' | 'priceHistory'}/>;
   if (section === 'productDiscounts' || section === 'bundles') return <CampaignWorkspace section={section}/>;
-  if (section === 'contents' || section === 'reviews' || section === 'site-pages') return <ContentWorkspace section={section}/>;
+  if (section === 'contents' || section === 'reviews' || section === 'site-pages' || section === 'faqs') return <ContentWorkspace section={section}/>;
   if (section === 'diagnostic-ai') return <DiagnosticAiWorkspace />;
   if (section === 'supplier-prices') return <SupplierPricesWorkspace />;
   if (section === 'isaco-sync') return <IsacoSyncWorkspace />;

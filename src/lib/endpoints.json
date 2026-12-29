@@ -3064,5 +3064,41 @@
         "auth": "auth"
       }
     ]
+  },
+  {
+    "file": "AdminFaqController.cs",
+    "controller": "AdminFaqController",
+    "baseRoute": "api/admin/faqs",
+    "controllerAuth": true,
+    "endpoints": [
+      {
+        "method": "GET",
+        "path": "api/admin/faqs",
+        "action": "List",
+        "args": "CancellationToken cancellationToken",
+        "auth": "auth"
+      },
+      {
+        "method": "POST",
+        "path": "api/admin/faqs",
+        "action": "Create",
+        "args": "[FromBody] FaqInput input, CancellationToken cancellationToken",
+        "auth": "auth"
+      },
+      {
+        "method": "PUT",
+        "path": "api/admin/faqs/{id:int}",
+        "action": "Update",
+        "args": "int id, [FromBody] FaqInput input, CancellationToken cancellationToken",
+        "auth": "auth"
+      },
+      {
+        "method": "DELETE",
+        "path": "api/admin/faqs/{id:int}",
+        "action": "Delete",
+        "args": "int id, CancellationToken cancellationToken",
+        "auth": "auth"
+      }
+    ]
   }
 ]
