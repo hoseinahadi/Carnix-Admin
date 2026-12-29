@@ -1,12 +1,50 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { Plus, Trash2 } from 'lucide-react';
 import { api, unwrapData } from '@/lib/api';
 import { useToast } from './Toast';
 import styles from './SiteSettingsWorkspace.module.css';
 
 type Settings = Record<string, string>;
+type SiteLink = { label: string; href: string };
 type SettingField = { key: string; label: string; help: string; multiline?: boolean; links?: boolean; direction?: 'ltr' | 'rtl' };
+const safeLinkTarget = (value: string) => {
+  if (value.startsWith('/') && !value.startsWith('//')) return true;
+  try { return new URL(value).protocol === 'https:'; } catch { return false; }
+};
+
+function parseSiteLinks(value: string): { rows: SiteLink[]; invalid: boolean } {
+  if (!value.trim()) return { rows: [], invalid: false };
+  try {
+    const parsed: unknown = JSON.parse(value);
+    if (!Array.isArray(parsed)) return { rows: [], invalid: true };
+    return {
+      rows: parsed.map(row => ({ label: String(row?.label ?? ''), href: String(row?.href ?? '') })),
+      invalid: parsed.some(row => !row || typeof row !== 'object' || Array.isArray(row)),
+    };
+  } catch { return { rows: [], invalid: true }; }
+}
+
+function SiteLinksEditor({ value, onChange, disabled, label }: { value: string; onChange: (value: string) => void; disabled: boolean; label: string }) {
+  const parsed = parseSiteLinks(value);
+  const update = (rows: SiteLink[]) => onChange(JSON.stringify(rows, null, 2));
+  if (parsed.invalid) return <div className={styles.linkEditor}>
+    <p className={styles.error} role="alert">ساختار ذخیره‌شده قابل‌خواندن نیست. JSON را اصلاح کنید تا ویرایش ردیفی فعال شود.</p>
+    <textarea aria-label={`دادهٔ خام ${label}`} dir="ltr" rows={5} spellCheck={false} value={value} disabled={disabled} onChange={event => onChange(event.target.value)} />
+  </div>;
+
+  return <div className={styles.linkEditor}>
+    {parsed.rows.map((row, index) => <div className={styles.linkRow} key={`${index}-${row.label}`}>
+      <label><span>عنوان پیوند</span><input value={row.label} disabled={disabled} placeholder="مثلاً دسته‌بندی قطعات" onChange={event => update(parsed.rows.map((item, rowIndex) => rowIndex === index ? { ...item, label: event.target.value } : item))} /></label>
+      <label><span>آدرس</span><input dir="ltr" value={row.href} disabled={disabled} placeholder="/products/category یا https://..." onChange={event => update(parsed.rows.map((item, rowIndex) => rowIndex === index ? { ...item, href: event.target.value } : item))} /></label>
+      <button type="button" className={styles.removeLink} disabled={disabled} onClick={() => update(parsed.rows.filter((_, rowIndex) => rowIndex !== index))} aria-label={`حذف پیوند ${row.label || index + 1}`} title="حذف پیوند"><Trash2 size={16} /></button>
+    </div>)}
+    {parsed.rows.length === 0 && <p className={styles.emptyLinks}>هنوز پیوندی ثبت نشده است.</p>}
+    <button type="button" className={styles.addLink} disabled={disabled} onClick={() => update([...parsed.rows, { label: '', href: '' }])}><Plus size={16} />افزودن پیوند</button>
+    <small>برای آدرس داخلی از یک / شروع کنید؛ آدرس بیرونی باید با https:// باشد.</small>
+  </div>;
+}
 
 const groups: { title: string; fields: SettingField[] }[] = [
   { title: 'هویت و توضیح فروشگاه', fields: [
@@ -67,9 +105,10 @@ export function SiteSettingsWorkspace() {
     for (const field of groups.flatMap(group => group.fields).filter(item => item.links)) {
       try {
         const parsed: unknown = JSON.parse(values[field.key] || '[]');
-        if (!Array.isArray(parsed) || parsed.some(row => !row || typeof row.label !== 'string' || typeof row.href !== 'string')) {
+        if (!Array.isArray(parsed) || parsed.some(row => !row || typeof row.label !== 'string' || !row.label.trim() || typeof row.href !== 'string' || !row.href.trim())) {
           throw new Error('آرایه باید شامل ردیف‌هایی با label و href باشد.');
         }
+        if (parsed.some(row => !safeLinkTarget(row.href.trim()))) throw new Error('آدرس باید یک مسیر داخلی با / یا یک آدرس HTTPS باشد.');
       } catch (cause) {
         show(`${field.label}: ${cause instanceof Error ? cause.message : 'JSON معتبر نیست.'}`, 'error');
         return;
@@ -92,7 +131,9 @@ export function SiteSettingsWorkspace() {
     <div className="page-head"><div><div className="eyebrow">محتوا و سایت</div><h1>تنظیمات سایت</h1><p>اطلاعات عمومی و پیوندهایی را ویرایش کنید که در پابرگ و راه‌های ارتباطی فروشگاه نمایش داده می‌شوند.</p></div><button type="button" className="ghost" onClick={() => { if (!dirty || window.confirm('تغییرهای ذخیره‌نشده کنار گذاشته شوند؟')) void load(); }} disabled={loading || saving}>به‌روزرسانی</button></div>
     {loading && !loaded ? <div className="card loading" role="status"><i/><span>در حال دریافت تنظیمات سایت…</span></div> : error && !loaded ? <div className="card error-state" role="alert"><b>دریافت تنظیمات ناموفق بود</b><span>{error}</span><button type="button" className="ghost" onClick={() => void load()}>تلاش مجدد</button></div> : <form className={styles.form} onSubmit={event => void save(event)}>
       {error && <p className={styles.error} role="alert">{error}</p>}
-      {groups.map(group => <section className={`card ${styles.group}`} key={group.title}><header><h2>{group.title}</h2></header><div className={styles.grid}>{group.fields.map(field => <label className={field.links ? styles.wide : ''} key={field.key}><span>{field.label}</span>{field.multiline ? <textarea dir={field.direction ?? (field.links ? 'ltr' : 'rtl')} rows={field.links ? 5 : 3} spellCheck={false} value={values[field.key] ?? ''} onChange={event => setValues(current => ({ ...current, [field.key]: event.target.value }))} /> : <input dir={field.direction ?? 'rtl'} value={values[field.key] ?? ''} onChange={event => setValues(current => ({ ...current, [field.key]: event.target.value }))} /> }<small>{field.help}{field.links && ' نمونه: [{"label":"دسته","href":"/products/category"}]'}</small></label>)}</div></section>)}
+      {groups.map(group => <section className={`card ${styles.group}`} key={group.title}><header><h2>{group.title}</h2></header><div className={styles.grid}>{group.fields.map(field => field.links
+        ? <div className={`${styles.linkField} ${styles.wide}`} key={field.key}><span className={styles.fieldLabel}>{field.label}</span><SiteLinksEditor label={field.label} value={values[field.key] ?? ''} disabled={saving} onChange={value => setValues(current => ({ ...current, [field.key]: value }))} /><small>{field.help}</small></div>
+        : <label key={field.key}><span>{field.label}</span>{field.multiline ? <textarea dir={field.direction ?? 'rtl'} rows={3} value={values[field.key] ?? ''} disabled={saving} onChange={event => setValues(current => ({ ...current, [field.key]: event.target.value }))} /> : <input dir={field.direction ?? 'rtl'} value={values[field.key] ?? ''} disabled={saving} onChange={event => setValues(current => ({ ...current, [field.key]: event.target.value }))} />}<small>{field.help}</small></label>)}</div></section>)}
       <div className={styles.actions}><span role="status">{dirty ? 'تغییر ذخیره‌نشده دارید.' : 'همهٔ تغییرها ذخیره شده‌اند.'}</span><button className="primary" type="submit" disabled={saving || !dirty}>{saving ? 'در حال ذخیره…' : 'ذخیرهٔ تنظیمات'}</button></div>
     </form>}
   </>;
