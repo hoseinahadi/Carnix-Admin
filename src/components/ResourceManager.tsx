@@ -4546,6 +4546,10 @@ export function ResourceManager({ config }: { config: ResourceConfig }) {
                                 </button>
                               )}
                             </div>
+                          ) : column.render === "vehicle-make" ? (
+                            vehicleMakeOptions.find(
+                              (option) => Number(option.value) === Number(norm(row, column.key)),
+                            )?.label ?? (norm(row, column.key) ? `خودروساز #${norm(row, column.key)}` : "—")
                           ) : column.render === "vehicles" ? (
                             Array.isArray(norm(row, column.key)) &&
                             norm(row, column.key).length ? (
