@@ -1,0 +1,22 @@
+.tabs { display: flex; gap: 8px; margin: 0 0 16px; padding: 6px; border: 1px solid #e6e2ef; border-radius: 12px; background: #fff; }
+.tabs button { min-height: 42px; padding: 0 16px; border: 0; border-radius: 9px; color: #675a82; background: transparent; }
+.tabs .active { color: #fff; background: #7251c9; font-weight: 700; }
+.form { display: grid; gap: 18px; padding: 24px; }
+.form > label:not(.publish), .sections label { display: grid; gap: 7px; color: #263248; font-weight: 700; }
+.form input:not([type=checkbox]), .form textarea { width: 100%; min-height: 44px; padding: 10px 12px; border: 1px solid #7597c3; border-radius: 10px; outline: 0; color: #202a3b; background: #fff; font-weight: 400; }
+.form textarea { resize: vertical; line-height: 1.8; }
+.form input:focus, .form textarea:focus { border-color: #547fe0; box-shadow: 0 0 0 3px #386fe21f; }
+.sectionHeading { display: flex; justify-content: space-between; align-items: center; gap: 16px; }
+.sectionHeading h2 { margin: 0 0 4px; font-size: 17px; }
+.sectionHeading small { color: #6b707a; }
+.sections { display: grid; gap: 12px; }
+.sections fieldset { position: relative; display: grid; gap: 13px; padding: 18px; border: 1px solid #e1e5ed; border-radius: 12px; }
+.sections legend { padding: 0 6px; color: #5e4d7e; font-weight: 700; }
+.remove { justify-self: end; min-height: 36px; border: 1px solid #efcdcd; border-radius: 9px; padding: 0 12px; color: #a82d25; background: #fff7f6; }
+.publish { display: flex; gap: 9px; align-items: center; }
+.publish input { width: 18px; height: 18px; }
+.form footer { display: flex; justify-content: space-between; align-items: center; gap: 16px; }
+.form footer span { color: #667085; font-size: 14px; }
+.empty { margin: 0; padding: 16px; border-radius: 10px; background: #f7f8fb; color: #6b707a; }
+.error { margin: 0; padding: 13px 15px; border: 1px solid #f4c8c3; border-radius: 11px; color: #a82d25; background: #fff2f0; }
+@media (max-width: 640px) { .tabs { overflow-x: auto; } .tabs button { white-space: nowrap; } .form { padding: 18px; } .sectionHeading, .form footer { align-items: stretch; flex-direction: column; } }

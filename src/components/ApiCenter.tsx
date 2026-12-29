@@ -38,7 +38,7 @@ export function ApiCenter() {
       show(`مقدار مسیر «${missing.join('، ')}» را وارد کنید.`, 'error');
       return;
     }
-    if (selected.method === 'DELETE' && !window.confirm(`درخواست حذف برای «${selected.path}» اجرا شود؟`)) return;
+    if (selected.method !== 'GET' && !window.confirm(`درخواست ${selected.method} ممکن است اطلاعات را تغییر دهد. برای «${selected.path}» اجرا شود؟`)) return;
     setBusy(true);
     try {
       let parsedQuery: Record<string, unknown> = {};

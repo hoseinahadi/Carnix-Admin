@@ -17,6 +17,8 @@ import { CatalogWorkspace } from '@/components/CatalogWorkspace';
 import { DiagnosticAiWorkspace } from '@/components/DiagnosticAiWorkspace';
 import { SupplierPricesWorkspace } from '@/components/SupplierPricesWorkspace';
 import { IsacoSyncWorkspace } from '@/components/IsacoSyncWorkspace';
+import { SiteSettingsWorkspace } from '@/components/SiteSettingsWorkspace';
+import { ContactRequestsWorkspace } from '@/components/ContactRequestsWorkspace';
 
 export default function Page() {
   const params = useParams<{ section: string }>();
@@ -31,10 +33,12 @@ export default function Page() {
   if (['products', 'categories', 'brands', 'features'].includes(section)) return <CatalogWorkspace section={section as 'products' | 'categories' | 'brands' | 'features'}/>;
   if (['orders', 'carrierAssignments', 'tickets', 'orderStatuses', 'carts', 'priceHistory'].includes(section)) return <SalesWorkspace section={section as 'orders' | 'carrierAssignments' | 'tickets' | 'orderStatuses' | 'carts' | 'priceHistory'}/>;
   if (section === 'productDiscounts' || section === 'bundles') return <CampaignWorkspace section={section}/>;
-  if (section === 'contents' || section === 'reviews') return <ContentWorkspace section={section}/>;
+  if (section === 'contents' || section === 'reviews' || section === 'site-pages') return <ContentWorkspace section={section}/>;
   if (section === 'diagnostic-ai') return <DiagnosticAiWorkspace />;
   if (section === 'supplier-prices') return <SupplierPricesWorkspace />;
   if (section === 'isaco-sync') return <IsacoSyncWorkspace />;
+  if (section === 'site-settings') return <SiteSettingsWorkspace />;
+  if (section === 'contact-requests') return <ContactRequestsWorkspace />;
   if (['images', 'media', 'videos', 'views360'].includes(section)) return <ProductAssetsWorkspace section={section}/>;
 
   const config = resources[section];

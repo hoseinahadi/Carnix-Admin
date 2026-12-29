@@ -152,6 +152,48 @@
         "action": "ActivateUser",
         "args": "int userId",
         "auth": "auth"
+      },
+      {
+        "method": "POST",
+        "path": "api/Auth/verify-recovery-otp",
+        "action": "VerifyRecoveryOtp",
+        "args": "[FromBody] VerifyRecoveryOtpDto dto",
+        "auth": "anonymous"
+      },
+      {
+        "method": "POST",
+        "path": "api/Auth/reset-password-with-otp",
+        "action": "ResetPasswordWithOtp",
+        "args": "[FromBody] ResetPasswordWithOtpDto dto",
+        "auth": "anonymous"
+      },
+      {
+        "method": "POST",
+        "path": "api/Auth/refresh",
+        "action": "Refresh",
+        "args": "[FromBody] RefreshTokenRequest request",
+        "auth": "anonymous"
+      },
+      {
+        "method": "GET",
+        "path": "api/Auth/password-status",
+        "action": "PasswordStatus",
+        "args": "",
+        "auth": "auth"
+      },
+      {
+        "method": "POST",
+        "path": "api/Auth/send-first-password-otp",
+        "action": "SendFirstPasswordOtp",
+        "args": "",
+        "auth": "auth"
+      },
+      {
+        "method": "POST",
+        "path": "api/Auth/set-first-password",
+        "action": "SetFirstPassword",
+        "args": "[FromBody] SetFirstPasswordDto dto",
+        "auth": "auth"
       }
     ]
   },
@@ -273,6 +315,13 @@
         "action": "GetAllCarts",
         "args": "[FromQuery] int page = 1, [FromQuery] int pageSize = DefaultPageSize, [FromQuery] bool includeAbandoned = true",
         "auth": "auth"
+      },
+      {
+        "method": "POST",
+        "path": "api/Cart/add-bundle/{bundleId:int}",
+        "action": "AddBundleToCart",
+        "args": "int bundleId",
+        "auth": "anonymous"
       }
     ]
   },
@@ -344,6 +393,20 @@
         "action": "BulkDelete",
         "args": "[FromBody] IEnumerable<int> ids",
         "auth": "auth"
+      },
+      {
+        "method": "GET",
+        "path": "api/Category/options",
+        "action": "GetOptions",
+        "args": "",
+        "auth": "anonymous"
+      },
+      {
+        "method": "GET",
+        "path": "api/Category/{id}/subcategories",
+        "action": "GetSubCategories",
+        "args": "int id",
+        "auth": "anonymous"
       }
     ]
   },
@@ -387,6 +450,13 @@
         "action": "Delete",
         "args": "int id",
         "auth": "auth"
+      },
+      {
+        "method": "GET",
+        "path": "api/CategoryFeature/for-category/{categoryId:int}",
+        "action": "GetInherited",
+        "args": "int categoryId",
+        "auth": "anonymous"
       }
     ]
   },
@@ -437,6 +507,55 @@
         "action": "GetLatestContents",
         "args": "[FromQuery] int count = 3",
         "auth": "anonymous"
+      },
+      {
+        "method": "POST",
+        "path": "api/admin/catalog-settings/image",
+        "action": "UploadArticleCover",
+        "args": "IFormFile file, [FromForm] string? purpose",
+        "auth": "auth"
+      },
+      {
+        "method": "GET",
+        "path": "api/ContentManager/editor-options",
+        "action": "GetEditorOptions",
+        "args": "",
+        "auth": "auth"
+      },
+      {
+        "method": "GET",
+        "path": "api/ContentManager/article-categories",
+        "action": "GetArticleCategories",
+        "args": "",
+        "auth": "auth"
+      },
+      {
+        "method": "GET",
+        "path": "api/ContentManager/articles",
+        "action": "GetArticleArchive",
+        "args": "[FromQuery] int page = 1",
+        "auth": "auth"
+      },
+      {
+        "method": "GET",
+        "path": "api/ContentManager/{id:int}",
+        "action": "GetContentForEdit",
+        "args": "int id",
+        "auth": "auth"
+      },
+      {
+        "method": "PUT",
+        "path": "api/ContentManager/{id:int}",
+        "action": "UpdateContent",
+        "args": "int id, [FromBody] ContentRequest request",
+        "auth": "auth"
+      },
+      {
+        "method": "DELETE",
+        "path": "api/ContentManager/{id:int}",
+        "action": "DeleteArticle",
+        "args": "int id",
+        "auth": "auth"
       }
     ]
   },
@@ -603,6 +722,13 @@
         "action": "Delete",
         "args": "int id",
         "auth": "auth"
+      },
+      {
+        "method": "GET",
+        "path": "api/FeatureValue/product/{productId:int}",
+        "action": "GetByProduct",
+        "args": "int productId",
+        "auth": "anonymous"
       }
     ]
   },
@@ -847,6 +973,13 @@
         "action": "GetById",
         "args": "int id",
         "auth": "anonymous"
+      },
+      {
+        "method": "GET",
+        "path": "api/product-bundles/get-by-product/{productId:int}",
+        "action": "GetByProduct",
+        "args": "int productId",
+        "auth": "anonymous"
       }
     ]
   },
@@ -981,6 +1114,34 @@
         "action": "GetFilteredProducts",
         "args": "[FromQuery] int? categoryId, [FromQuery] int? brandId, [FromQuery] string? vehicleIds, [FromQuery] int? makeId, [FromQuery] int? modelId, [FromQuery] int? trimId, [FromQuery] decimal? minPrice, [FromQuery] decimal? maxPrice, [FromQuery] bool? inStock, [FromQuery] bool? hasDiscount, [FromQuery] string? sortBy, [FromQuery] int? page, [FromQuery] int? pageSize",
         "auth": "anonymous"
+      },
+      {
+        "method": "GET",
+        "path": "api/Product/supplier-options",
+        "action": "GetSupplierOptions",
+        "args": "",
+        "auth": "auth"
+      },
+      {
+        "method": "PATCH",
+        "path": "api/Product/{id:int}/isaco-code",
+        "action": "SetIsacoCode",
+        "args": "int id, [FromBody] SetIsacoCodeRequest request",
+        "auth": "auth"
+      },
+      {
+        "method": "POST",
+        "path": "api/Product/{id:int}/vehicle-models",
+        "action": "AddVehicleModels",
+        "args": "int id, [FromBody] AddProductVehicleModelsRequest request",
+        "auth": "auth"
+      },
+      {
+        "method": "POST",
+        "path": "api/Product/category/{categoryId:int}/assign-products",
+        "action": "AssignProductsToCategory",
+        "args": "int categoryId, [FromBody] AssignProductsRequest request",
+        "auth": "auth"
       }
     ]
   },
@@ -1080,6 +1241,13 @@
         "path": "api/product-images/delete/{id:int}",
         "action": "Delete",
         "args": "int id",
+        "auth": "auth"
+      },
+      {
+        "method": "POST",
+        "path": "api/product-images/set-main",
+        "action": "SetMain",
+        "args": "[FromBody] SetMainImageRequest request",
         "auth": "auth"
       }
     ]
@@ -1395,6 +1563,13 @@
         "action": "GetRelatedProducts",
         "args": "int productId",
         "auth": "anonymous"
+      },
+      {
+        "method": "POST",
+        "path": "api/ProductRelated/bulk-upsert",
+        "action": "BulkUpsert",
+        "args": "[FromBody] BulkUpsertRequest request",
+        "auth": "auth"
       }
     ]
   },
@@ -1445,6 +1620,20 @@
         "action": "MarkHelpful",
         "args": "int id",
         "auth": "anonymous"
+      },
+      {
+        "method": "GET",
+        "path": "api/ProductReview/admin/product/{productId:int}",
+        "action": "GetProductReviewsForAdmin",
+        "args": "int productId",
+        "auth": "auth"
+      },
+      {
+        "method": "PATCH",
+        "path": "api/ProductReview/admin/{id:int}/moderation",
+        "action": "ModerateReview",
+        "args": "int id, [FromBody] ReviewModerationRequest request",
+        "auth": "auth"
       }
     ]
   },
@@ -1841,6 +2030,13 @@
         "action": "GetQuote",
         "args": "[FromBody] ShippingQuoteRequestDto request",
         "auth": "auth"
+      },
+      {
+        "method": "POST",
+        "path": "api/Shipping/driver/respond",
+        "action": "RespondToDriverInvite",
+        "args": "[FromBody] DriverInviteResponse request",
+        "auth": "auth"
       }
     ]
   },
@@ -1970,6 +2166,13 @@
         "path": "api/UserOrders/my-orders/{id:int}/cancel",
         "action": "CancelOrder",
         "args": "int id, [FromBody] CancelOrderRequestDto request",
+        "auth": "auth"
+      },
+      {
+        "method": "POST",
+        "path": "api/UserOrders/my-orders/{id:int}/reorder",
+        "action": "Reorder",
+        "args": "int id",
         "auth": "auth"
       }
     ]
@@ -2219,6 +2422,644 @@
         "method": "POST",
         "path": "api/Permissions/RescanSystemActions",
         "action": "RescanSystemActions",
+        "args": "",
+        "auth": "auth"
+      }
+    ]
+  },
+  {
+    "file": "AdminCatalogSettingsController.cs",
+    "controller": "AdminCatalogSettingsController",
+    "baseRoute": "api/admin/catalog-settings",
+    "controllerAuth": true,
+    "endpoints": [
+      {
+        "method": "GET",
+        "path": "api/admin/catalog-settings/shipping-methods",
+        "action": "ListShippingMethod",
+        "args": "CancellationToken cancellationToken",
+        "auth": "auth"
+      },
+      {
+        "method": "POST",
+        "path": "api/admin/catalog-settings/shipping-methods",
+        "action": "CreateShippingMethod",
+        "args": "ShippingMethodInput input, CancellationToken cancellationToken",
+        "auth": "auth"
+      },
+      {
+        "method": "PUT",
+        "path": "api/admin/catalog-settings/shipping-methods/{id:int}",
+        "action": "UpdateShippingMethod",
+        "args": "int id, ShippingMethodInput input, CancellationToken cancellationToken",
+        "auth": "auth"
+      },
+      {
+        "method": "DELETE",
+        "path": "api/admin/catalog-settings/shipping-methods/{id:int}",
+        "action": "DeleteShippingMethod",
+        "args": "int id, CancellationToken cancellationToken",
+        "auth": "auth"
+      },
+      {
+        "method": "GET",
+        "path": "api/admin/catalog-settings/payment-methods",
+        "action": "ListPaymentMethod",
+        "args": "CancellationToken cancellationToken",
+        "auth": "auth"
+      },
+      {
+        "method": "POST",
+        "path": "api/admin/catalog-settings/payment-methods",
+        "action": "CreatePaymentMethod",
+        "args": "PaymentMethodInput input, CancellationToken cancellationToken",
+        "auth": "auth"
+      },
+      {
+        "method": "PUT",
+        "path": "api/admin/catalog-settings/payment-methods/{id:int}",
+        "action": "UpdatePaymentMethod",
+        "args": "int id, PaymentMethodInput input, CancellationToken cancellationToken",
+        "auth": "auth"
+      },
+      {
+        "method": "DELETE",
+        "path": "api/admin/catalog-settings/payment-methods/{id:int}",
+        "action": "DeletePaymentMethod",
+        "args": "int id, CancellationToken cancellationToken",
+        "auth": "auth"
+      },
+      {
+        "method": "GET",
+        "path": "api/admin/catalog-settings/vehicle-makes",
+        "action": "ListVehicleMake",
+        "args": "CancellationToken cancellationToken",
+        "auth": "auth"
+      },
+      {
+        "method": "POST",
+        "path": "api/admin/catalog-settings/vehicle-makes",
+        "action": "CreateVehicleMake",
+        "args": "VehicleMakeInput input, CancellationToken cancellationToken",
+        "auth": "auth"
+      },
+      {
+        "method": "PUT",
+        "path": "api/admin/catalog-settings/vehicle-makes/{id:int}",
+        "action": "UpdateVehicleMake",
+        "args": "int id, VehicleMakeInput input, CancellationToken cancellationToken",
+        "auth": "auth"
+      },
+      {
+        "method": "DELETE",
+        "path": "api/admin/catalog-settings/vehicle-makes/{id:int}",
+        "action": "DeleteVehicleMake",
+        "args": "int id, CancellationToken cancellationToken",
+        "auth": "auth"
+      },
+      {
+        "method": "GET",
+        "path": "api/admin/catalog-settings/vehicle-models",
+        "action": "ListVehicleModel",
+        "args": "CancellationToken cancellationToken",
+        "auth": "auth"
+      },
+      {
+        "method": "POST",
+        "path": "api/admin/catalog-settings/vehicle-models",
+        "action": "CreateVehicleModel",
+        "args": "VehicleModelInput input, CancellationToken cancellationToken",
+        "auth": "auth"
+      },
+      {
+        "method": "PUT",
+        "path": "api/admin/catalog-settings/vehicle-models/{id:int}",
+        "action": "UpdateVehicleModel",
+        "args": "int id, VehicleModelInput input, CancellationToken cancellationToken",
+        "auth": "auth"
+      },
+      {
+        "method": "DELETE",
+        "path": "api/admin/catalog-settings/vehicle-models/{id:int}",
+        "action": "DeleteVehicleModel",
+        "args": "int id, CancellationToken cancellationToken",
+        "auth": "auth"
+      }
+    ]
+  },
+  {
+    "file": "AdminContactRequestsController.cs",
+    "controller": "AdminContactRequestsController",
+    "baseRoute": "api/admin/contact-requests",
+    "controllerAuth": true,
+    "endpoints": [
+      {
+        "method": "GET",
+        "path": "api/admin/contact-requests",
+        "action": "List",
+        "args": "[FromQuery] int page = 1, CancellationToken cancellationToken = default",
+        "auth": "auth"
+      }
+    ]
+  },
+  {
+    "file": "AdminDiagnosticAiController.cs",
+    "controller": "AdminDiagnosticAiController",
+    "baseRoute": "api/admin/diagnostics/ai",
+    "controllerAuth": true,
+    "endpoints": [
+      {
+        "method": "GET",
+        "path": "api/admin/diagnostics/ai/settings",
+        "action": "GetSettings",
+        "args": "CancellationToken cancellationToken",
+        "auth": "auth"
+      },
+      {
+        "method": "POST",
+        "path": "api/admin/diagnostics/ai/models",
+        "action": "GetModels",
+        "args": "DiagnosticAiModelListRequest request, CancellationToken cancellationToken",
+        "auth": "auth"
+      },
+      {
+        "method": "PUT",
+        "path": "api/admin/diagnostics/ai/settings",
+        "action": "UpdateSettings",
+        "args": "DiagnosticAiSettingsRequest request, CancellationToken cancellationToken",
+        "auth": "auth"
+      },
+      {
+        "method": "GET",
+        "path": "api/admin/diagnostics/ai/usage",
+        "action": "GetUsage",
+        "args": "[FromQuery] long? beforeId, [FromQuery] int take = 30, CancellationToken cancellationToken = default",
+        "auth": "auth"
+      }
+    ]
+  },
+  {
+    "file": "AdminOperationsController.cs",
+    "controller": "AdminOperationsController",
+    "baseRoute": "api/admin/operations",
+    "controllerAuth": true,
+    "endpoints": [
+      {
+        "method": "GET",
+        "path": "api/admin/operations/overview",
+        "action": "Overview",
+        "args": "[FromQuery] int orderCount = 8, [FromQuery] int ticketCount = 8, CancellationToken cancellationToken = default",
+        "auth": "auth"
+      },
+      {
+        "method": "GET",
+        "path": "api/admin/operations/tickets/{id:int}",
+        "action": "Ticket",
+        "args": "int id, CancellationToken cancellationToken",
+        "auth": "auth"
+      },
+      {
+        "method": "GET",
+        "path": "api/admin/operations/tickets",
+        "action": "Tickets",
+        "args": "[FromQuery] int page = 1, [FromQuery] int pageSize = 20, [FromQuery] string? status = null, [FromQuery] string? search = null, CancellationToken cancellationToken = default",
+        "auth": "auth"
+      },
+      {
+        "method": "POST",
+        "path": "api/admin/operations/orders/{orderId:int}/invite-carrier",
+        "action": "InviteCarrier",
+        "args": "int orderId, [FromBody] AdminCarrierInviteRequest request, CancellationToken cancellationToken",
+        "auth": "auth"
+      },
+      {
+        "method": "GET",
+        "path": "api/admin/operations/carrier-assignments",
+        "action": "CarrierAssignments",
+        "args": "[FromQuery] string? status = null, [FromQuery] int page = 1, [FromQuery] int pageSize = 50, CancellationToken cancellationToken = default",
+        "auth": "auth"
+      },
+      {
+        "method": "POST",
+        "path": "api/admin/operations/tickets/{id:int}/replies",
+        "action": "Reply",
+        "args": "int id, [FromBody] AdminTicketReplyRequest request, CancellationToken cancellationToken",
+        "auth": "auth"
+      },
+      {
+        "method": "PATCH",
+        "path": "api/admin/operations/tickets/{id:int}/status",
+        "action": "ChangeTicketStatus",
+        "args": "int id, [FromBody] AdminTicketStatusRequest request, CancellationToken cancellationToken",
+        "auth": "auth"
+      }
+    ]
+  },
+  {
+    "file": "AdminSupplierPricesController.cs",
+    "controller": "AdminSupplierPricesController",
+    "baseRoute": "api/admin/supplier-prices",
+    "controllerAuth": true,
+    "endpoints": [
+      {
+        "method": "GET",
+        "path": "api/admin/supplier-prices",
+        "action": "GetLatest",
+        "args": "[FromQuery] int take = 500, CancellationToken cancellationToken = default",
+        "auth": "auth"
+      },
+      {
+        "method": "POST",
+        "path": "api/admin/supplier-prices/import",
+        "action": "Import",
+        "args": "[FromBody] SupplierPriceImportRequest request, CancellationToken cancellationToken",
+        "auth": "auth"
+      }
+    ]
+  },
+  {
+    "file": "SiteSettingsController.cs",
+    "controller": "SiteSettingsController",
+    "baseRoute": "api/site-settings",
+    "controllerAuth": false,
+    "endpoints": [
+      {
+        "method": "GET",
+        "path": "api/site-settings",
+        "action": "Get",
+        "args": "",
+        "auth": "anonymous"
+      },
+      {
+        "method": "PUT",
+        "path": "api/site-settings",
+        "action": "Update",
+        "args": "[FromBody] Dictionary<string,string> values",
+        "auth": "auth"
+      }
+    ]
+  },
+  {
+    "file": "CiCdProbeController.cs",
+    "controller": "CiCdProbeController",
+    "baseRoute": "api/cicd-probe",
+    "controllerAuth": false,
+    "endpoints": [
+      {
+        "method": "GET",
+        "path": "api/cicd-probe",
+        "action": "Get",
+        "args": "",
+        "auth": "anonymous"
+      }
+    ]
+  },
+  {
+    "file": "ContactRequestsController.cs",
+    "controller": "ContactRequestsController",
+    "baseRoute": "api/contact-requests",
+    "controllerAuth": false,
+    "endpoints": [
+      {
+        "method": "POST",
+        "path": "api/contact-requests",
+        "action": "Create",
+        "args": "[FromBody] CreateContactRequest request, CancellationToken cancellationToken",
+        "auth": "anonymous"
+      }
+    ]
+  },
+  {
+    "file": "GeographyController.cs",
+    "controller": "GeographyController",
+    "baseRoute": "api/geography",
+    "controllerAuth": false,
+    "endpoints": [
+      {
+        "method": "GET",
+        "path": "api/geography/provinces",
+        "action": "Provinces",
+        "args": "",
+        "auth": "anonymous"
+      },
+      {
+        "method": "GET",
+        "path": "api/geography/provinces/{provinceId:int}/cities",
+        "action": "Cities",
+        "args": "int provinceId",
+        "auth": "anonymous"
+      },
+      {
+        "method": "GET",
+        "path": "api/geography/cities/{cityId:long}",
+        "action": "City",
+        "args": "long cityId",
+        "auth": "anonymous"
+      }
+    ]
+  },
+  {
+    "file": "P4PlatformController.cs",
+    "controller": "P4PlatformController",
+    "baseRoute": "api/p4",
+    "controllerAuth": false,
+    "endpoints": [
+      {
+        "method": "GET",
+        "path": "api/p4/garage",
+        "action": "Garage",
+        "args": "",
+        "auth": "auth"
+      },
+      {
+        "method": "POST",
+        "path": "api/p4/garage",
+        "action": "AddGarage",
+        "args": "[FromBody] GarageRequest request",
+        "auth": "auth"
+      },
+      {
+        "method": "DELETE",
+        "path": "api/p4/garage/{id:int}",
+        "action": "DeleteGarage",
+        "args": "int id",
+        "auth": "auth"
+      },
+      {
+        "method": "PUT",
+        "path": "api/p4/garage/{id:int}",
+        "action": "UpdateGarage",
+        "args": "int id, [FromBody] GarageRequest request",
+        "auth": "auth"
+      },
+      {
+        "method": "GET",
+        "path": "api/p4/garage/{id:int}/compatibility",
+        "action": "GarageCompatibility",
+        "args": "int id",
+        "auth": "auth"
+      },
+      {
+        "method": "GET",
+        "path": "api/p4/notifications",
+        "action": "Notifications",
+        "args": "",
+        "auth": "auth"
+      },
+      {
+        "method": "POST",
+        "path": "api/p4/notifications/read-all",
+        "action": "ReadAll",
+        "args": "",
+        "auth": "auth"
+      },
+      {
+        "method": "GET",
+        "path": "api/p4/tickets",
+        "action": "Tickets",
+        "args": "",
+        "auth": "auth"
+      },
+      {
+        "method": "POST",
+        "path": "api/p4/tickets",
+        "action": "CreateTicket",
+        "args": "[FromBody] TicketRequest request",
+        "auth": "auth"
+      },
+      {
+        "method": "GET",
+        "path": "api/p4/tickets/{id:int}",
+        "action": "Ticket",
+        "args": "int id",
+        "auth": "auth"
+      },
+      {
+        "method": "POST",
+        "path": "api/p4/tickets/{id:int}/replies",
+        "action": "Reply",
+        "args": "int id, [FromBody] ReplyRequest request",
+        "auth": "auth"
+      },
+      {
+        "method": "POST",
+        "path": "api/p4/tickets/{id:int}/close",
+        "action": "CloseTicket",
+        "args": "int id",
+        "auth": "auth"
+      },
+      {
+        "method": "GET",
+        "path": "api/p4/mechanics",
+        "action": "Mechanics",
+        "args": "[FromQuery] string? q, [FromQuery] string? city",
+        "auth": "anonymous"
+      },
+      {
+        "method": "GET",
+        "path": "api/p4/mechanics/{slug}",
+        "action": "Mechanic",
+        "args": "string slug",
+        "auth": "anonymous"
+      },
+      {
+        "method": "GET",
+        "path": "api/p4/mechanic/me",
+        "action": "MyMechanicProfile",
+        "args": "",
+        "auth": "auth"
+      },
+      {
+        "method": "GET",
+        "path": "api/p4/mechanic/dashboard",
+        "action": "MechanicDashboard",
+        "args": "",
+        "auth": "auth"
+      },
+      {
+        "method": "GET",
+        "path": "api/p4/bookings",
+        "action": "Bookings",
+        "args": "",
+        "auth": "auth"
+      },
+      {
+        "method": "POST",
+        "path": "api/p4/bookings",
+        "action": "CreateBooking",
+        "args": "[FromBody] BookingRequest request",
+        "auth": "auth"
+      },
+      {
+        "method": "POST",
+        "path": "api/p4/bookings/{id:int}/cancel",
+        "action": "CancelBooking",
+        "args": "int id",
+        "auth": "auth"
+      },
+      {
+        "method": "GET",
+        "path": "api/p4/diagnostics",
+        "action": "Diagnostics",
+        "args": "",
+        "auth": "anonymous"
+      },
+      {
+        "method": "GET",
+        "path": "api/p4/diagnostics/catalog",
+        "action": "DiagnosticCatalog",
+        "args": "",
+        "auth": "anonymous"
+      },
+      {
+        "method": "POST",
+        "path": "api/p4/diagnostics/evaluate",
+        "action": "EvaluateDiagnostic",
+        "args": "[FromBody] DiagnosticEvaluationRequest request",
+        "auth": "anonymous"
+      }
+    ]
+  },
+  {
+    "file": "PaymentController.cs",
+    "controller": "PaymentController",
+    "baseRoute": "api/Payment",
+    "controllerAuth": true,
+    "endpoints": [
+      {
+        "method": "POST",
+        "path": "api/Payment/initiate",
+        "action": "Initiate",
+        "args": "[FromBody] InitiatePaymentDto request",
+        "auth": "auth"
+      },
+      {
+        "method": "POST",
+        "path": "api/Payment/verify",
+        "action": "Verify",
+        "args": "[FromBody] VerifyPaymentDto request",
+        "auth": "auth"
+      },
+      {
+        "method": "POST",
+        "path": "api/Payment/sandbox/complete",
+        "action": "CompleteSandbox",
+        "args": "[FromBody] SandboxPaymentDto request",
+        "auth": "auth"
+      },
+      {
+        "method": "GET",
+        "path": "api/Payment/sandbox/{id:int}",
+        "action": "SandboxSummary",
+        "args": "int id",
+        "auth": "auth"
+      }
+    ]
+  },
+  {
+    "file": "PublicContentController.cs",
+    "controller": "PublicContentController",
+    "baseRoute": "api/public-content",
+    "controllerAuth": false,
+    "endpoints": [
+      {
+        "method": "GET",
+        "path": "api/public-content/pages/{slug}",
+        "action": "Page",
+        "args": "string slug",
+        "auth": "anonymous"
+      },
+      {
+        "method": "GET",
+        "path": "api/public-content/faqs",
+        "action": "Faqs",
+        "args": "[FromQuery] string? q, [FromQuery] string? category",
+        "auth": "anonymous"
+      },
+      {
+        "method": "PUT",
+        "path": "api/public-content/pages/{slug}",
+        "action": "UpdatePage",
+        "args": "string slug, [FromBody] PageRequest request",
+        "auth": "auth"
+      }
+    ]
+  },
+  {
+    "file": "SeoController.cs",
+    "controller": "SeoController",
+    "baseRoute": "api/seo",
+    "controllerAuth": false,
+    "endpoints": [
+      {
+        "method": "GET",
+        "path": "api/seo/sitemap",
+        "action": "Sitemap",
+        "args": "CancellationToken cancellationToken",
+        "auth": "anonymous"
+      }
+    ]
+  },
+  {
+    "file": "WalletController.cs",
+    "controller": "WalletController",
+    "baseRoute": "api/Wallet",
+    "controllerAuth": true,
+    "endpoints": [
+      {
+        "method": "GET",
+        "path": "api/Wallet",
+        "action": "Get",
+        "args": "CancellationToken ct",
+        "auth": "auth"
+      },
+      {
+        "method": "POST",
+        "path": "api/Wallet/pay-order/{orderId:int}",
+        "action": "PayOrder",
+        "args": "int orderId, CancellationToken ct",
+        "auth": "auth"
+      },
+      {
+        "method": "POST",
+        "path": "api/Wallet/top-up/initiate",
+        "action": "InitiateTopUp",
+        "args": "[FromBody] TopUpRequest request",
+        "auth": "auth"
+      },
+      {
+        "method": "POST",
+        "path": "api/Wallet/top-up/verify",
+        "action": "VerifyTopUp",
+        "args": "[FromBody] TopUpVerifyRequest request, CancellationToken ct",
+        "auth": "auth"
+      }
+    ]
+  },
+  {
+    "file": "WholesaleController.cs",
+    "controller": "WholesaleController",
+    "baseRoute": "api/wholesale",
+    "controllerAuth": false,
+    "endpoints": [
+      {
+        "method": "POST",
+        "path": "api/wholesale",
+        "action": "Create",
+        "args": "[FromBody] CreateWholesaleRequest request",
+        "auth": "anonymous"
+      },
+      {
+        "method": "GET",
+        "path": "api/wholesale/track/{trackingCode}",
+        "action": "Track",
+        "args": "string trackingCode, [FromQuery] string phone",
+        "auth": "anonymous"
+      },
+      {
+        "method": "GET",
+        "path": "api/wholesale/mine",
+        "action": "Mine",
         "args": "",
         "auth": "auth"
       }

@@ -1,0 +1,52 @@
+'use client';
+
+import { useCallback, useEffect, useState } from 'react';
+import { api, unwrapData } from '@/lib/api';
+import styles from './ContactRequestsWorkspace.module.css';
+
+type ContactRequest = Record<string, unknown>;
+const read = (item: ContactRequest, key: string) => {
+  const actual = Object.keys(item).find(name => name.toLocaleLowerCase() === key.toLocaleLowerCase());
+  return actual ? item[actual] : undefined;
+};
+const date = new Intl.DateTimeFormat('fa-IR', { dateStyle: 'medium', timeStyle: 'short' });
+
+export function ContactRequestsWorkspace() {
+  const [page, setPage] = useState(1);
+  const [items, setItems] = useState<ContactRequest[]>([]);
+  const [hasNextPage, setHasNextPage] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    setError('');
+    try {
+      const result = unwrapData(await api('api/admin/contact-requests', { query: { page } }));
+      setItems(Array.isArray(result?.items) ? result.items : []);
+      setHasNextPage(Boolean(result?.hasNextPage));
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'دریافت درخواست‌های تماس ناموفق بود.');
+    } finally { setLoading(false); }
+  }, [page]);
+  useEffect(() => { void load(); }, [load]);
+
+  return <>
+    <div className="page-head"><div><div className="eyebrow">محتوا و سایت</div><h1>درخواست‌های تماس</h1><p>پیام‌هایی که از فرم تماس فروشگاه ارسال شده‌اند؛ شمارهٔ تماس را برای برقراری تماس انتخاب کنید.</p></div><button type="button" className="ghost" onClick={() => void load()} disabled={loading}>به‌روزرسانی</button></div>
+    <div className={`card ${styles.list}`}>
+      {loading ? <div className="loading" role="status"><i/><span>در حال دریافت درخواست‌ها…</span></div> : error ? <div className="error-state" role="alert"><b>دریافت درخواست‌ها ناموفق بود</b><span>{error}</span><button type="button" className="ghost" onClick={() => void load()}>تلاش مجدد</button></div> : items.length ? <div className={styles.items}>{items.map((item, index) => {
+        const id = String(read(item, 'contactRequestId') ?? index);
+        const name = String(read(item, 'fullName') ?? 'نام ثبت نشده');
+        const phone = String(read(item, 'phone') ?? '');
+        const createdAt = read(item, 'createdAt');
+        let timestamp = 'زمان ثبت نامشخص';
+        if (typeof createdAt === 'string' || typeof createdAt === 'number') {
+          const parsed = new Date(createdAt);
+          if (!Number.isNaN(parsed.getTime())) timestamp = date.format(parsed);
+        }
+        return <article className={styles.item} key={id}><header><div><h2>{name}</h2><time>{timestamp}</time></div>{phone ? <a href={`tel:${encodeURIComponent(phone)}`} dir="ltr">{phone}</a> : <span>شماره ثبت نشده</span>}</header><h3>{String(read(item, 'subject') ?? 'بدون موضوع')}</h3><p>{String(read(item, 'message') ?? 'متنی ثبت نشده است.')}</p><small>شناسهٔ درخواست: <bdi>{id}</bdi></small></article>;
+      })}</div> : <div className="empty">درخواستی ثبت نشده است.</div>}
+    </div>
+    {!loading && !error && <nav className="pagination" aria-label="صفحه‌بندی درخواست‌های تماس"><button type="button" disabled={page <= 1} onClick={() => setPage(current => Math.max(1, current - 1))}>قبلی</button><span>صفحهٔ {page.toLocaleString('fa-IR')}</span><button type="button" disabled={!hasNextPage} onClick={() => setPage(current => current + 1)}>بعدی</button></nav>}
+  </>;
+}

@@ -13,6 +13,7 @@ import {
   ChevronDown,
   ChevronLeft,
   CircleHelp,
+  MessageSquareText,
   FileText,
   FolderTree,
   Image,
@@ -69,6 +70,8 @@ const icons: Record<string, LucideIcon> = {
   roles: ShieldCheck,
   permissions: ShieldCheck,
   contents: FileText,
+  'site-settings': Settings2,
+  'contact-requests': MessageSquareText,
   reviews: CircleHelp,
   vehiclesMakes: CarFront,
   vehiclesModels: CarFront,
@@ -83,7 +86,7 @@ const workspaceSections: Record<string, string[]> = {
   productDiscounts: ['productDiscounts', 'bundles'],
   inventory: ['inventory', 'warehouses'],
   roles: ['roles', 'permissions'],
-  contents: ['contents', 'reviews'],
+  contents: ['contents', 'reviews', 'site-pages'],
 };
 
 const sectionMatches = (path: string, key: string) => {
