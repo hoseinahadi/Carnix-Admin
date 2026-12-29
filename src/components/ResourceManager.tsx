@@ -179,6 +179,14 @@ function norm(obj: AnyRecord | null | undefined, key: string) {
   return match ? obj[match] : undefined;
 }
 
+function responsePageCount(response: unknown, pageSize: number) {
+  const data = unwrapData(response) as AnyRecord | null;
+  const explicit = Number(norm(data, "totalPages"));
+  if (explicit > 0) return explicit;
+  const total = Number(norm(data, "totalCount"));
+  return total > 0 ? Math.ceil(total / pageSize) : 1;
+}
+
 function resolveImageUrl(value: any) {
   if (typeof value !== "string" || !value.trim()) return "";
   const url = value.trim();
@@ -1027,36 +1035,47 @@ function CategoryProductsManager({
 function ProductMultiReferenceField({ value, onChange }: { value: number[]; onChange: (ids: number[]) => void }) {
   const idsKey = value.filter((id) => Number(id) > 0).map(Number).join(",");
   const [picked, setPicked] = useState<AnyRecord[]>([]);
+  const [pickedLoadError, setPickedLoadError] = useState(false);
+  const [pickedRetry, setPickedRetry] = useState(0);
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<AnyRecord[]>([]);
+  const [resultPage, setResultPage] = useState(1);
+  const [resultPages, setResultPages] = useState(1);
   const [loading, setLoading] = useState(false);
   useEffect(() => {
     const ids = idsKey ? idsKey.split(",").map(Number) : [];
     let active = true;
-    Promise.all(ids.map(async (id) => {
-      try { return unwrapData(await api(`api/Product/${id}`)); }
-      catch { return { productId: id, productName: `محصول ${id}` }; }
-    })).then((rows) => { if (active) setPicked(rows); });
+    setPickedLoadError(false);
+    Promise.allSettled(ids.map(async (id) => ({ id, row: unwrapData(await api(`api/Product/${id}`)) })))
+      .then((settled) => {
+        if (!active) return;
+        const failures = settled.filter((item) => item.status === "rejected").length;
+        setPickedLoadError(failures > 0);
+        setPicked(settled.map((item, index) => item.status === "fulfilled"
+          ? item.value.row
+          : { productId: ids[index], productName: `محصول ${ids[index]}` }));
+      });
     return () => { active = false; };
-  }, [idsKey]);
+  }, [idsKey, pickedRetry]);
   const [searchError, setSearchError] = useState("");
   const [searchRetry, setSearchRetry] = useState(0);
   useEffect(() => {
     const term = query.trim();
     setResults([]);
     setSearchError("");
+    setResultPages(1);
     setLoading(term.length >= 2);
-    if (term.length < 2) return;
+    if (term.length < 2) { setResultPage(1); return; }
     let active = true;
     const timer = window.setTimeout(() => {
       setLoading(true);
-      api("api/Product/search", { query: { keyword: term, page: 1, pageSize: 15 } })
-        .then((response) => { if (active) setResults(unwrapList(response)); })
+      api("api/Product/search", { query: { keyword: term, page: resultPage, pageSize: 15 } })
+        .then((response) => { if (active) { setResults(unwrapList(response)); setResultPages(responsePageCount(response, 15)); } })
         .catch(() => { if (active) setSearchError("جست‌وجوی محصول ناموفق بود."); })
         .finally(() => { if (active) setLoading(false); });
     }, 250);
     return () => { active = false; window.clearTimeout(timer); };
-  }, [query, searchRetry]);
+  }, [query, searchRetry, resultPage]);
   const add = (product: AnyRecord) => {
     const id = Number(norm(product, "productId") ?? norm(product, "id"));
     if (!id || picked.some((item) => Number(norm(item, "productId") ?? norm(item, "id")) === id)) return;
@@ -1069,7 +1088,7 @@ function ProductMultiReferenceField({ value, onChange }: { value: number[]; onCh
     const next = picked.filter((item) => Number(norm(item, "productId") ?? norm(item, "id")) !== id);
     setPicked(next); onChange(next.map((item) => Number(norm(item, "productId") ?? norm(item, "id"))));
   };
-  return <div className="campaign-products-field"><label><span>محصول‌های کمپین *</span><div className="product-reference-input"><Search size={16}/><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="جست‌وجو با نام یا کد و افزودن محصول"/></div></label>{loading && <small>در حال جست‌وجو…</small>}{searchError && <p role="alert">{searchError} <button type="button" className="ghost" onClick={() => setSearchRetry(value => value + 1)}>تلاش مجدد</button></p>}{!loading && !searchError && query.trim().length >= 2 && !results.length && <small>محصولی پیدا نشد.</small>}{results.length > 0 && <div className="product-reference-results">{results.map((product, index) => <button type="button" key={norm(product,"productId") ?? index} onClick={() => add(product)}><strong>{norm(product,"productName") ?? norm(product,"name")}</strong><small>{norm(product,"productCode") ?? ""}</small></button>)}</div>}<div className="campaign-product-chips">{picked.map((product, index) => <span key={norm(product,"productId") ?? index}><b>{norm(product,"productName") ?? norm(product,"name") ?? `محصول ${norm(product,"productId")}`}</b><small>{norm(product,"productCode") ?? `#${norm(product,"productId")}`}</small><button type="button" onClick={() => remove(product)} aria-label="حذف محصول از کمپین">×</button></span>)}{picked.length === 0 && <small>برای ساخت تخفیف مشترک، یک یا چند محصول را انتخاب کنید.</small>}</div></div>;
+  return <div className="campaign-products-field"><label><span>محصول‌های کمپین *</span><div className="product-reference-input"><Search size={16}/><input value={query} onChange={(event) => { setQuery(event.target.value); setResultPage(1); }} placeholder="جست‌وجو با نام یا کد و افزودن محصول"/></div></label>{pickedLoadError && <p role="alert">نام بعضی از محصولات موجود بارگیری نشد. شناسه‌ها حفظ شده‌اند. <button type="button" className="ghost" onClick={() => setPickedRetry(value => value + 1)}>دریافت دوباره</button></p>}{loading && <small role="status">در حال جست‌وجو…</small>}{searchError && <p role="alert">{searchError} <button type="button" className="ghost" onClick={() => setSearchRetry(value => value + 1)}>تلاش مجدد</button></p>}{!loading && !searchError && query.trim().length >= 2 && !results.length && <small>محصولی پیدا نشد.</small>}{results.length > 0 && <><div className="product-reference-results">{results.map((product, index) => <button type="button" key={norm(product,"productId") ?? index} onClick={() => add(product)}><strong>{norm(product,"productName") ?? norm(product,"name")}</strong><small>{norm(product,"productCode") ?? ""}</small></button>)}</div>{resultPages > 1 && <div className="product-reference-pagination"><button type="button" className="ghost" disabled={resultPage <= 1 || loading} onClick={() => setResultPage(page => page - 1)}>قبلی</button><span>صفحهٔ {resultPage.toLocaleString("fa-IR")} از {resultPages.toLocaleString("fa-IR")}</span><button type="button" className="ghost" disabled={resultPage >= resultPages || loading} onClick={() => setResultPage(page => page + 1)}>بعدی</button></div>}</>}<div className="campaign-product-chips">{picked.map((product, index) => <span key={norm(product,"productId") ?? index}><b>{norm(product,"productName") ?? norm(product,"name") ?? `محصول ${norm(product,"productId")}`}</b><small>{norm(product,"productCode") ?? `#${norm(product,"productId")}`}</small><button type="button" onClick={() => remove(product)} aria-label="حذف محصول از کمپین">×</button></span>)}{picked.length === 0 && <small>برای ساخت تخفیف مشترک، یک یا چند محصول را انتخاب کنید.</small>}</div></div>;
 }
 
 function BundleItemsManager({ bundleId, readOnly = false }: { bundleId: number; readOnly?: boolean }) {

@@ -280,6 +280,8 @@
 :global(.admin-v3-content .product-reference-results button:hover) { background: #edf4ff; }
 :global(.admin-v3-content .product-reference-results strong) { color: #1d3557; font-size: 11px; }
 :global(.admin-v3-content .product-reference-results small), :global(.admin-v3-content .product-reference-status) { color: #768ba7; font-size: 10px; }
+:global(.admin-v3-content .product-reference-pagination) { display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 42px; color: #5d526d; font-size: 11px; }
+:global(.admin-v3-content .product-reference-pagination .ghost) { min-width: 62px; min-height: 36px; }
 :global(.admin-v3-content .product-reference-status.error) { color: #ac3f3f; }
 :global(.admin-v3-content .searchbox) { position: relative; }
 :global(.admin-v3-content .searchbox .search-clear) { position: absolute; left: 10px; display: grid; place-items: center; width: 24px; height: 24px; padding: 0; border: 0; border-radius: 7px; color: #6b7d97; background: #eef3f9; }
