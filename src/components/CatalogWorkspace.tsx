@@ -17,10 +17,10 @@ const items = [
 export function CatalogWorkspace({ section }: { section: CatalogSection }) {
   return <>
     <nav className="catalog-workspace-nav" aria-label="مرکز کاتالوگ">
-      <div><span><Boxes/></span><section><b>مرکز کاتالوگ</b><small>ساختار و اطلاعات اصلی کالاها را یک‌جا مدیریت کنید.</small></section></div>
+      <div><span><Boxes aria-hidden="true"/></span><section><b>کاتالوگ</b><small>بخش‌های اصلی</small></section></div>
       <div className="catalog-workspace-links">{items.map(({ key, label, hint, icon: Icon }) => <Link key={key} href={`/admin/${key}`} className={section === key ? 'active' : ''} aria-current={section === key ? 'page' : undefined}><Icon/><span><b>{label}</b><small>{hint}</small></span></Link>)}</div>
     </nav>
-    <WorkspaceNav section={section}/>
+    <WorkspaceNav section={section} hideCurrent/>
     <ResourceManager key={section} config={resources[section]}/>
   </>;
 }

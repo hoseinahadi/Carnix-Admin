@@ -138,8 +138,8 @@
 :global(.admin-v3-content .modal-layer), :global(.admin-v3-content .drawer-layer) { z-index: 100; }
 
 @media (max-width: 1100px) {
-  .sidebar { transform: translateX(105%); width: min(300px, 86vw); }
-  .sidebar.mobileOpen { transform: translateX(0); }
+  .sidebar { transform: translateX(105%); visibility: hidden; width: min(300px, 86vw); }
+  .sidebar.mobileOpen { transform: translateX(0); visibility: visible; }
   .main, .collapsed .main { margin-right: 0; }
   .desktopToggle { display: none; }
   .mobileMenu { display: grid; }
@@ -148,7 +148,7 @@
   .collapsed .brandCopy { display: flex; }
   .collapsed .sidebar { padding-inline: 14px; width: min(300px, 86vw); }
   .collapsed .sidebarSearch { justify-content: initial; padding: 0 11px; border-color: #e9e3f2; background: #faf7ff; }
-  .collapsed .sidebarSearch input { display: block; }
+  .collapsed .sidebarSearch input, .collapsed .sidebarSearch button { display: block; }
   .collapsed .navLink { justify-content: initial; padding: 0 11px; }
   .collapsed .navLink span, .collapsed .linkArrow, .collapsed .accountText, .collapsed .accountCard > button { display: initial; }
   .collapsed .groupTitle { justify-content: space-between; font-size: 13px; }
@@ -310,3 +310,22 @@
 :global(.admin-v3-content th) { font-size: 13px; }
 :global(.admin-v3-content td) { font-size: 14px; }
 :global(.admin-v3-content small) { font-size: max(12px, 1em); }
+
+/* Navigation keeps the current area open while making other groups easy to scan. */
+.groupTitle {
+  min-height: 40px;
+  padding: 8px 11px;
+  border-radius: 9px;
+  color: #66577c;
+  font-size: 13px;
+}
+.groupTitle:hover { background: #f5f2fa; }
+.groupTitle:focus-visible, .navLink:focus-visible, .sidebarSearch:focus-within {
+  outline: 2px solid #7356bd;
+  outline-offset: 2px;
+}
+.navLink { min-height: 44px; font-size: 13px; }
+.navEmpty { padding: 12px; color: #66577c; font-size: 13px; line-height: 1.8; }
+@media (prefers-reduced-motion: reduce) {
+  .sidebar, .navLink, .groupTitle svg { transition: none; }
+}

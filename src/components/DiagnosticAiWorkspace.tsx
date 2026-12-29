@@ -36,6 +36,7 @@ const money = new Intl.NumberFormat('fa-IR', { maximumFractionDigits: 8 });
 export function DiagnosticAiWorkspace() {
   const [settings, setSettings] = useState<Settings>({ enabled: false, model: '', prompt: '', providerName: '', providerEndpoint: '', apiKeyConfigured: false, providerReady: false });
   const [settingsLoaded, setSettingsLoaded] = useState(false);
+  const [savedSettings, setSavedSettings] = useState<Settings | null>(null);
   const [savedConnection, setSavedConnection] = useState<{ providerName: string; providerEndpoint: string }>();
   const [usage, setUsage] = useState<Usage[]>([]);
   const [models, setModels] = useState<Model[]>([]);
@@ -61,12 +62,18 @@ export function DiagnosticAiWorkspace() {
   const pageModels = matchingModels.slice(modelPageStart, modelPageStart + modelPageSize);
   const sameSavedConnection = !!settings && !!savedConnection && settings.providerName === savedConnection.providerName &&
     settings.providerEndpoint.trim().replace(/\/+$/, '').toLowerCase() === savedConnection.providerEndpoint.trim().replace(/\/+$/, '').toLowerCase();
+  const dirty = settingsLoaded && !!savedSettings && (
+    settings.enabled !== savedSettings.enabled || settings.model !== savedSettings.model ||
+    settings.prompt !== savedSettings.prompt || settings.providerName !== savedSettings.providerName ||
+    settings.providerEndpoint !== savedSettings.providerEndpoint || apiKey.length > 0 || clearApiKey
+  );
 
   async function loadSettings() {
     setSettingsError('');
     try {
       const result = await api<Settings>(endpoint + '/settings');
       setSettings(result);
+      setSavedSettings(result);
       setSettingsLoaded(true);
       setSavedConnection({ providerName: result.providerName, providerEndpoint: result.providerEndpoint });
     }
@@ -88,6 +95,12 @@ export function DiagnosticAiWorkspace() {
   }
 
   useEffect(() => { void loadSettings(); void loadUsage(); }, []);
+  useEffect(() => {
+    if (!dirty) return;
+    const warn = (event: BeforeUnloadEvent) => { event.preventDefault(); event.returnValue = ''; };
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, [dirty]);
 
   function selectProvider(providerName: string) {
     const selected = providers.find(provider => provider.id === providerName);
@@ -142,16 +155,18 @@ export function DiagnosticAiWorkspace() {
       <h2>اتصال و تنظیم تحلیل</h2>
       {settingsError && <p role="alert" className={styles.error}>{settingsError}</p>}
       {message && <p role="status">{message}</p>}
+      {!settingsLoaded && <p role="status">ابتدا باید تنظیمات ذخیره‌شده دریافت شوند تا بتوان آن‌ها را ویرایش کرد.</p>}
       {!settingsLoaded && <button type="button" disabled={loadingModels} onClick={() => void loadSettings()}>دریافت دوبارهٔ تنظیمات ذخیره‌شده</button>}
       {
         <form className={formStyles.form} onSubmit={save}>
-          <p>{savedConnection && settings.providerReady
+          <p>{settingsLoaded ? savedSettings?.providerReady
             ? 'تنظیمات ذخیره‌شده آمادهٔ تحلیل است.'
-            : 'پیش‌نیازهای تنظیمات ذخیره‌شده را بررسی کنید.'}</p>
-          {!!settings.readinessIssues?.length && <ul aria-label="پیش‌نیازهای تحلیل">
-            {settings.readinessIssues.map(issue => <li key={issue}>{issue}</li>)}
+            : 'پیش‌نیازهای تنظیمات ذخیره‌شده را بررسی کنید.' : 'در انتظار دریافت تنظیمات ذخیره‌شده.'}</p>
+          {dirty && <p className={formStyles.unsaved} role="status">تغییرات هنوز ذخیره نشده‌اند؛ وضعیت آمادگی مربوط به تنظیمات ذخیره‌شده است.</p>}
+          {!!savedSettings?.readinessIssues?.length && <ul aria-label="پیش‌نیازهای تحلیل">
+            {savedSettings.readinessIssues.map(issue => <li key={issue}>{issue}</li>)}
           </ul>}
-          <fieldset disabled={saving || loadingModels} className={formStyles.fields}>
+          <fieldset disabled={!settingsLoaded || saving || loadingModels} className={formStyles.fields}>
             <label>سرویس‌دهنده<select value={settings.providerName} onChange={event => selectProvider(event.target.value)}>
               <option value="">انتخاب سایت سرویس‌دهنده</option>
               {providers.map(provider => <option key={provider.id} value={provider.id}>{provider.name}</option>)}
@@ -210,6 +225,7 @@ export function DiagnosticAiWorkspace() {
               {settings.apiKeyConfigured && sameSavedConnection && <button type="button" onClick={() => { setClearApiKey(!clearApiKey); setApiKey(''); }}>
                 {clearApiKey ? 'حذف کلید لغو شود' : 'حذف کلید ذخیره‌شده'}
               </button>}
+              {clearApiKey && <small role="status">کلید ذخیره‌شده پس از ذخیرهٔ تنظیمات حذف می‌شود.</small>}
               <small>کلید را از پنل همان سرویس‌دهنده بسازید. شارژ و اعتبار در حساب همان سرویس مدیریت می‌شود؛ Carnix درخواست‌ها را با این کلید می‌فرستد. رمز حساب کاربری را وارد نکنید.</small>
             </label>
             <label className={formStyles.toggle}><input type="checkbox" checked={settings.enabled} onChange={event => setSettings({ ...settings, enabled: event.target.checked })} /> تحلیل هوش مصنوعی فعال باشد</label>

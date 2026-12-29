@@ -78,6 +78,20 @@ const icons: Record<string, LucideIcon> = {
   'supplier-prices': CircleDollarSign,
 };
 
+const workspaceSections: Record<string, string[]> = {
+  products: ['products', 'categories', 'brands', 'features', 'featureOptions', 'featureValues', 'categoryFeatures', 'skus', 'images', 'media', 'videos', 'views360', 'warranties', 'productTools', 'tags'],
+  orders: ['orders', 'carrierAssignments', 'tickets', 'orderStatuses', 'carts'],
+  productDiscounts: ['productDiscounts', 'bundles'],
+  inventory: ['inventory', 'warehouses'],
+  roles: ['roles', 'permissions'],
+  contents: ['contents', 'reviews'],
+};
+
+const sectionMatches = (path: string, key: string) => {
+  const section = path.split('/').filter(Boolean)[1];
+  return section === key || (workspaceSections[key]?.includes(section) ?? false);
+};
+
 type NavGroup = (typeof navGroups)[number];
 
 export function AdminShell({ children }: { children: React.ReactNode }) {
@@ -91,6 +105,10 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
   const [commandOpen, setCommandOpen] = useState(false);
   const [commandQuery, setCommandQuery] = useState('');
   const commandInputRef = useRef<HTMLInputElement>(null);
+  const commandPanelRef = useRef<HTMLElement>(null);
+  const mobilePanelRef = useRef<HTMLElement>(null);
+  const mobileMenuButtonRef = useRef<HTMLButtonElement>(null);
+  const mobileCloseButtonRef = useRef<HTMLButtonElement>(null);
 
   const commandItems = useMemo(() => {
     const primary = navGroups.flatMap(group => group.items.map(([key, label]) => ({ key, label, group: group.title })));
@@ -111,16 +129,47 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
         event.preventDefault();
         setCommandOpen(value => !value);
       }
-      if (event.key === 'Escape') setCommandOpen(false);
+      if (event.key === 'Escape') { setCommandOpen(false); setMobileOpen(false); }
     };
     window.addEventListener('keydown', onShortcut);
     return () => window.removeEventListener('keydown', onShortcut);
   }, []);
   useEffect(() => {
     if (!commandOpen) return;
+    const previous = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     setCommandQuery('');
-    window.requestAnimationFrame(() => commandInputRef.current?.focus());
+    const frame = window.requestAnimationFrame(() => commandInputRef.current?.focus());
+    return () => {
+      window.cancelAnimationFrame(frame);
+      previous?.focus();
+    };
   }, [commandOpen]);
+
+  useEffect(() => {
+    if (!mobileOpen) return;
+    const frame = window.requestAnimationFrame(() => mobileCloseButtonRef.current?.focus());
+    return () => {
+      window.cancelAnimationFrame(frame);
+      mobileMenuButtonRef.current?.focus();
+    };
+  }, [mobileOpen]);
+
+  const trapFocus = (event: React.KeyboardEvent<HTMLElement>, panel: HTMLElement | null) => {
+    if (event.key !== 'Tab') return;
+    const focusable = panel?.querySelectorAll<HTMLElement>(
+      'input:not([disabled]), button:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])',
+    );
+    if (!focusable?.length) return;
+    const first = focusable[0];
+    const last = focusable[focusable.length - 1];
+    if (event.shiftKey && document.activeElement === first) {
+      event.preventDefault();
+      last.focus();
+    } else if (!event.shiftKey && document.activeElement === last) {
+      event.preventDefault();
+      first.focus();
+    }
+  };
 
   const goToSection = (key: string) => {
     const href = key === 'dashboard' ? '/admin/dashboard' : key === 'api-center' ? '/admin/api-center' : `/admin/${key}`;
@@ -139,12 +188,12 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
   }, [query]);
 
   const currentLabel = useMemo(() => {
+    const section = path.split('/').filter(Boolean)[1];
+    if (section && resources[section] && !navGroups.some(group => group.items.some(([key]) => key === section))) return resources[section].title;
     for (const group of navGroups as readonly NavGroup[]) {
-      const item = group.items.find(([key]) => (key === 'dashboard' ? path === '/admin/dashboard' : key === 'api-center' ? path === '/admin/api-center' : path.startsWith(`/admin/${key}`)));
+      const item = group.items.find(([key]) => sectionMatches(path, key));
       if (item) return item[1];
     }
-    const section = path.split('/').filter(Boolean)[1];
-    if (section && resources[section]) return resources[section].title;
     return 'داشبورد مدیریتی';
   }, [path]);
 
@@ -157,13 +206,13 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
       <a href="#admin-main" className={styles.skipLink}>پرش به محتوای اصلی</a>
       {mobileOpen && <button className={styles.overlay} aria-label="بستن منوی کناری" onClick={closeMobile} />}
 
-      <aside className={`${styles.sidebar} ${mobileOpen ? styles.mobileOpen : ''}`} aria-label="ناوبری مدیریت">
+      <aside ref={mobilePanelRef} onKeyDown={event => { if (mobileOpen) trapFocus(event, mobilePanelRef.current); }} className={`${styles.sidebar} ${mobileOpen ? styles.mobileOpen : ''}`} aria-label="ناوبری مدیریت">
         <div className={styles.brandRow}>
           <Link href="/admin/dashboard" className={styles.brand} onClick={closeMobile} aria-label="داشبورد Carnix">
             <span className={styles.brandMark}>C</span>
             <span className={styles.brandCopy}><strong>Carnix</strong><small>Admin workspace</small></span>
           </Link>
-          <button className={styles.sidebarAction} onClick={() => setMobileOpen(false)} aria-label="بستن منو"><X size={18} /></button>
+          <button ref={mobileCloseButtonRef} className={styles.sidebarAction} onClick={() => setMobileOpen(false)} aria-label="بستن منو"><X size={18} /></button>
         </div>
 
         <div className={styles.sidebarSearch}>
@@ -173,16 +222,18 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
         </div>
 
         <nav className={styles.nav}>
+          {groups.length === 0 && <p className={styles.navEmpty} role="status">بخشی با این عبارت پیدا نشد.</p>}
           {groups.map((group) => {
-            const isCollapsed = collapsedGroups[group.title] && !query;
+            const containsCurrentPage = group.items.some(([key]) => sectionMatches(path, key));
+            const isCollapsed = (sidebarExpanded || mobileOpen) && !query && (collapsedGroups[group.title] ?? !containsCurrentPage);
             return (
               <section className={styles.navGroup} key={group.title}>
-                <button className={styles.groupTitle} onClick={() => setCollapsedGroups((state) => ({ ...state, [group.title]: !state[group.title] }))} aria-expanded={!isCollapsed}>
+                <button className={styles.groupTitle} onClick={() => { if (!sidebarExpanded && !mobileOpen) setSidebarExpanded(true); setCollapsedGroups((state) => ({ ...state, [group.title]: sidebarExpanded || mobileOpen ? !isCollapsed : false })); }} aria-expanded={!isCollapsed}>
                   <span>{group.title}</span><ChevronDown size={14} className={isCollapsed ? styles.chevronCollapsed : ''} />
                 </button>
                 {!isCollapsed && group.items.map(([key, label]) => {
                   const href = key === 'dashboard' ? '/admin/dashboard' : key === 'api-center' ? '/admin/api-center' : `/admin/${key}`;
-                  const active = key === 'dashboard' ? path === href : path === href || path.startsWith(`${href}/`);
+                  const active = sectionMatches(path, key);
                   const Icon = icons[key] || Package;
                   return <Link href={href} key={key} onClick={closeMobile} className={`${styles.navLink} ${active ? styles.active : ''}`} aria-current={active ? 'page' : undefined} title={!sidebarExpanded ? label : undefined}><Icon size={18} strokeWidth={active ? 2.3 : 1.8} /><span>{label}</span><ChevronLeft size={14} className={styles.linkArrow} /></Link>;
                 })}
@@ -201,7 +252,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
       <main className={styles.main}>
         <header className={styles.topbar}>
           <div className={styles.topbarStart}>
-            <button className={`${styles.iconButton} ${styles.mobileMenu}`} onClick={() => setMobileOpen(true)} aria-label="باز کردن منوی کناری"><Menu size={20} /></button>
+            <button ref={mobileMenuButtonRef} className={`${styles.iconButton} ${styles.mobileMenu}`} aria-expanded={mobileOpen} onClick={() => setMobileOpen(true)} aria-label="باز کردن منوی کناری"><Menu size={20} /></button>
             <button className={`${styles.iconButton} ${styles.desktopToggle}`} onClick={() => setSidebarExpanded((value) => !value)} aria-label={sidebarExpanded ? 'جمع کردن منو' : 'باز کردن منو'}>{sidebarExpanded ? <PanelLeftClose size={19} /> : <PanelLeftOpen size={19} />}</button>
             <div className={styles.breadcrumb}><span>مدیریت Carnix</span><ChevronLeft size={14} /><strong>{currentLabel}</strong></div>
           </div>
@@ -213,7 +264,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
         </header>
         <div id="admin-main" className={`${styles.content} admin-v3-content`}>{children}</div>
       </main>
-      {commandOpen && <div className={styles.commandLayer} role="presentation" onMouseDown={() => setCommandOpen(false)}><section className={styles.commandPalette} role="dialog" aria-modal="true" aria-labelledby="command-title" onMouseDown={event => event.stopPropagation()}><header><Search size={18} /><input ref={commandInputRef} value={commandQuery} onChange={event => setCommandQuery(event.target.value)} onKeyDown={event => { if (event.key === 'Enter' && commandResults[0]) goToSection(commandResults[0].key); }} placeholder="نام بخش یا عملیات را بنویسید…" aria-label="جست‌وجوی سریع"/><kbd>Esc</kbd></header><div className={styles.commandResults}><span id="command-title">بخش‌های مدیریت</span>{commandResults.map(item => { const Icon = icons[item.key] || Settings2; return <button type="button" key={item.key} onClick={() => goToSection(item.key)}><i><Icon size={17} /></i><span><b>{item.label}</b><small>{item.group}</small></span><ChevronLeft size={15} /></button>; })}{!commandResults.length && <p>بخشی با این عبارت پیدا نشد.</p>}</div></section></div>}
+      {commandOpen && <div className={styles.commandLayer} role="presentation" onMouseDown={() => setCommandOpen(false)}><section ref={commandPanelRef} onKeyDown={event => trapFocus(event, commandPanelRef.current)} className={styles.commandPalette} role="dialog" aria-modal="true" aria-labelledby="command-title" onMouseDown={event => event.stopPropagation()}><header><Search size={18} /><input ref={commandInputRef} value={commandQuery} onChange={event => setCommandQuery(event.target.value)} onKeyDown={event => { if (event.key === 'Enter' && commandResults[0]) goToSection(commandResults[0].key); }} placeholder="نام بخش یا عملیات را بنویسید…" aria-label="جست‌وجوی سریع"/><kbd>Esc</kbd></header><div className={styles.commandResults}><span id="command-title">بخش‌های مدیریت</span>{commandResults.map(item => { const Icon = icons[item.key] || Settings2; return <button type="button" key={item.key} onClick={() => goToSection(item.key)}><i><Icon size={17} /></i><span><b>{item.label}</b><small>{item.group}</small></span><ChevronLeft size={15} /></button>; })}{!commandResults.length && <p>بخشی با این عبارت پیدا نشد.</p>}</div></section></div>}
     </div>
   );
 }

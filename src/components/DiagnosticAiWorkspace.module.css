@@ -11,6 +11,13 @@
 .page button:disabled { opacity: .55; cursor: not-allowed; }
 .page .primary { color: white; background: #6d53d5; border-color: #6d53d5; }
 .form { display: grid; gap: 1rem; margin-top: 1rem; }
+.form .unsaved {
+  padding: .7rem .9rem;
+  border: 1px solid #ecd5a4;
+  border-radius: 10px;
+  background: #fff8e9;
+  color: #704b0b;
+}
 .fields {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));

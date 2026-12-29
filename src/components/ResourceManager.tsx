@@ -2652,6 +2652,8 @@ export function ResourceManager({ config }: { config: ResourceConfig }) {
     url: string;
   } | null>(null);
   const formBaselineRef = useRef("");
+  const editRequestId = useRef(0);
+  useEffect(() => () => { editRequestId.current++; }, []);
   const currentEditorSignature = useMemo(
     () => editorStateSignature(form, vehicleModelIds, files),
     [form, vehicleModelIds, files],
@@ -2994,6 +2996,7 @@ export function ResourceManager({ config }: { config: ResourceConfig }) {
     setPendingUploadedImage(null);
   };
   const closeModal = (force = false) => {
+    if (busy && !force) return;
     if (
       !force &&
       hasUnsavedChanges &&
@@ -3005,6 +3008,8 @@ export function ResourceManager({ config }: { config: ResourceConfig }) {
     formBaselineRef.current = "";
   };
   const openCreate = () => {
+    editRequestId.current++;
+    setBusy(false);
     setEditing(null);
     setActiveProductTab("details");
     setVehicleModelIds([]);
@@ -3029,6 +3034,7 @@ export function ResourceManager({ config }: { config: ResourceConfig }) {
     setModal(true);
   };
   const openEdit = async (row: AnyRecord) => {
+    const requestId = ++editRequestId.current;
     setBusy(true);
     try {
       const detailRequest = config.get
@@ -3044,6 +3050,7 @@ export function ResourceManager({ config }: { config: ResourceConfig }) {
         detailRequest,
         imageRequest,
       ]);
+      if (requestId !== editRequestId.current) return;
       const detail = unwrapData(detailResponse);
       let record: AnyRecord =
         detail && typeof detail === "object" && !Array.isArray(detail)
@@ -3122,6 +3129,7 @@ export function ResourceManager({ config }: { config: ResourceConfig }) {
       );
       setModal(true);
     } catch (cause) {
+      if (requestId !== editRequestId.current) return;
       show(
         cause instanceof Error
           ? cause.message
@@ -3129,7 +3137,7 @@ export function ResourceManager({ config }: { config: ResourceConfig }) {
         "error",
       );
     } finally {
-      setBusy(false);
+      if (requestId === editRequestId.current) setBusy(false);
     }
   };
   const openDetails = async (row: AnyRecord) => {
@@ -3583,8 +3591,9 @@ export function ResourceManager({ config }: { config: ResourceConfig }) {
       closeModal();
     };
     const protectPageExit = (event: BeforeUnloadEvent) => {
-      if (!hasUnsavedChanges) return;
+      if (!hasUnsavedChanges && !busy) return;
       event.preventDefault();
+      event.returnValue = "";
     };
     window.addEventListener("keydown", protectEditor);
     window.addEventListener("beforeunload", protectPageExit);
@@ -4646,11 +4655,11 @@ export function ResourceManager({ config }: { config: ResourceConfig }) {
                   )}
                 </div>
               </div>
-              <button type="button" onClick={() => closeModal()} aria-label="بستن">
+              <button type="button" onClick={() => closeModal()} aria-label="بستن" disabled={busy}>
                 ×
               </button>
             </header>
-            <div className="resource-modal-body">
+            <div className="resource-modal-body" inert={busy || undefined}>
               {config.key === "products" && editing && (
                 <ProductEditorNavigation
                   active={activeProductTab}
@@ -4979,7 +4988,7 @@ export function ResourceManager({ config }: { config: ResourceConfig }) {
                   </div>
                 );
               })()}
-              <button type="button" className="ghost" onClick={() => closeModal()}>
+              <button type="button" className="ghost" disabled={busy} onClick={() => closeModal()}>
                 {hasUnsavedChanges ? "انصراف" : "بستن"}
               </button>
               {!(config.key === "bundles" && editing && activeProductTab === "bundleItems") && (

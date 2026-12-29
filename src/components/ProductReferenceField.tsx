@@ -22,14 +22,17 @@ export function ProductReferenceField({
   const id = Number(value) || 0;
   const [query, setQuery] = useState("");
   const [selected, setSelected] = useState<ProductHit | null>(null);
+  const [selectedError, setSelectedError] = useState(false);
+  const [selectedRetry, setSelectedRetry] = useState(0);
   const [results, setResults] = useState<ProductHit[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [retry, setRetry] = useState(0);
 
   useEffect(() => {
+    setSelected(null);
+    setSelectedError(false);
     if (!id) {
-      setSelected(null);
       return;
     }
     const controller = new AbortController();
@@ -38,15 +41,10 @@ export function ProductReferenceField({
         if (!controller.signal.aborted) setSelected(unwrapData(response));
       })
       .catch(() => {
-        if (!controller.signal.aborted)
-          setSelected({
-            productId: id,
-            productName: `محصول ${id}`,
-            productCode: "",
-          });
+        if (!controller.signal.aborted) setSelectedError(true);
       });
     return () => controller.abort();
-  }, [id]);
+  }, [id, selectedRetry]);
 
   useEffect(() => {
     const term = query.trim();
@@ -121,6 +119,10 @@ export function ProductReferenceField({
           </button>
         </div>
       )}
+      {selectedError && <small className="product-reference-status error" role="alert">
+        دریافت نام محصول انتخاب‌شده انجام نشد.
+        <button type="button" onClick={() => setSelectedRetry(value => value + 1)}>تلاش مجدد</button>
+      </small>}
       <div className="product-reference-input">
         <Search size={16} />
         <input

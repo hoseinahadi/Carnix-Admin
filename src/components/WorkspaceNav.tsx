@@ -47,12 +47,13 @@ const workspaces: WorkspaceItem[][] = [
   ],
 ];
 
-export function WorkspaceNav({ section }: { section: string }) {
+export function WorkspaceNav({ section, hideCurrent = false }: { section: string; hideCurrent?: boolean }) {
   const items = workspaces.find(group => group.some(item => item.key === section));
-  if (!items) return null;
+  if (!items || items.length < 2) return null;
+  const links = hideCurrent ? items.filter(item => item.key !== section) : items;
   return <nav className={styles.workspace} aria-label="ابزارهای فضای کاری">
     <span className={styles.label}>ابزارهای مرتبط</span>
-    {items.map(({ key, label, icon: Icon }) => <Link
+    {links.map(({ key, label, icon: Icon }) => <Link
       key={key}
       href={`/admin/${key}`}
       className={`${styles.item} ${key === section ? styles.active : ''}`}

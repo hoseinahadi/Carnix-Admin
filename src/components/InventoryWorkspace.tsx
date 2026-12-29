@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowLeftRight,
   Boxes,
@@ -46,36 +46,42 @@ export function InventoryWorkspace() {
   const [appliedThreshold, setAppliedThreshold] = useState(5);
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [stockError, setStockError] = useState("");
+  const [warehouseError, setWarehouseError] = useState("");
+  const loadSequence = useRef(0);
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
 
   const load = useCallback(async () => {
+    const sequence = ++loadSequence.current;
     setLoading(true);
-    try {
-      const [warehouseResponse, stockResponse] = await Promise.all([
+    const [warehouseResponse, stockResponse] = await Promise.allSettled([
         api("api/warehouses/get-active"),
         api("api/ProductInventory/low-stock", {
           query: { threshold: appliedThreshold },
         }),
       ]);
-      setWarehouses(unwrapList(warehouseResponse));
-      setRows(unwrapList(stockResponse));
-    } catch (cause) {
-      show(
-        cause instanceof Error
-          ? cause.message
-          : "دریافت اطلاعات انبار ناموفق بود.",
-        "error",
-      );
-    } finally {
-      setLoading(false);
+    if (sequence !== loadSequence.current) return;
+    if (warehouseResponse.status === "fulfilled") {
+      setWarehouses(unwrapList(warehouseResponse.value));
+      setWarehouseError("");
+    } else {
+      setWarehouses([]);
+      setWarehouseError("دریافت فهرست انبارها ناموفق بود. دوباره تلاش کنید.");
     }
-    // Toast's function identity changes with context renders; avoid refetch loops.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    if (stockResponse.status === "fulfilled") {
+      setRows(unwrapList(stockResponse.value));
+      setStockError("");
+    } else {
+      setRows([]);
+      setStockError("دریافت محصولات کم‌موجود ناموفق بود. دوباره تلاش کنید.");
+    }
+    setLoading(false);
   }, [appliedThreshold]);
 
   useEffect(() => {
     void load();
+    return () => { loadSequence.current++; };
   }, [load]);
   const set = (key: keyof typeof form, value: string) =>
     setForm((current) => ({ ...current, [key]: value }));
@@ -113,6 +119,18 @@ export function InventoryWorkspace() {
   useEffect(() => {
     setPage(1);
   }, [search, appliedThreshold]);
+  useEffect(() => {
+    setPage((current) => Math.min(current, pageCount));
+  }, [pageCount]);
+
+  const applyThreshold = () => {
+    const value = Number(threshold);
+    if (!threshold.trim() || !Number.isSafeInteger(value) || value < 0 || value > 2147483647) {
+      show("حد هشدار باید عدد صحیح غیرمنفی باشد.", "error");
+      return;
+    }
+    setAppliedThreshold(value);
+  };
 
   const run = async () => {
     const productId = Number(form.productId);
@@ -125,12 +143,12 @@ export function InventoryWorkspace() {
     if (
       mode === "adjust"
         ? !Number.isInteger(delta) || delta === 0
-        : !Number.isInteger(quantity) || quantity <= 0
+        : !form.quantity.trim() || !Number.isInteger(quantity) || (mode === "set" ? quantity < 0 : quantity <= 0)
     ) {
       show(
         mode === "adjust"
           ? "مقدار تغییر باید یک عدد صحیح و غیرصفر باشد."
-          : "تعداد باید عدد صحیح بزرگ‌تر از صفر باشد.",
+          : mode === "set" ? "موجودی باید عدد صحیح صفر یا بزرگ‌تر باشد." : "تعداد باید عدد صحیح بزرگ‌تر از صفر باشد.",
         "error",
       );
       return;
@@ -225,16 +243,16 @@ export function InventoryWorkspace() {
       </div>
       <div className="inventory-v2">
         <section className="card stock-operation">
+          {warehouseError && <p role="alert">{warehouseError} <button type="button" onClick={() => void load()}>تلاش مجدد</button></p>}
           <div
             className="operation-tabs"
-            role="tablist"
+            role="group"
             aria-label="نوع عملیات موجودی"
           >
             {modes.map(({ id, label, icon: Icon }) => (
               <button
                 type="button"
-                role="tab"
-                aria-selected={mode === id}
+                aria-pressed={mode === id}
                 className={mode === id ? "active" : ""}
                 onClick={() => setMode(id)}
                 key={id}
@@ -299,7 +317,7 @@ export function InventoryWorkspace() {
               </span>
               <input
                 type="number"
-                min={mode === "adjust" ? undefined : 1}
+                min={mode === "adjust" ? undefined : mode === "set" ? 0 : 1}
                 step="1"
                 value={mode === "adjust" ? form.delta : form.quantity}
                 onChange={(event) =>
@@ -319,7 +337,8 @@ export function InventoryWorkspace() {
               disabled={
                 busy ||
                 loading ||
-                (!warehouses.length || !form.warehouseId)
+                !warehouses.length ||
+                (mode === "transfer" ? !form.fromWarehouseId || !form.toWarehouseId : !form.warehouseId)
               }
               onClick={() => void run()}
             >
@@ -349,16 +368,14 @@ export function InventoryWorkspace() {
                   onChange={(event) => setThreshold(event.target.value)}
                   onKeyDown={(event) => {
                     if (event.key === "Enter")
-                      setAppliedThreshold(Math.max(0, Number(threshold) || 0));
+                      applyThreshold();
                   }}
                 />
               </label>
               <button
                 type="button"
                 className="ghost"
-                onClick={() =>
-                  setAppliedThreshold(Math.max(0, Number(threshold) || 0))
-                }
+                onClick={applyThreshold}
                 disabled={loading}
               >
                 اعمال
@@ -425,7 +442,8 @@ export function InventoryWorkspace() {
                 );
               })
             )}
-            {!loading && !visibleRows.length && (
+            {!loading && stockError && <div className="inventory-empty" role="alert">{stockError} <button type="button" onClick={() => void load()}>تلاش مجدد</button></div>}
+            {!loading && !stockError && !visibleRows.length && (
               <div className="inventory-empty">
                 {rows.length
                   ? "محصولی با این جست‌وجو پیدا نشد."

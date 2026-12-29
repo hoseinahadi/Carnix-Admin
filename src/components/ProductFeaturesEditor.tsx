@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Plus, RefreshCw, Trash2 } from 'lucide-react';
 import { api, unwrapList } from '@/lib/api';
 import { useToast } from './Toast';
@@ -37,11 +37,14 @@ export function ProductFeaturesEditor({ productId }: { productId: number }) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [catalogWarning, setCatalogWarning] = useState('');
+  const loadSequence = useRef(0);
 
   const load = useCallback(async () => {
+    const sequence = ++loadSequence.current;
     setLoading(true); setError('');
     try {
       const productResult = await api(`api/Product/${productId}`);
+      if (sequence !== loadSequence.current) return;
       const product = unwrapRecord(productResult);
       setBrandName(String(product?.brandName ?? product?.BrandName ?? 'ثبت نشده'));
       const categoryId = numberId(product?.categoryId ?? product?.CategoryId);
@@ -51,11 +54,12 @@ export function ProductFeaturesEditor({ productId }: { productId: number }) {
         api(`api/FeatureValue/product/${productId}`),
         categoryId ? api(`api/CategoryFeature/for-category/${categoryId}`) : Promise.resolve(null),
       ]);
+      if (sequence !== loadSequence.current) return;
       const catalogIssues: string[] = [];
       if (definitionsResult.status === 'fulfilled') setDefinitions(unwrapList(definitionsResult.value));
-      else catalogIssues.push('تعریف ویژگی‌ها');
+      else { setDefinitions([]); catalogIssues.push('تعریف ویژگی‌ها'); }
       if (optionsResult.status === 'fulfilled') setOptions(unwrapList(optionsResult.value));
-      else catalogIssues.push('گزینه‌های ویژگی');
+      else { setOptions([]); catalogIssues.push('گزینه‌های ویژگی'); }
       if (categoryFeaturesResult.status === 'fulfilled' && categoryId) {
         setCategoryFeatureIds(unwrapList(categoryFeaturesResult.value)
           .filter((link: CategoryFeature) => link.isActive !== false)
@@ -70,10 +74,15 @@ export function ProductFeaturesEditor({ productId }: { productId: number }) {
       if (valuesResult.status === 'rejected') throw valuesResult.reason;
       setValues(unwrapList(valuesResult.value));
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'دریافت ویژگی‌ها ناموفق بود.');
-    } finally { setLoading(false); }
+      if (sequence === loadSequence.current) setError(cause instanceof Error ? cause.message : 'دریافت ویژگی‌ها ناموفق بود.');
+    } finally { if (sequence === loadSequence.current) setLoading(false); }
   }, [productId]);
-  useEffect(() => { void load(); }, [load]);
+  useEffect(() => {
+    setValues([]); setDefinitions([]); setOptions([]); setBrandName(''); setCatalogWarning('');
+    setFeatureId(0); setText(''); setBool(false); setOptionId(0); setSelectedOptionIds([]); setEditingId(0);
+    void load();
+    return () => { loadSequence.current++; };
+  }, [load]);
 
   const selected = definitions.find((definition) => numberId(definition.featureDefinitionId) === featureId);
   const availableDefinitions = definitions.filter((definition) => definition.name.trim() !== 'برند' || numberId(definition.featureDefinitionId) === featureId);
@@ -91,6 +100,7 @@ export function ProductFeaturesEditor({ productId }: { productId: number }) {
     setOptionId(numberId(value.optionId));
   };
   const save = async () => {
+    if (busy || loading || error) return;
     if (!selected) { show('ابتدا ویژگی را انتخاب کنید.', 'error'); return; }
     if (kind === 'number' && (text.trim() === '' || !Number.isFinite(Number(text)))) { show('مقدار عددی معتبر وارد کنید.', 'error'); return; }
     if (kind === 'select' && !optionId) { show('یک گزینه انتخاب کنید.', 'error'); return; }
@@ -113,7 +123,6 @@ export function ProductFeaturesEditor({ productId }: { productId: number }) {
           await api(`api/FeatureValue/${item.featureValueId}`, { method: 'DELETE' });
         }
         for (const id of selectedOptionIds.filter((entry) => !previous.has(entry))) {
-          const option = choices.find((entry) => numberId(entry.featureOptionId) === id);
           await api('api/FeatureValue', { method: 'POST', body: { productId, featureId, optionId: id, valueString: '' } });
         }
       } else if (editingId) {
@@ -136,10 +145,14 @@ export function ProductFeaturesEditor({ productId }: { productId: number }) {
       }
       show(editingId || kind === 'multiselect' ? 'مقدار ویژگی ذخیره شد.' : 'ویژگی به محصول اضافه شد.');
       reset(); await load();
-    } catch (cause) { show(cause instanceof Error ? cause.message : 'ثبت ویژگی ناموفق بود.', 'error'); }
+    } catch (cause) {
+      show(kind === 'multiselect' ? 'بخشی از تغییر گزینه‌ها ممکن است ثبت شده باشد. فهرست را دوباره بررسی کنید.' : cause instanceof Error ? cause.message : 'ثبت ویژگی ناموفق بود.', 'error');
+      if (kind === 'multiselect') await load();
+    }
     finally { setBusy(false); }
   };
   const remove = async (value: Value) => {
+    if (busy || loading || error || !value.featureValueId) return;
     if (!window.confirm(`ویژگی «${value.featureName ?? value.featureId}» حذف شود؟`)) return;
     setBusy(true);
     try { await api(`api/FeatureValue/${value.featureValueId}`, { method: 'DELETE' }); show('ویژگی حذف شد.'); if (editingId === value.featureValueId) reset(); await load(); }
@@ -151,7 +164,7 @@ export function ProductFeaturesEditor({ productId }: { productId: number }) {
     <div className="form-section-heading"><div><b>ویژگی‌های محصول</b><span>مقدار هر ویژگی را جداگانه ذخیره کنید.</span></div><button type="button" className="ghost" onClick={() => void load()} disabled={loading || busy} aria-label="بازخوانی ویژگی‌ها"><RefreshCw size={15} /></button></div>
     {error && <div className="feature-error">{error}<button type="button" onClick={() => void load()}>تلاش دوباره</button></div>}
     {catalogWarning && <div className="feature-warning" role="status">{catalogWarning}</div>}
-    {loading ? <p className="feature-muted">در حال دریافت ویژگی‌ها...</p> : <>
+    {loading ? <p className="feature-muted">در حال دریافت ویژگی‌ها...</p> : !error && <>
       <div className="feature-value-row"><div><strong>برند</strong><span>{brandName || 'ثبت نشده'}</span></div><small>از بخش اطلاعات محصول ویرایش می‌شود.</small></div>
       <div className="feature-value-list">{values.length ? values.map((value, index) => <div className="feature-value-row" key={value.featureValueId ?? value.tempKey ?? index}><div><strong>{value.featureName ?? definitions.find((item) => item.featureDefinitionId === value.featureId)?.name ?? `ویژگی ${value.featureId}`}</strong><span>{value.optionName ?? (value.valueBoolean != null ? (value.valueBoolean ? 'بله' : 'خیر') : value.valueNumeric ?? value.valueString) ?? '—'}</span></div><button type="button" onClick={() => beginEdit(value)} disabled={busy || !value.featureValueId}>ویرایش</button><button type="button" className="danger-link" onClick={() => void remove(value)} disabled={busy || !value.featureValueId} aria-label="حذف ویژگی"><Trash2 size={15} /></button></div>) : <p className="feature-muted">هنوز ویژگی‌ای برای این محصول ثبت نشده است.</p>}</div>
       <div className="feature-editor-grid"><label><span>ویژگی دسته یا محصول</span><select value={featureId || ''} disabled={!!editingId || availableDefinitions.length === 0} onChange={(event) => { setFeatureId(Number(event.target.value)); setText(''); setOptionId(0); setSelectedOptionIds([]); }}><option value="">انتخاب ویژگی</option>{availableDefinitions.filter((item) => item.isActive !== false || item.featureDefinitionId === featureId).map((item) => <option key={item.featureDefinitionId} value={item.featureDefinitionId}>{item.name}{categoryFeatureIds?.includes(numberId(item.featureDefinitionId)) ? ' — ویژگی دسته' : ' — ویژگی محصول'}{item.unit ? ` (${item.unit})` : ''}</option>)}</select>{categoryFeatureIds !== null && availableDefinitions.length === 0 && <small>برای دسته این محصول هنوز ویژگی‌ای متصل نشده است. ابتدا از بخش «ویژگی‌های دسته» ویژگی اضافه کنید.</small>}</label>
