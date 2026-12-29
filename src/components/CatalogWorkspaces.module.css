@@ -133,6 +133,8 @@
 .categoryWorkspace :global(.product-cards) { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 190px), 1fr)); gap: 9px; }
 .categoryWorkspace :global(.product-cards article) { display: flex; align-items: center; gap: 8px; min-height: 54px; padding: 10px; border: 1px solid #eee8f4; border-radius: 11px; color: #57496b; background: #fdfcff; }
 .categoryWorkspace :global(.product-cards article b) { overflow: hidden; color: #352b43; font-size: 12px; line-height: 1.6; text-overflow: ellipsis; }
+.categoryWorkspace :global(.category-load-error) { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px; border: 1px solid #f1d3d1; border-radius: 12px; color: #8c3732; background: #fff7f6; font-size: 13px; }
+.categoryWorkspace :global(.category-load-error button) { flex: 0 0 auto; min-height: 40px; }
 
 .bundleWorkspace :global(.catalog-pagination), .brandWorkspace :global(.catalog-pagination) {
   display: flex;
