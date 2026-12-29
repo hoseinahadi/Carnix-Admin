@@ -3,7 +3,6 @@
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useMemo, useRef, useState } from 'react';
-// Test
 import {
   Activity,
   Archive,
@@ -98,7 +97,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
   const path = usePathname();
   const router = useRouter();
   const { user, logout } = useAuth();
-  const [sidebarExpanded, setSidebarExpanded] = useState(true);
+  const [sidebarExpanded, setSidebarExpanded] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [query, setQuery] = useState('');
   const [collapsedGroups, setCollapsedGroups] = useState<Record<string, boolean>>({});
@@ -179,13 +178,12 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
 
   const groups = useMemo(() => {
     const needle = query.trim().toLocaleLowerCase();
-    return navGroups
-      .map((group) => ({
-        ...group,
-        items: group.items.filter(([key, label]) => !needle || key.toLocaleLowerCase().includes(needle) || label.toLocaleLowerCase().includes(needle)),
-      }))
-      .filter((group) => group.items.length);
-  }, [query]);
+    if (!needle) return navGroups;
+    const items = commandItems
+      .filter((item) => `${item.label} ${item.group} ${item.key}`.toLocaleLowerCase().includes(needle))
+      .map((item) => [item.key, item.label] as const);
+    return items.length ? [{ title: 'نتایج جست‌وجو', items }] : [];
+  }, [commandItems, query]);
 
   const currentLabel = useMemo(() => {
     const section = path.split('/').filter(Boolean)[1];
@@ -206,7 +204,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
       <a href="#admin-main" className={styles.skipLink}>پرش به محتوای اصلی</a>
       {mobileOpen && <button className={styles.overlay} aria-label="بستن منوی کناری" onClick={closeMobile} />}
 
-      <aside ref={mobilePanelRef} onKeyDown={event => { if (mobileOpen) trapFocus(event, mobilePanelRef.current); }} className={`${styles.sidebar} ${mobileOpen ? styles.mobileOpen : ''}`} aria-label="ناوبری مدیریت">
+      <aside id="admin-sidebar" ref={mobilePanelRef} onKeyDown={event => { if (mobileOpen) trapFocus(event, mobilePanelRef.current); }} className={`${styles.sidebar} ${mobileOpen ? styles.mobileOpen : ''}`} aria-label="ناوبری مدیریت">
         <div className={styles.brandRow}>
           <Link href="/admin/dashboard" className={styles.brand} onClick={closeMobile} aria-label="داشبورد Carnix">
             <span className={styles.brandMark}>C</span>
@@ -225,7 +223,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
           {groups.length === 0 && <p className={styles.navEmpty} role="status">بخشی با این عبارت پیدا نشد.</p>}
           {groups.map((group) => {
             const containsCurrentPage = group.items.some(([key]) => sectionMatches(path, key));
-            const isCollapsed = (sidebarExpanded || mobileOpen) && !query && (collapsedGroups[group.title] ?? !containsCurrentPage);
+            const isCollapsed = !query && (collapsedGroups[group.title] ?? !containsCurrentPage);
             return (
               <section className={styles.navGroup} key={group.title}>
                 <button className={styles.groupTitle} onClick={() => { if (!sidebarExpanded && !mobileOpen) setSidebarExpanded(true); setCollapsedGroups((state) => ({ ...state, [group.title]: sidebarExpanded || mobileOpen ? !isCollapsed : false })); }} aria-expanded={!isCollapsed}>
@@ -252,8 +250,8 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
       <main className={styles.main}>
         <header className={styles.topbar}>
           <div className={styles.topbarStart}>
-            <button ref={mobileMenuButtonRef} className={`${styles.iconButton} ${styles.mobileMenu}`} aria-expanded={mobileOpen} onClick={() => setMobileOpen(true)} aria-label="باز کردن منوی کناری"><Menu size={20} /></button>
-            <button className={`${styles.iconButton} ${styles.desktopToggle}`} onClick={() => setSidebarExpanded((value) => !value)} aria-label={sidebarExpanded ? 'جمع کردن منو' : 'باز کردن منو'}>{sidebarExpanded ? <PanelLeftClose size={19} /> : <PanelLeftOpen size={19} />}</button>
+            <button ref={mobileMenuButtonRef} className={`${styles.iconButton} ${styles.mobileMenu}`} aria-controls="admin-sidebar" aria-expanded={mobileOpen} onClick={() => setMobileOpen(true)} aria-label="باز کردن منوی کناری"><Menu size={20} /></button>
+            <button className={`${styles.iconButton} ${styles.desktopToggle}`} aria-controls="admin-sidebar" aria-expanded={sidebarExpanded} onClick={() => setSidebarExpanded((value) => !value)} aria-label={sidebarExpanded ? 'جمع کردن منو' : 'باز کردن منو'} title={sidebarExpanded ? 'جمع کردن منو' : 'باز کردن منو'}>{sidebarExpanded ? <PanelLeftClose size={19} /> : <PanelLeftOpen size={19} />}</button>
             <div className={styles.breadcrumb}><span>مدیریت Carnix</span><ChevronLeft size={14} /><strong>{currentLabel}</strong></div>
           </div>
           <div className={styles.topbarEnd}>
@@ -268,4 +266,3 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
     </div>
   );
 }
-// Test
