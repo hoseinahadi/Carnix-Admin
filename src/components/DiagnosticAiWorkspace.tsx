@@ -40,6 +40,7 @@ export function DiagnosticAiWorkspace() {
   const [savedConnection, setSavedConnection] = useState<{ providerName: string; providerEndpoint: string }>();
   const [usage, setUsage] = useState<Usage[]>([]);
   const [models, setModels] = useState<Model[]>([]);
+  const [modelsLoaded, setModelsLoaded] = useState(false);
   const [modelSearch, setModelSearch] = useState('');
   const [modelPage, setModelPage] = useState(1);
   const [freeOnly, setFreeOnly] = useState(true);
@@ -109,8 +110,7 @@ export function DiagnosticAiWorkspace() {
     setSettings(next);
     setApiKey(''); setClearApiKey(false);
     setFreeOnly(providerName === 'huggingface');
-    setModels([]); setModelSearch(''); setModelPage(1); setMessage('');
-    if (next.providerEndpoint) void loadModels(next, '', false);
+    setModels([]); setModelsLoaded(false); setModelSearch(''); setModelPage(1); setMessage(''); setSettingsError('');
   }
 
   async function loadModels(connection = settings, key = apiKey, useSavedKey = !apiKey && settings.apiKeyConfigured && sameSavedConnection) {
@@ -120,7 +120,9 @@ export function DiagnosticAiWorkspace() {
       const result = await api<{ models: Model[] }>(endpoint + '/models', { method: 'POST', body: {
         providerEndpoint: connection.providerEndpoint, apiKey: key, useSavedKey,
       } });
+      if (!Array.isArray(result?.models)) throw new Error('پاسخ سرویس فهرست مدل قابل‌خواندن نیست. آدرس پایه و کلید API را بررسی کنید.');
       setModels(result.models);
+      setModelsLoaded(true);
       setModelPage(1);
       setMessage(`${result.models.length.toLocaleString('fa-IR')} مدل از سرویس‌دهنده دریافت شد.`);
     } catch (error) { setSettingsError(error instanceof Error ? error.message : 'دریافت فهرست مدل‌ها ناموفق بود.');
@@ -174,9 +176,18 @@ export function DiagnosticAiWorkspace() {
             <label>آدرس پایهٔ API<input dir="ltr" type="url" required value={settings.providerEndpoint}
               placeholder="https://example.com/v1" onChange={event => {
                 setSettings({ ...settings, providerEndpoint: event.target.value, model: '' });
-                setApiKey(''); setModels([]); setModelSearch(''); setModelPage(1); setMessage('');
+                setApiKey(''); setModels([]); setModelsLoaded(false); setModelSearch(''); setModelPage(1); setMessage('');
               }} />
               <small>بک‌اند مسیر `/models` و `/chat/completions` را به آدرس پایه اضافه می‌کند. فقط HTTPS عمومی پذیرفته می‌شود.</small>
+            </label>
+            <label>کلید API<input dir="ltr" type="password" autoComplete="new-password" value={apiKey}
+              placeholder={settings.apiKeyConfigured && sameSavedConnection ? 'کلید ذخیره‌شده؛ برای نگه‌داشتن خالی بگذارید' : 'ابتدا کلید API همین سرویس‌دهنده را وارد کنید'}
+              onChange={event => { setApiKey(event.target.value); setClearApiKey(false); }} />
+              {settings.apiKeyConfigured && sameSavedConnection && <button type="button" onClick={() => { setClearApiKey(!clearApiKey); setApiKey(''); }}>
+                {clearApiKey ? 'حذف کلید لغو شود' : 'حذف کلید ذخیره‌شده'}
+              </button>}
+              {clearApiKey && <small role="status">کلید ذخیره‌شده پس از ذخیرهٔ تنظیمات حذف می‌شود.</small>}
+              <small>برای دریافت مدل‌ها، کلید را از پنل همین سرویس‌دهنده بسازید و اینجا وارد کنید. شارژ و اعتبار در حساب همان سرویس مدیریت می‌شود؛ Carnix درخواست‌ها را با این کلید می‌فرستد. رمز حساب کاربری را وارد نکنید.</small>
             </label>
             <div className={styles.toolbar}>
               <button type="button" disabled={loadingModels || !settings.providerEndpoint} onClick={() => void loadModels()}>
@@ -187,6 +198,10 @@ export function DiagnosticAiWorkspace() {
             </div>
             <div className={formStyles.modelBrowser}>
               <p>مدل انتخاب‌شده: <bdi>{settings.model || 'هنوز انتخاب نشده'}</bdi></p>
+              {!modelsLoaded && !loadingModels && settings.providerEndpoint && <p role="status">{settings.apiKeyConfigured && sameSavedConnection
+                ? 'کلید این سرویس قبلاً ذخیره شده؛ برای استفاده از همان کلید، «بارگذاری مدل‌ها از سرویس‌دهنده» را بزنید.'
+                : 'برای نمایش مدل‌ها، کلید API این سرویس را وارد کنید و «بارگذاری مدل‌ها از سرویس‌دهنده» را بزنید.'}</p>}
+              {modelsLoaded && models.length === 0 && <p role="status">سرویس‌دهنده فهرست مدلی برنگرداند. کلید و آدرس پایه را بررسی کنید و دوباره بارگذاری کنید.</p>}
               {models.length > 0 && <>
                 <label>جست‌وجوی مدل<input type="search" dir="auto" value={modelSearch} placeholder="نام مدل یا ارائه‌دهنده"
                   onChange={event => { setModelSearch(event.target.value); setModelPage(1); }} /></label>
@@ -219,15 +234,6 @@ export function DiagnosticAiWorkspace() {
             </div>
             {settings.providerName === 'huggingface' && models.length > 0 && visibleModels.length === 0 &&
               <p>در فهرست زندهٔ فعلی، مسیر رایگان علامت‌گذاری نشده است. برای دیدن مدل‌های هزینه‌دار، «فقط مسیرهای رایگان» را خاموش کنید و پیش از فعال‌سازی قیمت هر مسیر را بررسی کنید.</p>}
-            <label>کلید API<input dir="ltr" type="password" autoComplete="new-password" value={apiKey}
-              placeholder={settings.apiKeyConfigured && sameSavedConnection ? 'کلید ذخیره‌شده؛ برای نگه‌داشتن خالی بگذارید' : 'کلید API همین سرویس‌دهنده را وارد کنید'}
-              onChange={event => { setApiKey(event.target.value); setClearApiKey(false); }} />
-              {settings.apiKeyConfigured && sameSavedConnection && <button type="button" onClick={() => { setClearApiKey(!clearApiKey); setApiKey(''); }}>
-                {clearApiKey ? 'حذف کلید لغو شود' : 'حذف کلید ذخیره‌شده'}
-              </button>}
-              {clearApiKey && <small role="status">کلید ذخیره‌شده پس از ذخیرهٔ تنظیمات حذف می‌شود.</small>}
-              <small>کلید را از پنل همان سرویس‌دهنده بسازید. شارژ و اعتبار در حساب همان سرویس مدیریت می‌شود؛ Carnix درخواست‌ها را با این کلید می‌فرستد. رمز حساب کاربری را وارد نکنید.</small>
-            </label>
             <label className={formStyles.toggle}><input type="checkbox" checked={settings.enabled} onChange={event => setSettings({ ...settings, enabled: event.target.checked })} /> تحلیل هوش مصنوعی فعال باشد</label>
             <label className={formStyles.wide}>دستور تحلیل<textarea rows={9} maxLength={8000} value={settings.prompt}
               required={settings.enabled} onChange={event => setSettings({ ...settings, prompt: event.target.value })} /></label>

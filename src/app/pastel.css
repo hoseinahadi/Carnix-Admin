@@ -66,7 +66,8 @@ button, a, input, select, textarea { -webkit-tap-highlight-color: transparent; }
   .admin-v3-content .searchbox:after{display:none}.admin-v3-content .product-editor-footer-note{display:none}.admin-v3-content .clear-filters{flex:1;justify-content:center}
 }
 @media(prefers-reduced-motion:reduce) { *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; animation-duration: .01ms !important; } }
-.admin-v3-content .stats-grid { grid-template-columns: repeat(5,minmax(0,1fr)); gap: 18px; margin-bottom: 24px; }
+.admin-v3-content .stats-grid { grid-template-columns: repeat(3,minmax(0,1fr)); gap: 18px; margin-bottom: 24px; }
+.admin-v3-content .api-health .warning { color: #9a6300; }
 .admin-v3-content .quick-card { padding: 24px; margin-block: 24px; }
 .admin-v3-content .quick-card header>div { display: flex; flex-direction: column; gap: 8px; }
 .admin-v3-content .quick-card header span { color: var(--muted); font-size: 13px; }

@@ -29,7 +29,11 @@ const get = (source: any, key: string) => {
   return match ? source[match] : undefined;
 };
 const money = (value: unknown) => value == null || !Number.isFinite(Number(value)) ? '—' : Number(value).toLocaleString('fa-IR');
-const date = (value: unknown) => value ? new Date(String(value)).toLocaleString('fa-IR', { dateStyle: 'short', timeStyle: 'short' }) : '—';
+const date = (value: unknown) => {
+  if (!value) return '—';
+  const parsed = new Date(String(value));
+  return Number.isNaN(parsed.getTime()) ? '—' : parsed.toLocaleString('fa-IR', { dateStyle: 'short', timeStyle: 'short' });
+};
 
 function readValue(source: Json, ...keys: string[]): number {
   if (!source || typeof source !== 'object' || Array.isArray(source)) return 0;
@@ -57,7 +61,7 @@ export function Dashboard() {
   const [warning, setWarning] = useState('');
   const [loading, setLoading] = useState(true);
   const [updatedAt, setUpdatedAt] = useState('—');
-  const [apiState, setApiState] = useState<'checking' | 'online' | 'offline'>('checking');
+  const [apiState, setApiState] = useState<'checking' | 'online' | 'partial' | 'offline'>('checking');
   const [operationsAvailable, setOperationsAvailable] = useState(false);
   const [operations, setOperations] = useState<OperationsOverview>({ orders: [], tickets: [], carriers: [] });
   const [carrierSelections, setCarrierSelections] = useState<Record<number, string>>({});
@@ -87,15 +91,22 @@ export function Dashboard() {
       else { setTrends(null); failures.push('روند فروش'); }
       if (operationsResult.status === 'fulfilled') {
         setOperationsAvailable(true);
-        const value = unwrapData(operationsResult.value) as Partial<OperationsOverview> | null;
-        setOperations({ orders: value?.orders ?? [], tickets: value?.tickets ?? [], carriers: value?.carriers ?? [] });
+        const value = unwrapData(operationsResult.value) as Json;
+        const orders = get(value, 'orders');
+        const tickets = get(value, 'tickets');
+        const carriers = get(value, 'carriers');
+        setOperations({
+          orders: Array.isArray(orders) ? orders : [],
+          tickets: Array.isArray(tickets) ? tickets : [],
+          carriers: Array.isArray(carriers) ? carriers : [],
+        });
       } else {
         setOperationsAvailable(false);
         setOperations({ orders: [], tickets: [], carriers: [] });
         failures.push('عملیات سفارش و پشتیبانی');
       }
       const successCount = 3 - failures.length;
-      setApiState(successCount ? 'online' : 'offline');
+      setApiState(successCount === 3 ? 'online' : successCount > 0 ? 'partial' : 'offline');
       if (!successCount) setError('ارتباط با سرویس‌های داشبورد برقرار نشد.');
       else if (failures.length) setWarning(`بخش‌های ${failures.join('، ')} موقتاً دریافت نشدند؛ سایر بخش‌ها همچنان قابل استفاده‌اند.`);
     } catch (cause) {
@@ -164,10 +175,8 @@ export function Dashboard() {
 
   const cards = useMemo(() => [
     { label: 'درآمد ماه جاری', value: readValue(stats, 'monthlyRevenue'), money: true, icon: Activity },
-    { label: 'سفارش‌های در انتظار', value: readValue(stats, 'ordersPending'), icon: ShoppingCart },
     { label: 'کاربران', value: readValue(stats, 'totalUsers', 'usersCount'), icon: Users },
     { label: 'سفارش امروز', value: readValue(stats, 'todayOrders', 'ordersToday'), icon: ShoppingCart },
-    { label: 'کم‌موجود', value: readValue(stats, 'lowStockProducts', 'lowStockCount'), icon: Warehouse },
   ], [stats]);
 
   const priorities = useMemo(() => {
@@ -184,7 +193,7 @@ export function Dashboard() {
   return (
     <div className="page">
       <div className="page-head">
-        <div><div className="eyebrow">نمای کلی</div><h1>داشبورد مدیریتی</h1><p>تصویر زنده از شاخص‌های کلیدی و وضعیت فروشگاه Carnix.</p></div>
+        <div><div className="eyebrow">نمای کلی</div><h1>داشبورد مدیریتی</h1><p>خلاصهٔ شاخص‌ها و کارهای روزانهٔ فروشگاه Carnix.</p></div>
         <button className="ghost" type="button" onClick={() => void load()} disabled={loading}><RefreshCw size={15} className={loading ? 'spin' : ''} /> بروزرسانی</button>
       </div>
       {error ? <div className="error-state card"><b>داشبورد در دسترس نیست</b><span>{error}</span><button className="primary" type="button" onClick={() => void load()}>تلاش دوباره</button></div> : loading ? <DashboardSkeleton /> : <>
@@ -200,7 +209,8 @@ export function Dashboard() {
             <header><div><ShoppingCart size={20} /><span><b>سفارش‌های اخیر</b><small>اقلام و تخصیص پیک</small></span></div><Link href="/admin/orders">مدیریت همه <ArrowLeft size={15} /></Link></header>
             <div className="operations-list">{operations.orders.length ? operations.orders.map(order => {
               const orderId = Number(get(order, 'orderId'));
-              const items = get(order, 'items') || [];
+              const rawItems = get(order, 'items');
+              const items = Array.isArray(rawItems) ? rawItems : [];
               const shipment = get(order, 'shipment');
               return <section className="operation-row order-operation" key={orderId}>
                 <div className="operation-title"><span><b>سفارش {get(order, 'orderNumber') || orderId}</b><small>کاربر {get(order, 'userId')} · {date(get(order, 'createdAt'))}</small></span><strong>{money(get(order, 'grandTotal'))} تومان</strong></div>
@@ -214,7 +224,7 @@ export function Dashboard() {
             <div className="operations-list">{operations.tickets.length ? operations.tickets.map(ticket => <button type="button" className="operation-row ticket-operation" key={get(ticket, 'customerTicketId')} onClick={() => void openTicket(Number(get(ticket, 'customerTicketId')))}><span><b>{get(ticket, 'subject')}</b><small>کاربر {get(ticket, 'userId')} · {date(get(ticket, 'updatedAt') || get(ticket, 'createdAt'))}</small></span><i data-status={get(ticket, 'status')}>{get(ticket, 'status') === 'answered' ? 'پاسخ داده‌شده' : get(ticket, 'status') === 'closed' ? 'بسته' : 'باز'}</i></button>) : <p className="operations-empty">{operationsAvailable ? 'تیکتی در موارد اخیر وجود ندارد.' : 'دریافت تیکت‌ها انجام نشد.'}</p>}</div>
           </article>
         </section>
-        <div className="dash-grid"><div className="card trend-card"><header><div><b>روند ۳۰ روزه</b><span>تغییرات فروش در ماه گذشته</span></div></header><Trend data={trends} /></div><div className="card api-health"><h3>وضعیت پنل</h3><div><span>احراز هویت</span><b className="good">نشست معتبر</b></div><div><span>Dashboard API</span><b className={apiState === 'online' ? 'good' : apiState === 'offline' ? 'bad' : ''}>{apiState === 'online' ? 'متصل' : apiState === 'offline' ? 'خطا در اتصال' : 'در حال بررسی'}</b></div><div><span>زمان آخرین بروزرسانی</span><b>{updatedAt}</b></div></div></div>
+        <div className="dash-grid"><div className="card trend-card"><header><div><b>روند ۳۰ روزه</b><span>تغییرات فروش در ماه گذشته</span></div></header><Trend data={trends} /></div><div className="card api-health"><h3>وضعیت دریافت اطلاعات</h3><div><span>سرویس‌های داشبورد</span><b className={apiState === 'online' ? 'good' : apiState === 'partial' ? 'warning' : apiState === 'offline' ? 'bad' : ''}>{apiState === 'online' ? 'همه بخش‌ها دریافت شدند' : apiState === 'partial' ? 'دریافت بخشی از اطلاعات ناموفق بود' : apiState === 'offline' ? 'خطا در دریافت اطلاعات' : 'در حال بررسی'}</b></div><div><span>آخرین بروزرسانی</span><b>{updatedAt}</b></div></div></div>
         {selectedTicket && <div className="drawer-layer" role="presentation" onMouseDown={() => setSelectedTicket(null)}><aside className="drawer ticket-drawer" role="dialog" aria-modal="true" aria-labelledby="admin-ticket-title" onMouseDown={event => event.stopPropagation()}><header><div><b id="admin-ticket-title">{get(selectedTicket, 'subject')}</b><span>تیکت #{get(selectedTicket, 'customerTicketId')} · کاربر {get(selectedTicket, 'userId')}</span></div><button type="button" aria-label="بستن" onClick={() => setSelectedTicket(null)}><X size={18} /></button></header><div className="ticket-drawer-content"><div className="ticket-toolbar"><select aria-label="وضعیت تیکت" value={get(selectedTicket, 'status')} disabled={ticketBusy} onChange={event => void changeTicketStatus(event.target.value as 'open' | 'answered' | 'closed')}><option value="open">باز</option><option value="answered">پاسخ داده‌شده</option><option value="closed">بسته</option></select></div><div className="ticket-conversation"><article data-support="false"><b>کاربر</b><time>{date(get(selectedTicket, 'createdAt'))}</time><p>{get(selectedTicket, 'message')}</p></article>{(get(selectedTicket, 'replies') || []).map((reply: any) => <article key={get(reply, 'customerTicketReplyId')} data-support={String(Boolean(get(reply, 'isFromSupport')))}><b>{get(reply, 'isFromSupport') ? 'پشتیبانی' : 'کاربر'}</b><time>{date(get(reply, 'createdAt'))}</time><p>{get(reply, 'body')}</p></article>)}</div>{get(selectedTicket, 'status') !== 'closed' && <div className="ticket-reply"><textarea rows={5} value={ticketReply} disabled={ticketBusy} onChange={event => setTicketReply(event.target.value)} placeholder="پاسخ پشتیبانی را بنویسید…"/><button className="primary" type="button" disabled={!ticketReply.trim() || ticketBusy} onClick={() => void sendTicketReply()}><Send size={16} />ارسال پاسخ</button></div>}</div></aside></div>}
       </>}
     </div>
@@ -224,7 +234,7 @@ export function Dashboard() {
 function DashboardSkeleton() {
   return <div className="dashboard-skeleton" aria-label="در حال دریافت اطلاعات داشبورد" aria-busy="true">
     <div className="skeleton-priority skeleton-shimmer" />
-    <div className="skeleton-stats">{Array.from({ length: 5 }, (_, index) => <div className="skeleton-shimmer" key={index} />)}</div>
+    <div className="skeleton-stats">{Array.from({ length: 3 }, (_, index) => <div className="skeleton-shimmer" key={index} />)}</div>
     <div className="skeleton-panels"><div className="skeleton-shimmer" /><div className="skeleton-shimmer" /></div>
   </div>;
 }
