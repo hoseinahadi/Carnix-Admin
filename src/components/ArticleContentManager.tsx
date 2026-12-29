@@ -59,12 +59,22 @@ export function ArticleContentManager() {
   const [activeTab, setActiveTab] = useState<'article' | 'seo' | 'blocks' | 'guide'>('article');
   const [form, setForm] = useState<EditorForm>(emptyForm);
   const [savedForm, setSavedForm] = useState<EditorForm>(emptyForm);
+  const [coverFile, setCoverFile] = useState<File | null>(null);
+  const [coverPreview, setCoverPreview] = useState('');
+  const [pendingCoverUpload, setPendingCoverUpload] = useState<{ file: File; url: string } | null>(null);
   const [uploadingCover, setUploadingCover] = useState(false);
   const [saving, setSaving] = useState(false);
   const [savedAt, setSavedAt] = useState('');
   const [loadingEditor, setLoadingEditor] = useState(false);
   const [publishingId, setPublishingId] = useState<number | null>(null);
   const editorRequest = useRef(0);
+
+  useEffect(() => {
+    if (!coverFile) { setCoverPreview(''); return; }
+    const url = URL.createObjectURL(coverFile);
+    setCoverPreview(url);
+    return () => URL.revokeObjectURL(url);
+  }, [coverFile]);
 
   const load = () => setReload(value => value + 1);
   useEffect(() => {
@@ -95,7 +105,7 @@ export function ArticleContentManager() {
 
   const updateForm = (key: keyof EditorForm, value: string) =>
     setForm(current => ({ ...current, [key]: value }));
-  const isDirty = JSON.stringify(form) !== JSON.stringify(savedForm);
+  const isDirty = JSON.stringify(form) !== JSON.stringify(savedForm) || coverFile !== null;
   useEffect(() => {
     if (!editorOpen || (!isDirty && !saving && !uploadingCover)) return;
     const warn = (event: BeforeUnloadEvent) => { event.preventDefault(); event.returnValue = ''; };
@@ -112,6 +122,8 @@ export function ArticleContentManager() {
     setEditingId(null);
     setForm(emptyForm);
     setSavedForm(emptyForm);
+    setCoverFile(null);
+    setPendingCoverUpload(null);
     setActiveTab('article');
   };
   const startCreate = () => {
@@ -121,6 +133,8 @@ export function ArticleContentManager() {
     setSavedAt('');
     setForm(emptyForm);
     setSavedForm(emptyForm);
+    setCoverFile(null);
+    setPendingCoverUpload(null);
     setActiveTab('article');
     setEditorOpen(true);
   };
@@ -129,6 +143,7 @@ export function ArticleContentManager() {
     if (!Number.isInteger(id) || id <= 0) { show('شناسه مقاله معتبر نیست.', 'error'); return; }
     const request = ++editorRequest.current;
     setForm(emptyForm); setSavedForm(emptyForm);
+    setCoverFile(null); setPendingCoverUpload(null);
     setEditingId(id); setSavedAt(''); setEditorOpen(true); setLoadingEditor(true); setActiveTab('article');
     try {
       const response = await api(`api/ContentManager/${id}`);
@@ -141,17 +156,13 @@ export function ArticleContentManager() {
     finally { if (request === editorRequest.current) setLoadingEditor(false); }
   };
 
-  const uploadCover = async (file: File) => {
-    setUploadingCover(true);
-    try {
-      const formData = new FormData();
-      formData.append('file', file);
-      formData.append('purpose', 'articles');
-      const result = await api<{ imageUrl: string }>('api/ContentManager/article-cover', { method: 'POST', formData });
-      updateForm('coverUrl', result.imageUrl);
-    } catch (error) {
-      show(error instanceof Error ? error.message : 'بارگذاری تصویر ناموفق بود.', 'error');
-    } finally { setUploadingCover(false); }
+  const chooseCover = (file?: File) => {
+    if (!file) return;
+    const supportedTypes = ['image/jpeg', 'image/png', 'image/webp'];
+    if (!supportedTypes.includes(file.type)) { show('فقط تصویر JPEG، PNG یا WebP پذیرفته می‌شود.', 'error'); return; }
+    if (file.size > 5 * 1024 * 1024) { show('حجم تصویر نباید بیشتر از ۵ مگابایت باشد.', 'error'); return; }
+    setCoverFile(file);
+    setPendingCoverUpload(null);
   };
 
   const save = async () => {
@@ -173,22 +184,39 @@ export function ArticleContentManager() {
       category.trim().replace(/\s+/g, ' ').toLocaleLowerCase('fa') === normalizedCategory.toLocaleLowerCase('fa'),
     ) ?? normalizedCategory;
     blocks = blocks.filter(block => !isArticleMetadata(block));
-    if (coverUrl) blocks.push({ blockName: 'article-cover', blockContent: coverUrl, orderIndex: 0 });
-    if (articleCategory) blocks.push({ blockName: 'article-category', blockContent: articleCategory, orderIndex: 0 });
     setSaving(true);
-    const body = {
-      contentTypeId: typeId, contentTemplateId: templateId, title: form.title.trim(), body: form.body,
-      blocks, seoMetadata: { pageTitle: form.pageTitle.trim() || form.title.trim(), metaDescription: form.metaDescription,
-        metaKeywords: form.metaKeywords, slug: form.slug.trim(), canonicalUrl: form.canonicalUrl.trim() },
-    };
     try {
+      let finalCoverUrl = coverUrl;
+      if (coverFile) {
+        if (pendingCoverUpload?.file === coverFile) finalCoverUrl = pendingCoverUpload.url;
+        else {
+          setUploadingCover(true);
+          try {
+            const formData = new FormData();
+            formData.append('file', coverFile);
+            formData.append('purpose', 'articles');
+            const uploaded = await api<{ imageUrl: string }>('api/ContentManager/article-cover', { method: 'POST', formData });
+            finalCoverUrl = uploaded.imageUrl;
+            setPendingCoverUpload({ file: coverFile, url: uploaded.imageUrl });
+          } finally { setUploadingCover(false); }
+        }
+      }
+      if (finalCoverUrl) blocks.push({ blockName: 'article-cover', blockContent: finalCoverUrl, orderIndex: 0 });
+      if (articleCategory) blocks.push({ blockName: 'article-category', blockContent: articleCategory, orderIndex: 0 });
+      const body = {
+        contentTypeId: typeId, contentTemplateId: templateId, title: form.title.trim(), body: form.body,
+        blocks, seoMetadata: { pageTitle: form.pageTitle.trim() || form.title.trim(), metaDescription: form.metaDescription,
+          metaKeywords: form.metaKeywords, slug: form.slug.trim(), canonicalUrl: form.canonicalUrl.trim() },
+      };
       if (editingId) {
         await api(`api/ContentManager/${editingId}`, { method: 'PUT', body });
-        setSavedForm(form);
+        const saved = { ...form, coverUrl: finalCoverUrl };
+        setForm(saved); setSavedForm(saved); setCoverFile(null); setPendingCoverUpload(null);
         setSavedAt(new Date().toLocaleTimeString('fa-IR',{hour:'2-digit',minute:'2-digit'})); show('تغییرات مقاله ذخیره شد.');
       } else {
         await api('api/ContentManager/CreateFullContent', { method: 'POST', body });
         show('مقاله به‌صورت پیش‌نویس ایجاد شد.');
+        setCoverFile(null); setPendingCoverUpload(null);
       }
       if (articleCategory) setArticleCategories((current) => Array.from(new Set([...current, articleCategory])).sort((a, b) => a.localeCompare(b, 'fa')));
       if (!editingId) { setEditorOpen(false); setForm(emptyForm); } await load();
@@ -252,8 +280,8 @@ export function ArticleContentManager() {
           {activeTab === 'article' && <div className="content-form-panel"><div className="content-form-intro"><b>محتوا و ساختار</b><span>فیلدهای ستاره‌دار برای ذخیره الزامی هستند.</span></div><div className="content-form-grid"><label><span>عنوان مقاله <b>*</b></span><input autoFocus value={form.title} onChange={(event) => updateForm('title', event.target.value)} placeholder="عنوان روشن و توصیفی وارد کنید" /></label><CatalogDropdown label="نوع محتوا *" value={form.contentTypeId} placeholder="انتخاب نوع محتوا" searchable options={types.map((type)=>({value:String(type.id),label:type.name + (types.filter((item)=>item.name===type.name).length>1 ? ` · ${type.id}` : '')}))} onChange={(value)=>{updateForm('contentTypeId',value);updateForm('contentTemplateId','');}} /><CatalogDropdown label="قالب مقاله *" value={form.contentTemplateId} placeholder="انتخاب قالب" searchable options={templates.filter((template)=>String(template.contentTypeId)===form.contentTypeId).map((template)=>({value:String(template.id),label:template.name}))} onChange={(value)=>updateForm('contentTemplateId',value)} />{optionsError && <div className="content-form-wide"><span>{optionsError}</span><button className="ghost" onClick={()=>void loadOptions()}>تلاش مجدد</button></div>}<label className="content-form-wide"><span>دسته‌بندی مجله</span><input list="article-category-options" value={form.articleCategory} maxLength={100} onChange={(event) => updateForm('articleCategory', event.target.value)} placeholder="انتخاب دستهٔ قبلی یا نوشتن دستهٔ جدید" />{categoryError && <small role="alert">{categoryError}</small>}<datalist id="article-category-options">{articleCategories.map((category) => <option key={category} value={category}/>)}</datalist><small>{articleCategories.length ? 'برای حفظ یکپارچگی، دسته‌های قبلی را از پیشنهادها انتخاب کنید؛ در صورت نیاز دستهٔ تازه بنویسید.' : 'با خالی گذاشتن این فیلد، دسته‌بندی بر اساس نوع محتوا نمایش داده می‌شود.'}</small></label><div className="content-form-wide"><label>تصویر شاخص مقاله<span>انتخاب عکس از دستگاه</span> <input type="file" accept="image/jpeg,image/png,image/webp" disabled={saving || uploadingCover} onChange={(event) => {
             const file = event.currentTarget.files?.[0];
             event.currentTarget.value = '';
-            if (file) void uploadCover(file);
-          }} /></label>{uploadingCover && <span role="status">در حال بارگذاری…</span>}{form.coverUrl && <><img src={form.coverUrl.startsWith('/') ? API_BASE + form.coverUrl : form.coverUrl} width={160} alt="پیش‌نمایش تصویر شاخص" /><button type="button" className="ghost" disabled={saving || uploadingCover} onClick={() => updateForm('coverUrl', '')}>حذف تصویر</button></>}</div><label className="content-form-wide"><span>متن مقاله <b>*</b></span><textarea className="content-body-input" value={form.body} onChange={(event) => updateForm('body', event.target.value)} placeholder="متن مقاله را بنویسید…"/><small>{form.body.length.toLocaleString('fa-IR')} نویسه</small></label></div></div>}
+            if (file) chooseCover(file);
+          }} /></label>{coverFile && <span role="status">فایل {coverFile.name} انتخاب شد؛ هنگام ذخیرهٔ مقاله بارگذاری می‌شود.</span>}{uploadingCover && <span role="status">در حال بارگذاری…</span>}{(coverPreview || form.coverUrl) && <><img src={coverPreview || (form.coverUrl.startsWith('/') ? API_BASE + form.coverUrl : form.coverUrl)} width={160} alt="پیش‌نمایش تصویر شاخص" /><button type="button" className="ghost" disabled={saving || uploadingCover} onClick={() => { updateForm('coverUrl', ''); setCoverFile(null); setPendingCoverUpload(null); }}>حذف تصویر</button></>}</div><label className="content-form-wide"><span>متن مقاله <b>*</b></span><textarea className="content-body-input" value={form.body} onChange={(event) => updateForm('body', event.target.value)} placeholder="متن مقاله را بنویسید…"/><small>{form.body.length.toLocaleString('fa-IR')} نویسه</small></label></div></div>}
           {activeTab === 'seo' && <div className="content-form-panel"><div className="content-form-intro"><b>آدرس و بهینه‌سازی جست‌وجو</b><span>Slug در آدرس صفحه استفاده می‌شود و باید یکتا باشد.</span></div><div className="content-form-grid"><label><span>آدرس مقاله (Slug) <b>*</b></span><input dir="ltr" value={form.slug} onChange={(event) => updateForm('slug', event.target.value)} placeholder="example-article"/><small>فقط آدرس یکتا را وارد کنید، بدون دامنه سایت.</small></label><label><span>عنوان صفحه</span><input value={form.pageTitle} onChange={(event) => updateForm('pageTitle', event.target.value)} placeholder={form.title || 'عنوانی که در نتایج جست‌وجو نمایش داده می‌شود'}/></label><label className="content-form-wide"><span>توضیحات متا</span><textarea rows={4} maxLength={320} value={form.metaDescription} onChange={(event) => updateForm('metaDescription', event.target.value)} placeholder="خلاصه‌ای کوتاه و دقیق برای نتیجه جست‌وجو"/><small>{form.metaDescription.length.toLocaleString('fa-IR')} از ۳۲۰ نویسه</small></label><label className="content-form-wide"><span>کلیدواژه‌ها</span><input value={form.metaKeywords} onChange={(event) => updateForm('metaKeywords', event.target.value)} placeholder="آموزش خودرو، نگهداری، قطعات"/></label><label className="content-form-wide"><span>آدرس canonical</span><input dir="ltr" value={form.canonicalUrl} onChange={(event) => updateForm('canonicalUrl', event.target.value)} placeholder="https://example.com/article"/></label></div></div>}
           {activeTab === 'blocks' && <div className="content-form-panel"><div className="content-form-intro"><b>بلوک‌های سفارشی</b><span>برای مقاله ساده این بخش را با آرایه خالی نگه دارید.</span></div><label className="content-blocks-field"><span>آرایه بلوک‌ها (JSON)</span><textarea dir="ltr" spellCheck={false} rows={16} value={form.blocks} onChange={(event) => updateForm('blocks', event.target.value)} placeholder={'[{"blockName":"section","blockContent":"...","orderIndex":0}]'}/><small>فرمت هر مورد: blockName، blockContent و orderIndex</small></label></div>}
         </>}
