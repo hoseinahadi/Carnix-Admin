@@ -11,8 +11,9 @@ const LEGACY_TOKEN_KEY = 'carnix_admin_api_token';
 const LEGACY_REFRESH_KEY = 'carnix_admin_refresh_token';
 export const tokenStore = {
   get: () => typeof window === 'undefined' ? null : sessionStorage.getItem(TOKEN_KEY) || localStorage.getItem(TOKEN_KEY),
-  getRefresh: () => typeof window === 'undefined' ? null : sessionStorage.getItem(REFRESH_KEY) || localStorage.getItem(REFRESH_KEY),
-  isPersistent: () => typeof window !== 'undefined' && localStorage.getItem(TOKEN_KEY) !== null,
+  getRefresh: () => typeof window === 'undefined' ? null
+    : (sessionStorage.getItem(TOKEN_KEY) ? sessionStorage : localStorage).getItem(REFRESH_KEY),
+  isPersistent: () => typeof window !== 'undefined' && !sessionStorage.getItem(TOKEN_KEY) && !!localStorage.getItem(TOKEN_KEY),
   set: (value:string, refreshToken?:string, persistent = true) => {
     if (typeof window === 'undefined') return;
     const target = persistent ? localStorage : sessionStorage;
@@ -68,11 +69,12 @@ async function renewAccess(failedToken: string): Promise<Renewal> {
       const tokens = result?.data ?? result?.Data;
       const access = tokens?.accessToken ?? tokens?.AccessToken;
       const nextRefresh = tokens?.refreshToken ?? tokens?.RefreshToken;
-      if (result?.isSuccess === false || typeof access !== 'string' || !access) return 'unavailable';
+      if (result?.isSuccess === false || result?.IsSuccess === false || typeof access !== 'string' || !access ||
+          typeof nextRefresh !== 'string' || !nextRefresh) return 'unavailable';
       if (tokenStore.get() !== currentToken || tokenStore.getRefresh() !== refreshToken) {
         return tokenStore.get() ? 'renewed' : 'rejected';
       }
-      tokenStore.set(access, typeof nextRefresh === 'string' ? nextRefresh : refreshToken, tokenStore.isPersistent());
+      tokenStore.set(access, nextRefresh, tokenStore.isPersistent());
       return 'renewed';
     } catch { return 'unavailable'; }
   };
@@ -101,10 +103,11 @@ async function request<T>(path:string, options:ApiOptions, allowRefresh:boolean)
   if(text){ try{data=JSON.parse(text)}catch{data=text} }
   if(!res.ok){
     if (res.status === 401 && allowRefresh && token && !/^\/?api\/Auth\/(login|refresh|logout)(?:\?|$)/i.test(path)) {
+      const refreshAtFailure = tokenStore.getRefresh();
       const renewal = await renewAccess(token);
       if (renewal === 'renewed') return request<T>(path, options, false);
       if (renewal === 'unavailable') throw new Error('تمدید نشست موقتاً ممکن نیست. دوباره تلاش کنید.');
-      if (typeof window !== 'undefined' && tokenStore.get() === token) {
+      if (typeof window !== 'undefined' && tokenStore.get() === token && tokenStore.getRefresh() === refreshAtFailure) {
         tokenStore.clear();
         if (!location.pathname.startsWith('/login')) location.href = '/login';
       }

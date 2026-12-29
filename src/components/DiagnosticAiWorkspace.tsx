@@ -9,7 +9,7 @@ const endpoint = 'api/admin/diagnostics/ai';
 type Model = { id: string; inputPrice: number | null; outputPrice: number | null; isFree: boolean; provider?: string | null };
 type Settings = {
   enabled: boolean; model: string; prompt: string; providerName: string; providerEndpoint: string;
-  apiKeyConfigured: boolean; providerReady: boolean; updatedAt?: string;
+  apiKeyConfigured: boolean; providerReady: boolean; readinessIssues?: string[]; updatedAt?: string;
 };
 type Usage = { id: number; isGuest: boolean; userId?: number; model: string; outcome: string; startedAt: string; durationMs?: number };
 type UsagePage = { items: Usage[]; nextBeforeId: number | null };
@@ -26,6 +26,7 @@ const providers = [
   { id: 'hooshgar', name: 'هوشگر', endpoint: 'https://api.hooshgar.ir/v1' },
   { id: 'darvareh', name: 'درواره', endpoint: 'https://api.darvareh.ir/v1' },
   { id: 'novin', name: 'نوین‌کلاود', endpoint: 'https://iapi.novin.cloud/v1' },
+  { id: 'hormouz', name: 'هرمز AI', endpoint: 'https://api.hormouz.net/v1' },
   { id: 'netarz', name: 'نت‌ارز', endpoint: 'https://netarz.ir/api/ai/v1' },
   { id: 'custom', name: 'سرویس‌دهندهٔ دیگر', endpoint: '' },
 ];
@@ -144,7 +145,12 @@ export function DiagnosticAiWorkspace() {
       {!settingsLoaded && <button type="button" disabled={loadingModels} onClick={() => void loadSettings()}>دریافت دوبارهٔ تنظیمات ذخیره‌شده</button>}
       {
         <form className={formStyles.form} onSubmit={save}>
-          <p>{settings.providerReady ? 'اتصال و مدل آماده است.' : 'برای فعال‌سازی، نشانی، کلید API و مدل را بررسی کنید.'}</p>
+          <p>{savedConnection && settings.providerReady
+            ? 'تنظیمات ذخیره‌شده آمادهٔ تحلیل است.'
+            : 'پیش‌نیازهای تنظیمات ذخیره‌شده را بررسی کنید.'}</p>
+          {!!settings.readinessIssues?.length && <ul aria-label="پیش‌نیازهای تحلیل">
+            {settings.readinessIssues.map(issue => <li key={issue}>{issue}</li>)}
+          </ul>}
           <fieldset disabled={saving || loadingModels} className={formStyles.fields}>
             <label>سرویس‌دهنده<select value={settings.providerName} onChange={event => selectProvider(event.target.value)}>
               <option value="">انتخاب سایت سرویس‌دهنده</option>
