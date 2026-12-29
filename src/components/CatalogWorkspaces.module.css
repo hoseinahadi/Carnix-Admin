@@ -66,6 +66,109 @@
 
 .bundleWorkspace :global(.bundle-card footer b) { color: #423653; font-size: 14px; white-space: nowrap; }
 
+.brandWorkspace :global(.brand-grid) {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr));
+  gap: 14px;
+}
+
+.brandWorkspace :global(.brand-card) {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
+  padding: 18px;
+  border: 1px solid #e8e1f1;
+  border-radius: 16px;
+  background: linear-gradient(145deg, #fff, #fcfaff);
+}
+
+.brandWorkspace :global(.brand-avatar) {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 1px solid #e2d7f2;
+  border-radius: 14px;
+  color: #62468a;
+  background: #f3edfc;
+  font-size: 19px;
+  font-weight: 800;
+}
+
+.brandWorkspace :global(.brand-card h3) { margin: 0; color: #28223b; font-size: 15px; line-height: 1.7; }
+.brandWorkspace :global(.brand-card p) { margin: 2px 0 0; color: #625a70; font-size: 12px; line-height: 1.7; }
+.brandWorkspace :global(.brand-card > button) { grid-column: 1 / -1; min-height: 44px; }
+
+.categoryWorkspace :global(.catalog-workspace) {
+  display: grid;
+  grid-template-columns: minmax(220px, .75fr) minmax(0, 2fr);
+  align-items: start;
+  gap: 16px;
+}
+
+.categoryWorkspace :global(.category-tree), .categoryWorkspace :global(.category-stage) {
+  min-width: 0;
+  padding: 16px;
+  border: 1px solid #e8e1f1;
+  border-radius: 16px;
+  background: #fff;
+}
+
+.categoryWorkspace :global(.category-tree) { max-height: 72dvh; overflow-y: auto; }
+.categoryWorkspace :global(.category-stage) { min-height: 340px; }
+.categoryWorkspace :global(.category-stage h2) { margin: 0 0 14px; color: #30283b; font-size: 18px; }
+.categoryWorkspace :global(.tree-row) { display: flex; align-items: center; gap: 4px; min-height: 44px; border-radius: 10px; }
+.categoryWorkspace :global(.tree-row.active) { background: #f2ecfa; }
+.categoryWorkspace :global(.tree-expand), .categoryWorkspace :global(.tree-label) { min-height: 40px; border: 0; color: #493d59; background: transparent; }
+.categoryWorkspace :global(.tree-expand) { display: grid; place-items: center; flex: 0 0 36px; }
+.categoryWorkspace :global(.tree-label) { display: flex; align-items: center; flex: 1; gap: 9px; text-align: right; }
+.categoryWorkspace :global(.tree-label > span) { display: grid; gap: 1px; min-width: 0; }
+.categoryWorkspace :global(.tree-label b) { color: #372d47; font-size: 13px; }
+.categoryWorkspace :global(.tree-label small) { color: #695e79; font-size: 11px; }
+.categoryWorkspace :global(.tree-children) { margin-right: 17px; padding-right: 7px; border-right: 1px solid #e7deef; }
+.categoryWorkspace :global(.product-browser-toolbar) { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
+.categoryWorkspace :global(.product-browser-search) { display: flex; align-items: center; gap: 8px; width: min(460px, 100%); min-height: 44px; padding: 0 11px; border: 1px solid #ded5e9; border-radius: 11px; color: #695a7a; }
+.categoryWorkspace :global(.product-browser-search input) { flex: 1; min-width: 0; min-height: 40px; border: 0; outline: 0; color: #30273d; background: transparent; }
+.categoryWorkspace :global(.product-cards) { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 190px), 1fr)); gap: 9px; }
+.categoryWorkspace :global(.product-cards article) { display: flex; align-items: center; gap: 8px; min-height: 54px; padding: 10px; border: 1px solid #eee8f4; border-radius: 11px; color: #57496b; background: #fdfcff; }
+.categoryWorkspace :global(.product-cards article b) { overflow: hidden; color: #352b43; font-size: 12px; line-height: 1.6; text-overflow: ellipsis; }
+
+.bundleWorkspace :global(.catalog-pagination), .brandWorkspace :global(.catalog-pagination) {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  min-height: 48px;
+  padding: 6px 12px;
+  color: #5d526d;
+  font-size: 12px;
+}
+.bundleWorkspace :global(.catalog-pagination button), .brandWorkspace :global(.catalog-pagination button) { min-width: 72px; min-height: 38px; }
+
+.brandWorkspace :global(.assignment-modal) { display: flex; flex-direction: column; width: min(760px, 100%); max-height: min(86dvh, 820px); overflow: hidden; padding: 0; border: 1px solid #e7deef; border-radius: 20px; background: #fff; box-shadow: 0 28px 80px rgb(28 19 43 / 28%); }
+.brandWorkspace :global(.assignment-modal > header) { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 17px 20px; border-bottom: 1px solid #eee8f4; background: linear-gradient(110deg, #fff, #f8f4fd); }
+.brandWorkspace :global(.assignment-modal > header > div) { display: grid; gap: 3px; min-width: 0; }
+.brandWorkspace :global(.assignment-modal > header b) { color: #2e263c; font-size: 16px; }
+.brandWorkspace :global(.assignment-modal > header span) { color: #655b75; font-size: 13px; }
+.brandWorkspace :global(.assignment-modal > header > button) { display: grid; place-items: center; flex: 0 0 44px; width: 44px; height: 44px; border: 1px solid #e5ddec; border-radius: 10px; color: #554766; background: #fff; font-size: 22px; }
+.brandWorkspace :global(.assignment-modal > footer) { display: flex; align-items: center; justify-content: flex-end; gap: 9px; margin-top: 10px; padding: 14px 18px; border-top: 1px solid #eee8f4; background: #fff; }
+.brandWorkspace :global(.assignment-modal > footer > span) { margin-left: auto; color: #5d526d; font-size: 13px; font-weight: 700; }
+.brandWorkspace :global(.assignment-modal > footer button) { min-height: 44px; }
+.brandWorkspace :global(.entity-search) { display: flex; align-items: center; gap: 10px; margin: 16px 18px 10px; padding: 0 12px; min-height: 48px; border: 1px solid #dcd2e8; border-radius: 12px; color: #685779; background: #fff; }
+.brandWorkspace :global(.entity-search:focus-within) { border-color: #7657b3; box-shadow: 0 0 0 3px rgb(118 87 179 / 14%); }
+.brandWorkspace :global(.entity-search input) { flex: 1; min-width: 0; min-height: 44px; border: 0; outline: 0; color: #30273d; background: transparent; font-size: 14px; }
+.brandWorkspace :global(.entity-grid) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 0 18px; padding: 2px 2px 8px; overflow-y: auto; min-height: 120px; max-height: min(40dvh, 360px); overscroll-behavior: contain; }
+.brandWorkspace :global(.entity-grid > button) { display: flex; align-items: center; gap: 10px; min-width: 0; min-height: 62px; padding: 9px 10px; border: 1px solid #e9e3ef; border-radius: 12px; color: #30283b; background: #fff; text-align: right; }
+.brandWorkspace :global(.entity-grid > button:hover) { border-color: #c9b8e3; background: #faf7fe; }
+.brandWorkspace :global(.entity-grid > button.selected) { border-color: #8669b8; background: #f2ecfa; }
+.brandWorkspace :global(.entity-check) { display: grid; place-items: center; flex: 0 0 22px; width: 22px; height: 22px; border: 1px solid #c9bed6; border-radius: 7px; color: #fff; background: #fff; font-size: 13px; }
+.brandWorkspace :global(.entity-grid > button.selected .entity-check) { border-color: #684a93; background: #684a93; }
+.brandWorkspace :global(.entity-grid > button > div) { display: grid; gap: 3px; min-width: 0; }
+.brandWorkspace :global(.entity-grid b) { overflow: hidden; color: #342b41; font-size: 13px; text-overflow: ellipsis; white-space: nowrap; }
+.brandWorkspace :global(.entity-grid small) { overflow: hidden; color: #655b73; font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
+.brandWorkspace :global(.entity-picker) { min-height: 120px; }
+
 .bundleWorkspace :global(.modal-layer) {
   z-index: 120;
   padding: 18px;
@@ -169,6 +272,13 @@
   .bundleWorkspace :global(.entity-grid) { grid-template-columns: 1fr; max-height: 34dvh; }
   .bundleWorkspace :global(.assignment-modal > footer) { flex-wrap: wrap; }
   .bundleWorkspace :global(.assignment-modal > footer > span) { width: 100%; }
+  .brandWorkspace :global(.brand-card) { padding: 14px; }
+  .brandWorkspace :global(.entity-grid) { grid-template-columns: 1fr; max-height: 34dvh; }
+  .brandWorkspace :global(.assignment-modal > footer) { flex-wrap: wrap; }
+  .brandWorkspace :global(.assignment-modal > footer > span) { width: 100%; }
+  .categoryWorkspace :global(.catalog-workspace) { grid-template-columns: 1fr; }
+  .categoryWorkspace :global(.category-tree) { max-height: 35dvh; }
+  .categoryWorkspace :global(.product-browser-toolbar) { align-items: stretch; flex-direction: column; }
 }
 
 @media (prefers-reduced-motion: reduce) {
