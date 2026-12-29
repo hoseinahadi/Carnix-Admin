@@ -20,7 +20,6 @@ export default function Login() {
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
-  const [remember, setRemember] = useState(true);
   const [phoneNumber, setPhoneNumber] = useState('');
   const [code, setCode] = useState('');
   const [newPassword, setNewPassword] = useState('');
@@ -38,7 +37,7 @@ export default function Login() {
     setError('');
     setBusy(true);
     try {
-      await login(username, password, remember);
+      await login(username, password);
     } catch (cause: any) {
       setError(cause.message);
     } finally {
@@ -144,10 +143,7 @@ export default function Login() {
               <span>رمز عبور</span>
               <div className="login-password"><input aria-label="رمز عبور" type={showPassword ? 'text' : 'password'} autoComplete="current-password" value={password} onChange={event => setPassword(event.target.value)} required /><button type="button" onClick={() => setShowPassword(value => !value)} aria-label={showPassword ? 'پنهان کردن رمز عبور' : 'نمایش رمز عبور'} aria-pressed={showPassword}>{showPassword ? <EyeOff size={20} /> : <Eye size={20} />}</button></div>
             </label>
-            <label className="remember">
-              <input type="checkbox" checked={remember} onChange={event => setRemember(event.target.checked)} />
-              <span>مرا به خاطر بسپار</span>
-            </label>
+            <p className="login-session-note">نشست شما در این مرورگر ذخیره می‌شود. اعتبار ورود ۷ روز است و در صورت نیاز به‌طور خودکار تمدید می‌شود.</p>
             <button className="login-recovery-link" type="button" onClick={() => { setError(''); setStep('phone'); }}>
               رمز عبور را فراموش کرده‌اید؟
             </button>
@@ -214,4 +210,3 @@ export default function Login() {
     </main>
   );
 }
-// Test

@@ -162,3 +162,4 @@
 .article-publishing-guide ol{padding-inline-start:24px}
 .article-publishing-guide li+li{margin-block-start:8px}
 .article-publishing-guide pre{overflow:auto;padding:12px;background:#f4eefb;border-radius:8px;white-space:pre-wrap}
+.login-session-note{margin:0;padding:10px 12px;border:1px solid #dfe5f5;border-radius:10px;background:#f6f8ff;color:#4f5c78;font-size:13px;line-height:1.8}
