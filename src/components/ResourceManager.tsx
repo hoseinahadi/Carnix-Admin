@@ -2459,7 +2459,7 @@ function Field({
             <input
               id={`upload-${f.key}`}
               type="file"
-              accept="image/*"
+              accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp"
               onChange={(event) => {
                 onFileChange(event.target.files?.[0]);
                 event.target.value = "";
@@ -2473,7 +2473,7 @@ function Field({
                 ? file.name
                 : value
                   ? "تصویر فعلی ثبت شده؛ برای جایگزینی فایل جدید انتخاب کنید."
-                  : "PNG، JPG یا WebP · حداکثر ۱۰۰ مگابایت"}
+                : "JPEG، PNG یا WebP · حداکثر ۵ مگابایت"}
             </small>
             {file && (
               <button
@@ -3254,18 +3254,17 @@ export function ResourceManager({ config }: { config: ResourceConfig }) {
         "image/jpeg",
         "image/png",
         "image/webp",
-        "image/avif",
       ];
-      const supportedExtensions = ["jpg", "jpeg", "png", "webp", "avif"];
+      const supportedExtensions = ["jpg", "jpeg", "png", "webp"];
       if (
         !supportedTypes.includes(file.type) &&
         !supportedExtensions.includes(extension || "")
       ) {
-        show("فرمت تصویر باید JPG، PNG، WebP یا AVIF باشد.", "error");
+        show("فقط تصویر JPEG، PNG یا WebP پذیرفته می‌شود.", "error");
         return;
       }
-      if (file.size > 100 * 1024 * 1024) {
-        show("حجم تصویر نباید بیشتر از ۱۰۰ مگابایت باشد.", "error");
+      if (file.size > 5 * 1024 * 1024) {
+        show("حجم تصویر نباید بیشتر از ۵ مگابایت باشد.", "error");
         return;
       }
     }
