@@ -71,7 +71,7 @@ NEXT_PUBLIC_STORE_URL=https://carnix.ir
 در نسخه تحویلی فعلی:
 
 - 64 Controller
-- 370 HTTP Action
+- 372 HTTP Action
 - 0 Route بدون `api/`
 - تمام بخش‌های منوی پنل Resolve می‌شوند
 - TypeScript/TSX از نظر Syntax بررسی شده است

@@ -50,4 +50,3 @@ export const navGroups = [
  {title:'خودرو',items:[['vehiclesMakes','خودروسازها'],['vehiclesModels','مدل‌های خودرو'],['diagnostic-ai','هوش مصنوعی عیب‌یابی']]},
  {title:'تنظیمات',items:[['shippingMethods','روش‌های ارسال'],['paymentMethods','روش‌های پرداخت'],['api-center','ابزارهای سیستم']]}
  ] as const;
-// Test

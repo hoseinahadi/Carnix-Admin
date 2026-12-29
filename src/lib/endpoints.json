@@ -2544,6 +2544,20 @@
         "action": "DeleteVehicleModel",
         "args": "int id, CancellationToken cancellationToken",
         "auth": "auth"
+      },
+      {
+        "method": "PUT",
+        "path": "api/admin/catalog-settings/brands/{brandId:int}/products",
+        "action": "AssignProductsToBrand",
+        "args": "int brandId, ProductIdsInput input, CancellationToken cancellationToken",
+        "auth": "auth"
+      },
+      {
+        "method": "PUT",
+        "path": "api/admin/catalog-settings/bundles/{bundleId:int}/items",
+        "action": "ReplaceBundleItems",
+        "args": "int bundleId, ProductIdsInput input, CancellationToken cancellationToken",
+        "auth": "auth"
       }
     ]
   },

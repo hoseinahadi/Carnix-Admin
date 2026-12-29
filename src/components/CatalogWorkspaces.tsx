@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Boxes, ChevronLeft, ChevronDown, FolderTree, PackagePlus, Search, Sparkles, Tag } from 'lucide-react';
 import { api, unwrapData, unwrapList } from '@/lib/api';
 import { useToast } from './Toast';
+import styles from './CatalogWorkspaces.module.css';
 
 type Row = Record<string, any>;
 type Category = { id:number; name:string; parentId:number|null; children:Category[]; raw:Row };
@@ -19,10 +20,148 @@ function Picker({rows,selected,setSelected,placeholder}:{rows:Row[];selected:Set
 function TreeNode({node,active,onPick}:{node:Category;active:number|null;onPick:(c:Category)=>void}){const[open,setOpen]=useState(false);return <div className="tree-node"><div className={active===node.id?'tree-row active':'tree-row'}><button className="tree-expand" disabled={!node.children.length} onClick={()=>setOpen(!open)}>{node.children.length?(open?<ChevronDown/>:<ChevronLeft/>):<span/>}</button><button className="tree-label" onClick={()=>onPick(node)}><FolderTree size={17}/><span><b>{node.name}</b><small>{node.children.length?`${node.children.length.toLocaleString('fa-IR')} زیر‌دسته`:'بدون زیر‌دسته'}</small></span></button></div>{open&&node.children.length>0&&<div className="tree-children">{node.children.map(x=><TreeNode node={x} active={active} onPick={onPick} key={x.id}/>)}</div>}</div>}
 
 export function CategoriesWorkspace(){const{show}=useToast();const[tree,setTree]=useState<Category[]>([]),[active,setActive]=useState<Category|null>(null),[products,setProducts]=useState<Row[]>([]),[query,setQuery]=useState(''),[page,setPage]=useState(1),[loadingProducts,setLoadingProducts]=useState(false),[productsError,setProductsError]=useState('');const pickRequest=useRef(0);useEffect(()=>{api('api/Category/menu').then(x=>setTree(toTree(unwrapList(x)))).catch(e=>show(e.message,'error'))},[]);const pick=async(c:Category)=>{const request=++pickRequest.current;setActive(c);setProducts([]);setProductsError('');setLoadingProducts(true);setPage(1);const ids=[c,...c.children.flatMap(descendants)];const rs=await Promise.allSettled(ids.map(x=>api(`api/Product/category/${x.id}`,{query:{page:1,pageSize:500}})));if(request!==pickRequest.current)return;const failed=rs.filter(x=>x.status==='rejected').length;setProducts(rs.flatMap(x=>x.status==='fulfilled'?unwrapList(x.value):[]));if(failed)setProductsError(`دریافت محصولات ${failed} دسته از ${ids.length} دسته ناموفق بود.`);setLoadingProducts(false)};const filtered=products.filter(p=>`${productName(p)} ${get(p,'productCode')??''}`.toLowerCase().includes(query.toLowerCase()));const shown=filtered.slice((page-1)*20,page*20);return <><div className="page-head"><h1>ساختار دسته‌بندی</h1></div><div className="catalog-workspace"><aside className="card category-tree">{tree.map(x=><TreeNode node={x} active={active?.id??null} onPick={pick} key={x.id}/>)}</aside><main className="card category-stage">{active&&<><h2>{active.name}</h2><div className="product-browser-toolbar"><div className="product-browser-search"><Search size={17}/><input value={query} onChange={e=>{setQuery(e.target.value);setPage(1)}} placeholder="جست‌وجوی محصول..."/></div><span>{filtered.length} محصول</span></div>{loadingProducts?<div className="loading" role="status"><i/><span>در حال دریافت محصولات دسته…</span></div>:productsError?<p className="error-state" role="alert">{productsError}</p>:<div className="product-cards">{shown.map(p=><article key={productId(p)}><Boxes/><b>{productName(p)}</b></article>)}</div>}{!loadingProducts&&!productsError&&!shown.length&&<div className="empty small">محصولی در این دسته پیدا نشد.</div>}{Math.ceil(filtered.length/20)>1&&<div className="product-pagination"><button className="ghost" disabled={page===1} onClick={()=>setPage(page-1)}>قبلی</button><span>{page} از {Math.ceil(filtered.length/20)}</span><button className="ghost" disabled={page>=Math.ceil(filtered.length/20)} onClick={()=>setPage(page+1)}>بعدی</button></div>}</>}</main></div></>}
-export function BundlesWorkspace(){
- const{show}=useToast();const[bundles,setBundles]=useState<Row[]>([]),[products,setProducts]=useState<Row[]>([]),[active,setActive]=useState<Row|null>(null),[chosen,setChosen]=useState<Set<number>>(new Set()),[open,setOpen]=useState(false),[busy,setBusy]=useState(false);const load=async()=>{try{const[b,p]=await Promise.all([api('api/product-bundles/get-all'),api('api/Product/GetAll',{query:{page:1,pageSize:500}})]);setBundles(unwrapList(b));setProducts(unwrapList(p))}catch(e:any){show(e.message,'error')}};useEffect(()=>{void load()},[]);const items=(b:Row)=>get(b,'items')??get(b,'bundleItems')??[];const manage=(b:Row)=>{setActive(b);setChosen(new Set(items(b).map((x:Row)=>Number(get(x,'productId')))));setOpen(true)};const save=async()=>{if(!active)return;setBusy(true);try{const bundleId=Number(get(active,'productBundleId'));const existing:Row[]=items(active);const current=new Set(existing.map(x=>Number(get(x,'productId'))));const add=products.filter(p=>chosen.has(productId(p))&&!current.has(productId(p)));const remove=existing.filter(x=>!chosen.has(Number(get(x,'productId'))));await Promise.all([...add.map(p=>api('api/product-bundle-items/create',{method:'POST',body:{productBundleItemId:0,productBundleId:bundleId,productId:productId(p),productSKUID:null,quantity:1,unitPriceAtCreation:Number(get(p,'basePrice')??0)}})),...remove.map(x=>api(`api/product-bundle-items/delete/${get(x,'productBundleItemId')}`,{method:'DELETE'}))]);show('محصولات باندل ذخیره شد.');setOpen(false);await load()}catch(e:any){show(e.message,'error')}finally{setBusy(false)}};return <><div className="page-head"><div><div className="eyebrow">فروش</div><h1>باندل‌های محصول</h1><p>محتوای هر باندل را ببینید و محصولات آن را گروهی انتخاب کنید.</p></div></div><div className="bundle-grid">{bundles.map(b=><article className="card bundle-card" key={get(b,'productBundleId')}><div className="bundle-icon"><Tag/></div><div><h3>{get(b,'title')}</h3><p>{get(b,'description')||'بدون توضیح'}</p></div><div className="bundle-products">{items(b).slice(0,4).map((x:Row)=><span key={get(x,'productBundleItemId')}>{get(x,'productName')??`محصول ${get(x,'productId')}`}</span>)}{!items(b).length&&<span>محصولی اضافه نشده</span>}</div><footer><b>{Number(get(b,'price')??0).toLocaleString('fa-IR')} ریال</b><button className="primary" onClick={()=>manage(b)}>مدیریت محصولات</button></footer></article>)}</div>{open&&active&&<div className="modal-layer" onMouseDown={()=>setOpen(false)}><div className="modal assignment-modal" onMouseDown={e=>e.stopPropagation()}><header><div><b>محصولات باندل</b><span>{get(active,'title')}</span></div><button onClick={()=>setOpen(false)}>×</button></header><Picker rows={products} selected={chosen} setSelected={setChosen} placeholder="جست‌وجوی محصول برای باندل..."/><footer><span>{chosen.size.toLocaleString('fa-IR')} محصول</span><button className="ghost" onClick={()=>setOpen(false)}>انصراف</button><button className="primary" disabled={busy} onClick={save}>{busy?'در حال ذخیره...':'ذخیره محصولات باندل'}</button></footer></div></div>}</>;
+export function BundlesWorkspace() {
+  const { show } = useToast();
+  const [bundles, setBundles] = useState<Row[]>([]);
+  const [active, setActive] = useState<Row | null>(null);
+  const [chosen, setChosen] = useState<Set<number>>(new Set());
+  const [selectedProducts, setSelectedProducts] = useState<Map<number, Row>>(new Map());
+  const [results, setResults] = useState<Row[]>([]);
+  const [query, setQuery] = useState('');
+  const [searching, setSearching] = useState(false);
+  const [open, setOpen] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const searchInputRef = useRef<HTMLInputElement>(null);
+
+  const items = (bundle: Row) => {
+    const value = get(bundle, 'items') ?? get(bundle, 'bundleItems');
+    return Array.isArray(value) ? value as Row[] : [];
+  };
+  const load = async () => {
+    try {
+      setBundles(unwrapList(await api('api/product-bundles/get-all')));
+    } catch (error: any) {
+      show(error.message, 'error');
+    }
+  };
+  useEffect(() => { void load(); }, []);
+  useEffect(() => {
+    if (!open) return;
+    const previous = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const frame = window.requestAnimationFrame(() => searchInputRef.current?.focus());
+    return () => { window.cancelAnimationFrame(frame); previous?.focus(); };
+  }, [open]);
+
+  useEffect(() => {
+    const term = query.trim();
+    setResults([]);
+    if (!open || term.length < 2) { setSearching(false); return; }
+    const controller = new AbortController();
+    const timer = window.setTimeout(async () => {
+      setSearching(true);
+      try {
+        const response = await api('api/Product/search', {
+          query: { keyword: term, page: 1, pageSize: 50 }, signal: controller.signal,
+        });
+        if (!controller.signal.aborted) setResults(unwrapList(response));
+      } catch (error: any) {
+        if (!controller.signal.aborted) show(error.message || 'جست‌وجوی محصول ناموفق بود.', 'error');
+      } finally {
+        if (!controller.signal.aborted) setSearching(false);
+      }
+    }, 250);
+    return () => { window.clearTimeout(timer); controller.abort(); };
+  }, [open, query, show]);
+
+  const manage = (bundle: Row) => {
+    const existing = items(bundle);
+    const nextRows = new Map<number, Row>();
+    for (const item of existing) {
+      const id = Number(get(item, 'productId'));
+      if (id > 0) nextRows.set(id, {
+        productId: id,
+        productName: get(item, 'productName') ?? get(item, 'name') ?? `محصول ${id}`,
+        productCode: get(item, 'productCode') ?? '',
+      });
+    }
+    setActive(bundle);
+    setChosen(new Set(nextRows.keys()));
+    setSelectedProducts(nextRows);
+    setResults([]);
+    setQuery('');
+    setOpen(true);
+  };
+  const closeEditor = () => {
+    if (busy) return;
+    const original = new Set<number>(items(active ?? {}).map(item => Number(get(item, 'productId'))));
+    const changed = original.size !== chosen.size || [...original].some(id => !chosen.has(id));
+    if (changed && !window.confirm('تغییرهای انتخاب محصول ذخیره نشده‌اند. بدون ذخیره بستن پنجره؟')) return;
+    setOpen(false);
+  };
+  useEffect(() => {
+    if (!open) return;
+    const onKeyDown = (event: KeyboardEvent) => { if (event.key === 'Escape') closeEditor(); };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [open, busy, chosen, active]);
+  const toggleProduct = (product: Row) => {
+    const id = productId(product);
+    if (!id) return;
+    const next = new Set(chosen);
+    const nextRows = new Map(selectedProducts);
+    if (next.has(id)) { next.delete(id); nextRows.delete(id); }
+    else { next.add(id); nextRows.set(id, product); }
+    setChosen(next);
+    setSelectedProducts(nextRows);
+  };
+  const removeProduct = (id: number) => {
+    const next = new Set(chosen);
+    next.delete(id);
+    setChosen(next);
+    setSelectedProducts(current => {
+      const nextRows = new Map(current);
+      nextRows.delete(id);
+      return nextRows;
+    });
+  };
+  const save = async () => {
+    if (!active || busy) return;
+    const bundleId = Number(get(active, 'productBundleId'));
+    const existing = new Set<number>(items(active).map(item => Number(get(item, 'productId'))));
+    const removed = [...existing].filter(id => !chosen.has(id));
+    if (removed.length && !window.confirm(`${removed.length.toLocaleString('fa-IR')} محصول از این باندل حذف می‌شود. ادامه می‌دهید؟`)) return;
+    setBusy(true);
+    try {
+      const result = await api<{ itemCount: number }>(`api/admin/catalog-settings/bundles/${bundleId}/items`, {
+        method: 'PUT', body: { productIds: [...chosen] },
+      });
+      show(`${Number(result.itemCount ?? chosen.size).toLocaleString('fa-IR')} محصول باندل به‌صورت یک‌جا ذخیره شد.`);
+      setOpen(false);
+      await load();
+    } catch (error: any) {
+      show(error.message, 'error');
+    } finally { setBusy(false); }
+  };
+
+  return <div className={styles.bundleWorkspace}>
+    <div className="page-head"><div><div className="eyebrow">فروش</div><h1>باندل‌های محصول</h1><p>محتوای هر باندل را جست‌وجو و یک‌جا ذخیره کنید.</p></div></div>
+    <div className="bundle-grid">{bundles.map(bundle => <article className="card bundle-card" key={get(bundle, 'productBundleId')}>
+      <div className="bundle-icon"><Tag/></div>
+      <div><h3>{get(bundle, 'title')}</h3><p>{get(bundle, 'description') || 'بدون توضیح'}</p></div>
+      <div className="bundle-products">{items(bundle).slice(0, 4).map(item => <span key={get(item, 'productBundleItemId')}>{get(item, 'productName') ?? `محصول ${get(item, 'productId')}`}</span>)}{!items(bundle).length && <span>محصولی اضافه نشده</span>}</div>
+      <footer><b>{Number(get(bundle, 'price') ?? 0).toLocaleString('fa-IR')} ریال</b><button type="button" className="primary" onClick={() => manage(bundle)}>مدیریت محصولات</button></footer>
+    </article>)}</div>
+    {open && active && <div className="modal-layer" onMouseDown={event => { if (event.target === event.currentTarget) closeEditor(); }}>
+      <div className="modal assignment-modal" role="dialog" aria-modal="true" aria-labelledby="bundle-dialog-title" onMouseDown={event => event.stopPropagation()}>
+        <header><div><b id="bundle-dialog-title">محصولات باندل</b><span>{get(active, 'title')}</span></div><button type="button" aria-label="بستن پنجره" onClick={closeEditor} disabled={busy}>×</button></header>
+        <div className="entity-search"><Search size={16}/><input ref={searchInputRef} type="search" value={query} onChange={event => setQuery(event.target.value)} placeholder="نام یا کد محصول را وارد کنید…"/><span>{chosen.size.toLocaleString('fa-IR')} انتخاب</span></div>
+        {searching ? <div className="loading" role="status"><i/><span>در حال جست‌وجوی محصولات…</span></div> : query.trim().length < 2 ? <div className="empty small">برای پیدا کردن محصول، دست‌کم دو نویسه از نام یا کد آن را جست‌وجو کنید.</div> : results.length ? <div className="entity-grid">{results.map(product => { const id = productId(product); const selected = chosen.has(id); return <button type="button" className={selected ? 'selected' : ''} onClick={() => toggleProduct(product)} key={id}><span className="entity-check">{selected ? '✓' : ''}</span><div><b>{productName(product)}</b><small>{get(product, 'productCode') ?? 'بدون کد'} · {get(product, 'categoryName') ?? 'بدون دسته'}</small></div></button>; })}</div> : <div className="empty small">محصولی با این نام یا کد پیدا نشد.</div>}
+        {!!selectedProducts.size && <section className="bundle-selected" aria-label="محصول‌های انتخاب‌شده"><h3>محصول‌های انتخاب‌شده</h3><div>{[...selectedProducts.entries()].map(([id, product]) => <button type="button" key={id} onClick={() => removeProduct(id)} aria-label={`حذف ${productName(product)} از انتخاب`}>{productName(product)} <span aria-hidden="true">×</span></button>)}</div></section>}
+        <footer><span>{chosen.size.toLocaleString('fa-IR')} محصول انتخاب شده</span><button type="button" className="ghost" onClick={closeEditor} disabled={busy}>انصراف</button><button type="button" className="primary" disabled={busy} onClick={() => void save()}>{busy ? 'در حال ذخیره…' : 'ذخیره محصولات باندل'}</button></footer>
+      </div>
+    </div>}
+  </div>;
 }
-//TEStTTTTTTTTTTTTTTTTTTTT
 export function BrandsWorkspace() {
   const { show } = useToast();
   const [brands, setBrands] = useState<Row[]>([]);
@@ -71,27 +210,10 @@ export function BrandsWorkspace() {
     if (!targets.length) { show('محصول جدیدی برای اختصاص به برند انتخاب نشده است.', 'error'); return; }
     setBusy(true);
     try {
-      for (const product of targets) {
-        const id = productId(product);
-        const detail = unwrapData(await api(`api/Product/${id}`));
-        await api(`api/Product/${id}`, { method: 'PUT', body: {
-          productId: id,
-          productName: get(detail, 'productName'),
-          productCode: get(detail, 'productCode'),
-          shortDescription: get(detail, 'shortDescription') ?? '',
-          fullDescription: get(detail, 'fullDescription') ?? '',
-          basePrice: get(detail, 'basePrice') ?? 0,
-          isActive: !!get(detail, 'isActive'),
-          isFeatured: !!get(detail, 'isFeatured'),
-          categoryId: get(detail, 'categoryId'),
-          supplierId: get(detail, 'supplierId'),
-          maxPurchaseQuantity: get(detail, 'maxPurchaseQuantity'),
-          weight: get(detail, 'weight'),
-          displayOrder: get(detail, 'displayOrder') ?? 0,
-          brandId,
-        } });
-      }
-      show(`${targets.length.toLocaleString('fa-IR')} محصول به برند اختصاص یافت.`);
+      const result = await api<{ assignedCount: number }>(`api/admin/catalog-settings/brands/${brandId}/products`, {
+        method: 'PUT', body: { productIds: targets.map(productId) },
+      });
+      show(`${Number(result.assignedCount ?? targets.length).toLocaleString('fa-IR')} محصول به‌صورت یک‌جا به برند اختصاص یافت.`);
       setActive(null); setProducts([]); setChosen(new Set()); setChosenRows(new Map());
     } catch (error: any) { show(error.message, 'error'); }
     finally { setBusy(false); }
@@ -103,4 +225,3 @@ export function BrandsWorkspace() {
     {active && <div className="modal-layer" onMouseDown={() => !busy && setActive(null)}><div className="modal assignment-modal" onMouseDown={(event) => event.stopPropagation()}><header><div><b>افزودن محصول به برند {get(active, 'name')}</b><span>نام یا کد کالا را جست‌وجو کنید. نتیجه‌ها از کل کاتالوگ دریافت می‌شوند.</span></div><button onClick={() => setActive(null)} disabled={busy}>×</button></header><div className="entity-search"><Search size={16}/><input value={keyword} onChange={(event) => setKeyword(event.target.value)} onKeyDown={(event) => { if (event.key === 'Enter') void search(); }} placeholder="نام یا کد محصول"/><button className="ghost" disabled={searching || !keyword.trim()} onClick={() => void search()}>{searching ? 'در حال جست‌وجو...' : 'جست‌وجو'}</button></div>{products.length ? <Picker rows={products} selected={chosen} setSelected={select} placeholder="فیلتر در نتایج..."/> : <div className="empty small">نام یا کد محصول را وارد کنید.</div>}<footer><span>{chosen.size.toLocaleString('fa-IR')} محصول انتخاب شده</span><button className="ghost" onClick={() => setActive(null)} disabled={busy}>انصراف</button><button className="primary" disabled={busy || !chosen.size} onClick={() => void save()}>{busy ? 'در حال ذخیره...' : 'ثبت محصولات برند'}</button></footer></div></div>}
   </>;
 }
-// Test

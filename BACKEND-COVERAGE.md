@@ -1,7 +1,7 @@
 # Backend Coverage
 
 - Controllers: **64**
-- HTTP actions: **370**
+- HTTP actions: **372**
 - Authentication: `Authorization: ApiToken <token>` for protected routes
 
 ## Controller inventory
@@ -394,7 +394,7 @@
 - `POST api/Permissions/UpdateRolePermissions` — `UpdateRolePermissions` 🔐
 - `POST api/Permissions/RescanSystemActions` — `RescanSystemActions` 🔐
 
-### AdminCatalogSettingsController — 16 endpoints
+### AdminCatalogSettingsController — 18 endpoints
 - `GET api/admin/catalog-settings/shipping-methods` — `ListShippingMethod` 🔐
 - `POST api/admin/catalog-settings/shipping-methods` — `CreateShippingMethod` 🔐
 - `PUT api/admin/catalog-settings/shipping-methods/{id:int}` — `UpdateShippingMethod` 🔐
@@ -411,6 +411,8 @@
 - `POST api/admin/catalog-settings/vehicle-models` — `CreateVehicleModel` 🔐
 - `PUT api/admin/catalog-settings/vehicle-models/{id:int}` — `UpdateVehicleModel` 🔐
 - `DELETE api/admin/catalog-settings/vehicle-models/{id:int}` — `DeleteVehicleModel` 🔐
+- `PUT api/admin/catalog-settings/brands/{brandId:int}/products` — `AssignProductsToBrand` 🔐
+- `PUT api/admin/catalog-settings/bundles/{bundleId:int}/items` — `ReplaceBundleItems` 🔐
 
 ### AdminContactRequestsController — 1 endpoints
 - `GET api/admin/contact-requests` — `List` 🔐
