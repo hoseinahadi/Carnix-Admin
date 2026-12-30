@@ -57,6 +57,9 @@ export function ConfirmProvider({ children }: { children: React.ReactNode }) {
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
         event.preventDefault();
+        // Consume Escape before the editor underneath it can handle the same
+        // key and enqueue a second unsaved-changes confirmation.
+        event.stopImmediatePropagation();
         finish(false);
         return;
       }
@@ -72,10 +75,10 @@ export function ConfirmProvider({ children }: { children: React.ReactNode }) {
         event.preventDefault(); first.focus();
       }
     };
-    window.addEventListener('keydown', onKeyDown);
+    window.addEventListener('keydown', onKeyDown, true);
     return () => {
       window.cancelAnimationFrame(frame);
-      window.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('keydown', onKeyDown, true);
       document.body.style.overflow = previousOverflow;
     };
   }, [pending, finish]);
