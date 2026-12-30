@@ -2157,7 +2157,14 @@ function format(value: any, render?: string) {
       (/^https?:\/\//.test(value) || value.startsWith("/uploads/")) &&
       /(jpg|jpeg|png|webp|avif)(\?|$)/i.test(value))
   )
-    return <img className="thumb" src={resolveImageUrl(value)} alt="تصویر" />;
+    return (
+      <AdminImage
+        className="thumb"
+        src={resolveImageUrl(value)}
+        alt="تصویر رکورد"
+        fallbackLabel="تصویر بارگذاری نشد"
+      />
+    );
   return typeof value === "object" ? JSON.stringify(value) : String(value);
 }
 
