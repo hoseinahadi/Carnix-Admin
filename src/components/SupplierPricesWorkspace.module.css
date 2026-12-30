@@ -6,6 +6,11 @@
 .upload { position: relative; display: inline-flex; align-items: center; gap: .55rem; padding: .8rem 1rem; border-radius: .75rem; background: #63488b; color: white; cursor: pointer; }
 .upload:focus-within { outline: 2px solid #372348; outline-offset: 3px; }
 .upload input { position: absolute; inset: 0; width: 100%; opacity: 0; cursor: pointer; }
+.guide { padding: .8rem 1rem; border: 1px solid #e6e2ef; border-radius: .9rem; background: #fff; color: #4f4860; }
+.guide summary { color: #5b4778; font-weight: 750; cursor: pointer; }
+.guide ol { display: grid; gap: .55rem; margin: .8rem 0; padding-inline-start: 1.5rem; line-height: 1.9; }
+.guide code { padding: .15rem .35rem; border-radius: .35rem; background: #f5f1fa; color: #48375e; overflow-wrap: anywhere; }
+.guide p { margin: 0; color: #6a6275; font-size: .9rem; line-height: 1.8; }
 .toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 1rem; margin-bottom: 1rem; }
 .toolbar small { display: block; overflow-wrap: anywhere; color: #625974; }
 .toolbar input[type="search"] { flex: 1 1 14rem; min-width: 0; padding: .65rem; border: 1px solid #ded7ea; border-radius: .65rem; background: white; color: inherit; }

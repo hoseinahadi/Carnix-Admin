@@ -162,7 +162,7 @@ export function SupplierPricesWorkspace() {
     <header className={styles.hero}>
       <div>
         <h1>قیمت تأمین‌کننده‌ها</h1>
-        <p>خروجی PDF را به‌عنوان پیش‌نویس قیمت تأمین‌کننده ذخیره و بازبینی کنید. این کار قیمت فروش محصول را تغییر نمی‌دهد.</p>
+        <p>فهرست قیمت PDF را با ابزار استخراج به CSV تبدیل کنید و ردیف‌ها را اینجا بازبینی و ذخیره کنید. این کار قیمت فروش محصول را تغییر نمی‌دهد.</p>
       </div>
       <label className={styles.upload}>
         <Upload size={19} aria-hidden="true" />
@@ -173,6 +173,16 @@ export function SupplierPricesWorkspace() {
         }} />
       </label>
     </header>
+    <details className={styles.guide}>
+      <summary>راهنمای تبدیل PDF به فایل قابل بازبینی</summary>
+      <ol>
+        <li>در پوشهٔ اصلی پروژهٔ Admin، یک بار وابستگی استخراج متن PDF را نصب کنید: <code dir="ltr">python -m pip install pymupdf</code></li>
+        <li>PDF را با الگوی تأمین‌کننده به CSV تبدیل کنید. نمونه برای همگام: <code dir="ltr">python scripts/supplier-prices/extract.py hamgam &quot;hamgam.pdf&quot; &quot;review.csv&quot;</code></li>
+        <li>برای مهرخواه یا برازش، نام تأمین‌کننده را به <code dir="ltr">mehrkhah</code> یا <code dir="ltr">barazesh</code> تغییر دهید. اگر واحد قیمت در PDF مشخص است، آن را با <code dir="ltr">--currency IRR</code> یا <code dir="ltr">--currency IRT</code> اعلام کنید.</li>
+        <li>فایل <code dir="ltr">review.csv</code> را انتخاب کنید، ردیف‌های نیازمند بررسی را فیلتر و بازبینی کنید، سپس «ذخیره پیش‌نویس‌ها» را بزنید.</li>
+      </ol>
+      <p>ردیف‌های مبهم فقط برای بازبینی ذخیره می‌شوند؛ این ابزار قیمت زندهٔ محصول را تغییر نمی‌دهد.</p>
+    </details>
     {error && <p role="alert" className={styles.error}>{error}</p>}
     {saveMessage && <p role="status" className={styles.saved}>{saveMessage}</p>}
     <div className={styles.panel}>
