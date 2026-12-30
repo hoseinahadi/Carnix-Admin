@@ -49,16 +49,34 @@ export function ArticleContentManager() {
   const [templates, setTemplates] = useState<any[]>([]);
   const [articleCategories, setArticleCategories] = useState<string[]>([]);
   const [optionsLoading, setOptionsLoading] = useState(true);
+  const [categoriesLoading, setCategoriesLoading] = useState(true);
   const [optionsError, setOptionsError] = useState('');
-  const loadOptions = async () => {
+  const optionsRequestInFlight = useRef(false);
+  const categoriesRequestInFlight = useRef(false);
+  const loadEditorOptions = async () => {
+    if (optionsRequestInFlight.current) return;
+    optionsRequestInFlight.current = true;
     setOptionsLoading(true);
     setOptionsError('');
-    try { const result: any = await api('api/ContentManager/editor-options'); setTypes(result.types || []); setTemplates(result.templates || []); setOptionsError(''); }
-    catch { setOptionsError('دریافت نوع محتوا و قالب ناموفق بود.'); }
-    try { const result: any = await api('api/ContentManager/article-categories'); setArticleCategories(Array.isArray(result.categories) ? result.categories : []); setCategoryError(''); }
-    catch { setCategoryError('پیشنهاد دسته‌ها دریافت نشد. همچنان می‌توانید نام دسته را بنویسید.'); }
-    finally { setOptionsLoading(false); }
+    try {
+      const result: any = await api('api/ContentManager/editor-options');
+      setTypes(Array.isArray(result.types) ? result.types : []);
+      setTemplates(Array.isArray(result.templates) ? result.templates : []);
+    } catch { setOptionsError('دریافت نوع محتوا و قالب ناموفق بود.'); }
+    finally { optionsRequestInFlight.current = false; setOptionsLoading(false); }
   };
+  const loadArticleCategories = async () => {
+    if (categoriesRequestInFlight.current) return;
+    categoriesRequestInFlight.current = true;
+    setCategoriesLoading(true);
+    setCategoryError('');
+    try {
+      const result: any = await api('api/ContentManager/article-categories');
+      setArticleCategories(Array.isArray(result.categories) ? result.categories : []);
+    } catch { setCategoryError('پیشنهاد دسته‌ها دریافت نشد. همچنان می‌توانید نام دسته را بنویسید.'); }
+    finally { categoriesRequestInFlight.current = false; setCategoriesLoading(false); }
+  };
+  const loadOptions = () => Promise.all([loadEditorOptions(), loadArticleCategories()]);
   useEffect(() => { void loadOptions(); }, []);
   const [showGuide, setShowGuide] = useState(false);
   const [editorOpen, setEditorOpen] = useState(false);
@@ -284,7 +302,7 @@ export function ArticleContentManager() {
       <div className="content-editor-body" inert={saving || uploadingCover || undefined}>
         {loadingEditor ? <div className="content-editor-loading"><i/><span>در حال دریافت اطلاعات مقاله…</span></div> : <>
           {activeTab === 'guide' && <ArticlePublishingGuide types={types} templates={templates} optionsError={optionsError} optionsLoading={optionsLoading} onRetry={() => void loadOptions()} />}
-          {activeTab === 'article' && <div className="content-form-panel"><div className="content-form-intro"><b>محتوا و ساختار</b><span>فیلدهای ستاره‌دار برای ذخیره الزامی هستند.</span></div><div className="content-form-grid"><label><span>عنوان مقاله <b>*</b></span><input autoFocus value={form.title} onChange={(event) => updateForm('title', event.target.value)} placeholder="عنوان روشن و توصیفی وارد کنید" /></label><CatalogDropdown label="نوع محتوا *" value={form.contentTypeId} placeholder={optionsLoading ? "در حال دریافت نوع‌ها…" : types.length ? "انتخاب نوع محتوا" : "نوعی برای انتخاب موجود نیست"} disabled={optionsLoading || !types.length} searchable options={types.map((type)=>({value:String(type.id),label:type.name + (types.filter((item)=>item.name===type.name).length>1 ? ` · ${type.id}` : '')}))} onChange={(value)=>{updateForm('contentTypeId',value);updateForm('contentTemplateId','');}} /><CatalogDropdown label="قالب مقاله *" value={form.contentTemplateId} placeholder={optionsLoading ? "در حال دریافت قالب‌ها…" : form.contentTypeId ? "انتخاب قالب" : "ابتدا نوع محتوا را انتخاب کنید"} disabled={optionsLoading || !form.contentTypeId || !templates.some((template)=>String(template.contentTypeId)===form.contentTypeId)} searchable options={templates.filter((template)=>String(template.contentTypeId)===form.contentTypeId).map((template)=>({value:String(template.id),label:template.name}))} onChange={(value)=>updateForm('contentTemplateId',value)} />{form.contentTypeId && !optionsLoading && !optionsError && !templates.some((template)=>String(template.contentTypeId)===form.contentTypeId) && <small className="content-form-wide">برای این نوع محتوا قالبی تعریف نشده است. ابتدا یک قالب برای آن نوع ثبت کنید.</small>}{optionsError && <div className="content-form-wide"><span>{optionsError}</span><button type="button" className="ghost" disabled={optionsLoading} onClick={()=>void loadOptions()}>{optionsLoading ? "در حال دریافت…" : "تلاش مجدد"}</button></div>}<label className="content-form-wide"><span>دسته‌بندی مجله</span><input list="article-category-options" value={form.articleCategory} maxLength={100} onChange={(event) => updateForm('articleCategory', event.target.value)} placeholder="انتخاب دستهٔ قبلی یا نوشتن دستهٔ جدید" />{categoryError && <small role="alert">{categoryError}</small>}<datalist id="article-category-options">{articleCategories.map((category) => <option key={category} value={category}/>)}</datalist><small>{articleCategories.length ? 'برای حفظ یکپارچگی، دسته‌های قبلی را از پیشنهادها انتخاب کنید؛ در صورت نیاز دستهٔ تازه بنویسید.' : 'با خالی گذاشتن این فیلد، دسته‌بندی بر اساس نوع محتوا نمایش داده می‌شود.'}</small></label><div className="content-form-wide"><label>تصویر شاخص مقاله<span>انتخاب عکس از دستگاه</span> <input type="file" accept="image/jpeg,image/png,image/webp" disabled={saving || uploadingCover} onChange={(event) => {
+          {activeTab === 'article' && <div className="content-form-panel"><div className="content-form-intro"><b>محتوا و ساختار</b><span>فیلدهای ستاره‌دار برای ذخیره الزامی هستند.</span></div><div className="content-form-grid"><label><span>عنوان مقاله <b>*</b></span><input autoFocus value={form.title} onChange={(event) => updateForm('title', event.target.value)} placeholder="عنوان روشن و توصیفی وارد کنید" /></label><CatalogDropdown label="نوع محتوا *" value={form.contentTypeId} placeholder={optionsLoading ? "در حال دریافت نوع‌ها…" : types.length ? "انتخاب نوع محتوا" : "نوعی برای انتخاب موجود نیست"} disabled={optionsLoading || !types.length} searchable options={types.map((type)=>({value:String(type.id),label:type.name + (types.filter((item)=>item.name===type.name).length>1 ? ` · ${type.id}` : '')}))} onChange={(value)=>{updateForm('contentTypeId',value);updateForm('contentTemplateId','');}} /><CatalogDropdown label="قالب مقاله *" value={form.contentTemplateId} placeholder={optionsLoading ? "در حال دریافت قالب‌ها…" : form.contentTypeId ? "انتخاب قالب" : "ابتدا نوع محتوا را انتخاب کنید"} disabled={optionsLoading || !form.contentTypeId || !templates.some((template)=>String(template.contentTypeId)===form.contentTypeId)} searchable options={templates.filter((template)=>String(template.contentTypeId)===form.contentTypeId).map((template)=>({value:String(template.id),label:template.name}))} onChange={(value)=>updateForm('contentTemplateId',value)} />{form.contentTypeId && !optionsLoading && !optionsError && !templates.some((template)=>String(template.contentTypeId)===form.contentTypeId) && <small className="content-form-wide">برای این نوع محتوا قالبی تعریف نشده است. ابتدا یک قالب برای آن نوع ثبت کنید.</small>}{optionsError && <div className="content-form-wide"><span>{optionsError}</span><button type="button" className="ghost" disabled={optionsLoading} onClick={()=>void loadEditorOptions()}>{optionsLoading ? "در حال دریافت…" : "تلاش مجدد"}</button></div>}<label className="content-form-wide"><span>دسته‌بندی مجله</span><input list="article-category-options" value={form.articleCategory} maxLength={100} onChange={(event) => updateForm('articleCategory', event.target.value)} placeholder="انتخاب دستهٔ قبلی یا نوشتن دستهٔ جدید" />{categoryError && <small role="alert">{categoryError} <button type="button" className="ghost" disabled={categoriesLoading} onClick={()=>void loadArticleCategories()}>{categoriesLoading ? "در حال دریافت…" : "تلاش دوباره"}</button></small>}<datalist id="article-category-options">{articleCategories.map((category) => <option key={category} value={category}/>)}</datalist><small>{categoriesLoading ? 'در حال دریافت پیشنهادهای دسته‌بندی…' : articleCategories.length ? 'برای حفظ یکپارچگی، دسته‌های قبلی را از پیشنهادها انتخاب کنید؛ در صورت نیاز دستهٔ تازه بنویسید.' : 'با خالی گذاشتن این فیلد، دسته‌بندی بر اساس نوع محتوا نمایش داده می‌شود.'}</small></label><div className="content-form-wide"><label>تصویر شاخص مقاله<span>انتخاب عکس از دستگاه</span> <input type="file" accept="image/jpeg,image/png,image/webp" disabled={saving || uploadingCover} onChange={(event) => {
             const file = event.currentTarget.files?.[0];
             event.currentTarget.value = '';
             if (file) chooseCover(file);
