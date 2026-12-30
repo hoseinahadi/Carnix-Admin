@@ -3730,7 +3730,28 @@ export function ResourceManager({ config }: { config: ResourceConfig }) {
     if (deleteRequestsRef.current.has(requestKey)) return;
     deleteRequestsRef.current.add(requestKey);
     try {
-      if (!(await confirm({ title: `حذف ${config.singular}`, message: `حذف ${config.singular} با شناسه ${id} انجام شود؟`, confirmLabel: `حذف ${config.singular}`, danger: true }))) return;
+      const recordName = [
+        "productName",
+        "name",
+        "title",
+        "subject",
+        "code",
+        "slug",
+      ]
+        .map((key) => norm(row, key))
+        .find((value) => typeof value === "string" && value.trim());
+      const identity = recordName
+        ? `«${recordName.trim().slice(0, 120)}» (شناسه ${id})`
+        : `با شناسه ${id}`;
+      if (
+        !(await confirm({
+          title: `حذف ${config.singular}`,
+          message: `${config.singular} ${identity} برای همیشه حذف شود؟`,
+          confirmLabel: `حذف ${config.singular}`,
+          danger: true,
+        }))
+      )
+        return;
       await api(fillPath(config.delete.path, { id }), {
         method: "DELETE",
       });
