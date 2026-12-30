@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { Save, Upload } from 'lucide-react';
+import { Save, Trash2, Upload } from 'lucide-react';
 import { api, unwrapList } from '@/lib/api';
 import styles from './SupplierPricesWorkspace.module.css';
 
@@ -53,6 +53,7 @@ export function SupplierPricesWorkspace() {
   const [query, setQuery] = useState('');
   const [onlyIssues, setOnlyIssues] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [deletingId, setDeletingId] = useState('');
   const [saveMessage, setSaveMessage] = useState('');
   const [hasLocalUpload, setHasLocalUpload] = useState(false);
   const filtered = rows.filter(row =>
@@ -68,6 +69,7 @@ export function SupplierPricesWorkspace() {
       .then(response => {
         if (!active) return;
         const saved = unwrapList(response).map((row: Record<string, unknown>) => ({
+          id: String(row.id ?? ''),
           supplier: String(row.supplier ?? ''),
           page: String(row.page ?? ''),
           supplier_code: String(row.supplier_code ?? ''),
@@ -126,10 +128,26 @@ export function SupplierPricesWorkspace() {
         },
       });
       setSaveMessage(`${Number(result.insertedRows ?? 0).toLocaleString('fa-IR')} ردیف ذخیره شد؛ ${Number(result.duplicateRows ?? 0).toLocaleString('fa-IR')} ردیف تکراری بود.`);
+      setHasLocalUpload(false);
+      setReload(value => value + 1);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'ذخیره پیش‌نویس قیمت‌ها ناموفق بود.');
     } finally {
       setSaving(false);
+    }
+  }
+
+  async function deleteDraft(row: Record<string, string>) {
+    if (!row.id || !window.confirm(`پیش‌نویس قیمت «${row.description || row.supplier_code || row.supplier}» حذف شود؟`)) return;
+    setDeletingId(row.id);
+    setError('');
+    try {
+      await api(`api/admin/supplier-prices/${encodeURIComponent(row.id)}`, { method: 'DELETE' });
+      setRows(current => current.filter(item => item.id !== row.id));
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'حذف پیش‌نویس قیمت انجام نشد.');
+    } finally {
+      setDeletingId('');
     }
   }
 
@@ -159,15 +177,16 @@ export function SupplierPricesWorkspace() {
           <button type="button" className={styles.save} disabled={saving || !hasLocalUpload || !filename || rows.length === 0} onClick={() => void saveDrafts()}><Save size={16} />{saving ? 'در حال ذخیره…' : 'ذخیره پیش‌نویس‌ها'}</button>
         </div>
         <div className={styles.scroll}><table>
-          <thead><tr>{['تأمین‌کننده', 'کد قطعه', 'شرح کالا', 'مبلغ', 'واحد', 'صفحه', 'وضعیت'].map(title => <th key={title} scope="col">{title}</th>)}</tr></thead>
+          <thead><tr>{['تأمین‌کننده', 'کد قطعه', 'شرح کالا', 'مبلغ', 'واحد', 'صفحه', 'وضعیت', ...(!hasLocalUpload ? ['عملیات'] : [])].map(title => <th key={title} scope="col">{title}</th>)}</tr></thead>
           <tbody>{filtered.map((row, index) => <tr key={index}>
             <td>{suppliers[row.supplier] ?? row.supplier}</td>
             <td dir="ltr">{row.supplier_code || '—'}</td>
             <td>{row.description || '—'}</td>
-            <td>{Number(row.amount).toLocaleString('fa-IR')}</td>
+            <td>{row.amount?.trim() ? Number(row.amount).toLocaleString('fa-IR') : '—'}</td>
             <td>{row.currency === 'IRR' ? 'ریال' : row.currency === 'IRT' ? 'تومان' : '—'}</td>
             <td>{row.page}</td>
             <td><span className={styles.status}>{statuses[row.status] ?? row.status}</span></td>
+            {!hasLocalUpload && <td><button type="button" className={styles.delete} disabled={!row.id || deletingId === row.id} onClick={() => void deleteDraft(row)}><Trash2 size={15} aria-hidden="true" />{deletingId === row.id ? 'در حال حذف…' : 'حذف'}</button></td>}
           </tr>)}</tbody>
         </table></div>
         {filtered.length === 0 && <p>ردیفی با این فیلتر پیدا نشد.</p>}
