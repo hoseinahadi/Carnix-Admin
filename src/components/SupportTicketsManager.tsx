@@ -23,6 +23,7 @@ export function SupportTicketsManager() {
   const [tickets, setTickets] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [selected, setSelected] = useState<any>(null);
+  const [openingId, setOpeningId] = useState<number | null>(null);
   const [reply, setReply] = useState('');
   const [busy, setBusy] = useState(false);
   const [search, setSearch] = useState('');
@@ -61,13 +62,18 @@ export function SupportTicketsManager() {
 
   const open = async (id: number, clearDraft = true) => {
     const request = ++detailRequest.current;
+    setOpeningId(id);
     try {
       const result = unwrapData(await api(`api/admin/operations/tickets/${id}`));
-      if (request !== detailRequest.current) return;
+      if (request !== detailRequest.current) return false;
       setSelected(result);
       if (clearDraft) setReply('');
+      return true;
     } catch (cause) {
       if (request === detailRequest.current) show(cause instanceof Error ? cause.message : 'دریافت تیکت انجام نشد.', 'error');
+      return false;
+    } finally {
+      if (request === detailRequest.current) setOpeningId(null);
     }
   };
   const closeTicket = () => {
@@ -94,7 +100,7 @@ export function SupportTicketsManager() {
 
   return <><div className="page-head"><div><div className="eyebrow">پشتیبانی</div><h1>مدیریت تیکت‌ها</h1><p>مشاهده گفت‌وگو، پاسخ پشتیبانی و کنترل وضعیت درخواست‌های کاربران.</p></div><button className="ghost" type="button" onClick={() => void load()} disabled={loading}><RefreshCw size={16} />بروزرسانی</button></div>
     <div className="toolbar"><div className="searchbox"><span>⌕</span><input value={search} onChange={event => setSearch(event.target.value)} onKeyDown={event => { if (event.key === 'Enter') applyFilters(); }} placeholder="موضوع، متن، دسته، شناسه تیکت یا کاربر" /></div><select className="select-filter" value={status} onChange={event => { setStatusFilter(event.target.value); setPage(1); }}><option value="">همه وضعیت‌ها</option><option value="open">باز</option><option value="answered">پاسخ داده‌شده</option><option value="closed">بسته</option></select><button className="primary" type="button" onClick={applyFilters}>اعمال فیلتر</button></div>
-    <div className="card table-card">{loading ? <div className="loading" role="status"><i /><span>در حال دریافت تیکت‌ها…</span></div> : loadError ? <div className="error-state" role="alert"><b>دریافت تیکت‌ها ناموفق بود</b><span>{loadError}</span><button type="button" className="ghost" onClick={() => void load()}>تلاش مجدد</button></div> : <div className="table-wrap"><table><thead><tr><th>شناسه</th><th>کاربر</th><th>موضوع</th><th>دسته</th><th>وضعیت</th><th>پاسخ‌ها</th><th>آخرین فعالیت</th><th>عملیات</th></tr></thead><tbody>{tickets.map(ticket => <tr key={get(ticket, 'customerTicketId')}><td>{get(ticket, 'customerTicketId')}</td><td>{get(ticket, 'userId')}</td><td>{get(ticket, 'subject')}</td><td>{get(ticket, 'category')}</td><td><span className="badge info">{statusLabel(get(ticket, 'status'))}</span></td><td>{Number(get(ticket, 'replyCount') || 0).toLocaleString('fa-IR')}</td><td>{date(get(ticket, 'updatedAt') || get(ticket, 'createdAt'))}</td><td><button className="table-button" onClick={() => void open(Number(get(ticket, 'customerTicketId')))}>مشاهده و پاسخ</button></td></tr>)}</tbody></table>{!tickets.length && <div className="empty">{appliedSearch || status ? 'تیکتی با این فیلترها پیدا نشد.' : 'تیکتی ثبت نشده است.'}</div>}</div>}</div>
+    <div className="card table-card">{loading ? <div className="loading" role="status"><i /><span>در حال دریافت تیکت‌ها…</span></div> : loadError ? <div className="error-state" role="alert"><b>دریافت تیکت‌ها ناموفق بود</b><span>{loadError}</span><button type="button" className="ghost" onClick={() => void load()}>تلاش مجدد</button></div> : <div className="table-wrap"><table><thead><tr><th>شناسه</th><th>کاربر</th><th>موضوع</th><th>دسته</th><th>وضعیت</th><th>پاسخ‌ها</th><th>آخرین فعالیت</th><th>عملیات</th></tr></thead><tbody>{tickets.map(ticket => { const ticketId = Number(get(ticket, 'customerTicketId')); return <tr key={ticketId}><td>{ticketId}</td><td>{get(ticket, 'userId')}</td><td>{get(ticket, 'subject')}</td><td>{get(ticket, 'category')}</td><td><span className="badge info">{statusLabel(get(ticket, 'status'))}</span></td><td>{Number(get(ticket, 'replyCount') || 0).toLocaleString('fa-IR')}</td><td>{date(get(ticket, 'updatedAt') || get(ticket, 'createdAt'))}</td><td><button className="table-button" type="button" disabled={openingId !== null} aria-busy={openingId === ticketId} onClick={() => void open(ticketId)}>{openingId === ticketId ? 'در حال دریافت…' : 'مشاهده و پاسخ'}</button></td></tr>; })}</tbody></table>{!tickets.length && <div className="empty">{appliedSearch || status ? 'تیکتی با این فیلترها پیدا نشد.' : 'تیکتی ثبت نشده است.'}</div>}</div>}</div>
     {totalCount > pageSize && <div className="pagination"><button type="button" disabled={page <= 1 || loading} onClick={() => setPage(value => Math.max(1, value - 1))}>قبلی</button><span>صفحه {page.toLocaleString('fa-IR')} از {Math.ceil(totalCount / pageSize).toLocaleString('fa-IR')}</span><button type="button" disabled={page * pageSize >= totalCount || loading} onClick={() => setPage(value => value + 1)}>بعدی</button></div>}
     {selected && <div className="drawer-layer" role="presentation" onMouseDown={closeTicket}><aside className="drawer ticket-drawer" role="dialog" aria-modal="true" aria-labelledby="support-ticket-title" onMouseDown={event => event.stopPropagation()}><header><div><b id="support-ticket-title">{get(selected, 'subject')}</b><span>تیکت #{get(selected, 'customerTicketId')} · کاربر {get(selected, 'userId')}</span></div><button type="button" aria-label="بستن" onClick={closeTicket}><X size={18} /></button></header><div className="ticket-drawer-content"><div className="ticket-toolbar"><Headphones size={18} /><select aria-label="وضعیت تیکت" value={get(selected, 'status')} disabled={busy} onChange={event => void setStatus(event.target.value)}><option value="open">باز</option><option value="answered">پاسخ داده‌شده</option><option value="closed">بسته</option></select></div><div className="ticket-conversation"><article data-support="false"><b>کاربر</b><time>{date(get(selected, 'createdAt'))}</time><p>{get(selected, 'message')}</p></article>{(Array.isArray(get(selected, 'replies')) ? get(selected, 'replies') : []).map((item: any) => <article key={get(item, 'customerTicketReplyId')} data-support={String(Boolean(get(item, 'isFromSupport')))}><b>{get(item, 'isFromSupport') ? 'پشتیبانی' : 'کاربر'}</b><time>{date(get(item, 'createdAt'))}</time><p>{get(item, 'body')}</p></article>)}</div>{get(selected, 'status') !== 'closed' && <div className="ticket-reply"><textarea aria-label="متن پاسخ پشتیبانی" rows={5} maxLength={5000} value={reply} disabled={busy} onChange={event => setReply(event.target.value)} placeholder="پاسخ پشتیبانی را بنویسید…"/><small className="ticket-reply-count">{reply.length.toLocaleString('fa-IR')} از ۵۰۰۰ نویسه</small><button className="primary" type="button" disabled={busy || !reply.trim()} onClick={() => void send()}><Send size={16} />ارسال پاسخ</button></div>}</div></aside></div>}
   </>;
