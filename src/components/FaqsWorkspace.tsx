@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { api, unwrapList } from '@/lib/api';
 import { useToast } from './Toast';
+import { useConfirm } from './ConfirmProvider';
 import styles from './FaqsWorkspace.module.css';
 
 type Faq = Record<string, unknown>;
@@ -20,6 +21,7 @@ const toDraft = (row: Faq): Draft => ({
 
 export function FaqsWorkspace() {
   const { show } = useToast();
+  const { confirm } = useConfirm();
   const [rows, setRows] = useState<Faq[]>([]);
   const [query, setQuery] = useState('');
   const [draft, setDraft] = useState<Draft>(emptyDraft);
@@ -73,7 +75,7 @@ export function FaqsWorkspace() {
   };
   const remove = async (row: Faq) => {
     const id = Number(value(row, 'faqId'));
-    if (!id || !window.confirm(`پرسش «${String(value(row, 'question') ?? '')}» حذف شود؟`)) return;
+    if (!id || !(await confirm({ title: 'حذف پرسش', message: `پرسش «${String(value(row, 'question') ?? '')}» حذف شود؟`, confirmLabel: 'حذف پرسش', danger: true }))) return;
     try {
       await api(`api/admin/faqs/${id}`, { method: 'DELETE' });
       if (editingId === id) cancelEdit();

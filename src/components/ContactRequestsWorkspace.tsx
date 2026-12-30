@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Trash2 } from 'lucide-react';
 import { api, unwrapData } from '@/lib/api';
 import { useToast } from './Toast';
+import { useConfirm } from './ConfirmProvider';
 import styles from './ContactRequestsWorkspace.module.css';
 
 type ContactRequest = Record<string, unknown>;
@@ -15,6 +16,7 @@ const date = new Intl.DateTimeFormat('fa-IR', { dateStyle: 'medium', timeStyle: 
 
 export function ContactRequestsWorkspace() {
   const { show } = useToast();
+  const { confirm } = useConfirm();
   const [page, setPage] = useState(1);
   const [items, setItems] = useState<ContactRequest[]>([]);
   const [hasNextPage, setHasNextPage] = useState(false);
@@ -44,7 +46,7 @@ export function ContactRequestsWorkspace() {
 
   const remove = async (id: string, name: string) => {
     if (!id || id === 'undefined' || deletingId) return;
-    if (!window.confirm(`درخواست تماس ${name} برای همیشه حذف شود؟`)) return;
+    if (!(await confirm({ title: 'حذف درخواست تماس', message: `درخواست تماس ${name} برای همیشه حذف شود؟`, confirmLabel: 'حذف درخواست', danger: true }))) return;
     setDeletingId(id);
     try {
       await api(`api/admin/contact-requests/${encodeURIComponent(id)}`, { method: 'DELETE' });

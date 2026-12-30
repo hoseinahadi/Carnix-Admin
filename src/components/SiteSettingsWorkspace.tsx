@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Plus, Trash2 } from 'lucide-react';
 import { api, unwrapData } from '@/lib/api';
 import { useToast } from './Toast';
+import { useConfirm } from './ConfirmProvider';
 import styles from './SiteSettingsWorkspace.module.css';
 
 type Settings = Record<string, string>;
@@ -72,6 +73,7 @@ const emptySettings: Settings = Object.fromEntries(groups.flatMap(group => group
 
 export function SiteSettingsWorkspace() {
   const { show } = useToast();
+  const { confirm } = useConfirm();
   const [values, setValues] = useState<Settings>(emptySettings);
   const [original, setOriginal] = useState<Settings>(emptySettings);
   const [loading, setLoading] = useState(true);
@@ -128,7 +130,7 @@ export function SiteSettingsWorkspace() {
   };
 
   return <>
-    <div className="page-head"><div><div className="eyebrow">محتوا و سایت</div><h1>تنظیمات سایت</h1><p>اطلاعات عمومی و پیوندهایی را ویرایش کنید که در پابرگ و راه‌های ارتباطی فروشگاه نمایش داده می‌شوند.</p></div><button type="button" className="ghost" onClick={() => { if (!dirty || window.confirm('تغییرهای ذخیره‌نشده کنار گذاشته شوند؟')) void load(); }} disabled={loading || saving}>به‌روزرسانی</button></div>
+    <div className="page-head"><div><div className="eyebrow">محتوا و سایت</div><h1>تنظیمات سایت</h1><p>اطلاعات عمومی و پیوندهایی را ویرایش کنید که در پابرگ و راه‌های ارتباطی فروشگاه نمایش داده می‌شوند.</p></div><button type="button" className="ghost" onClick={async () => { if (!dirty || await confirm({ title: 'بارگذاری دوبارهٔ تنظیمات', message: 'تغییرهای ذخیره‌نشده کنار گذاشته شوند؟', confirmLabel: 'بارگذاری دوباره', danger: true })) void load(); }} disabled={loading || saving}>به‌روزرسانی</button></div>
     {loading && !loaded ? <div className="card loading" role="status"><i/><span>در حال دریافت تنظیمات سایت…</span></div> : error && !loaded ? <div className="card error-state" role="alert"><b>دریافت تنظیمات ناموفق بود</b><span>{error}</span><button type="button" className="ghost" onClick={() => void load()}>تلاش مجدد</button></div> : <form className={styles.form} onSubmit={event => void save(event)}>
       {error && <p className={styles.error} role="alert">{error}</p>}
       {groups.map(group => <section className={`card ${styles.group}`} key={group.title}><header><h2>{group.title}</h2></header><div className={styles.grid}>{group.fields.map(field => field.links

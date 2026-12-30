@@ -30,6 +30,7 @@ import {
 import type { FieldDef, ResourceConfig } from "@/lib/types";
 import { API_BASE, api, fillPath, unwrapData, unwrapList } from "@/lib/api";
 import { useToast } from "./Toast";
+import { useConfirm } from "./ConfirmProvider";
 import { ProductFeaturesEditor } from "./ProductFeaturesEditor";
 import { ProductReferenceField } from "./ProductReferenceField";
 import { CatalogDropdown, type DropdownOption } from "./CatalogDropdown";
@@ -1091,6 +1092,7 @@ function ProductMultiReferenceField({ value, onChange }: { value: number[]; onCh
 
 function BundleItemsManager({ bundleId, readOnly = false }: { bundleId: number; readOnly?: boolean }) {
   const { show } = useToast();
+  const { confirm } = useConfirm();
   const [items, setItems] = useState<AnyRecord[]>([]);
   const [productNames, setProductNames] = useState<Record<number, string>>({});
   const [productId, setProductId] = useState<number | null>(null);
@@ -1159,7 +1161,7 @@ function BundleItemsManager({ bundleId, readOnly = false }: { bundleId: number; 
 
   const remove = async (item: AnyRecord) => {
     const id = Number(norm(item, "productBundleItemId") ?? norm(item, "id"));
-    if (!id || !window.confirm("این محصول از باندل حذف شود؟")) return;
+    if (!id || !(await confirm({ title: "حذف محصول از باندل", message: "این محصول از باندل حذف شود؟", confirmLabel: "حذف محصول", danger: true }))) return;
     setBusy(true);
     try {
       await api(`api/product-bundle-items/delete/${id}`, { method: "DELETE" });
@@ -2585,6 +2587,7 @@ async function fetchProductImages(productId: string | number) {
 
 export function ResourceManager({ config }: { config: ResourceConfig }) {
   const { show } = useToast();
+  const { confirm } = useConfirm();
   const [rows, setRows] = useState<AnyRecord[]>([]);
   const [raw, setRaw] = useState<any>(null);
   const [loading, setLoading] = useState(true);
@@ -3043,12 +3046,12 @@ export function ResourceManager({ config }: { config: ResourceConfig }) {
     setPreviews({});
     setPendingUploadedImage(null);
   };
-  const closeModal = (force = false) => {
+  const closeModal = async (force = false) => {
     if (busy && !force) return;
     if (
       !force &&
       hasUnsavedChanges &&
-      !window.confirm("تغییرات ذخیره نشده‌اند. پنجره بدون ذخیره بسته شود؟")
+      !(await confirm({ title: "تغییرات ذخیره‌نشده", message: "تغییرات ذخیره نشده‌اند. پنجره بدون ذخیره بسته شود؟", confirmLabel: "بستن بدون ذخیره", danger: true }))
     )
       return;
     setModal(false);
@@ -3372,7 +3375,7 @@ export function ResourceManager({ config }: { config: ResourceConfig }) {
     if (
       !productId ||
       !imageId ||
-      !window.confirm("این تصویر از گالری محصول حذف شود؟")
+      !(await confirm({ title: "حذف تصویر", message: "این تصویر از گالری محصول حذف شود؟", confirmLabel: "حذف تصویر", danger: true }))
     )
       return;
     const wasMain = Boolean(norm(image, "isMain") ?? norm(image, "isPrimary"));
@@ -3664,7 +3667,7 @@ export function ResourceManager({ config }: { config: ResourceConfig }) {
   const remove = async (row: AnyRecord) => {
     if (
       !config.delete ||
-      !window.confirm(`حذف ${config.singular} با شناسه ${idOf(row)} انجام شود؟`)
+      !(await confirm({ title: `حذف ${config.singular}`, message: `حذف ${config.singular} با شناسه ${idOf(row)} انجام شود؟`, confirmLabel: `حذف ${config.singular}`, danger: true }))
     )
       return;
     try {

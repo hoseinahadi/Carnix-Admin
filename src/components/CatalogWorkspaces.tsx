@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Boxes, ChevronLeft, ChevronDown, FolderTree, PackagePlus, Search, Sparkles, Tag } from 'lucide-react';
 import { api, unwrapData, unwrapList } from '@/lib/api';
 import { useToast } from './Toast';
+import { useConfirm } from './ConfirmProvider';
 import styles from './CatalogWorkspaces.module.css';
 
 type Row = Record<string, any>;
@@ -46,6 +47,7 @@ export function CategoriesWorkspace(){
 }
 export function BundlesWorkspace() {
   const { show } = useToast();
+  const { confirm } = useConfirm();
   const [bundles, setBundles] = useState<Row[]>([]);
   const [active, setActive] = useState<Row | null>(null);
   const [chosen, setChosen] = useState<Set<number>>(new Set());
@@ -122,11 +124,11 @@ export function BundlesWorkspace() {
     setResultPages(1);
     setOpen(true);
   };
-  const closeEditor = () => {
+  const closeEditor = async () => {
     if (busy) return;
     const original = new Set<number>(items(active ?? {}).map(item => Number(get(item, 'productId'))));
     const changed = original.size !== chosen.size || [...original].some(id => !chosen.has(id));
-    if (changed && !window.confirm('تغییرهای انتخاب محصول ذخیره نشده‌اند. بدون ذخیره بستن پنجره؟')) return;
+    if (changed && !(await confirm({ title: 'انتخاب ذخیره‌نشده', message: 'تغییرهای انتخاب محصول ذخیره نشده‌اند. بدون ذخیره بستن پنجره؟', confirmLabel: 'بستن بدون ذخیره', danger: true }))) return;
     setOpen(false);
   };
   useEffect(() => {
@@ -160,7 +162,7 @@ export function BundlesWorkspace() {
     const bundleId = Number(get(active, 'productBundleId'));
     const existing = new Set<number>(items(active).map(item => Number(get(item, 'productId'))));
     const removed = [...existing].filter(id => !chosen.has(id));
-    if (removed.length && !window.confirm(`${removed.length.toLocaleString('fa-IR')} محصول از این باندل حذف می‌شود. ادامه می‌دهید؟`)) return;
+    if (removed.length && !(await confirm({ title: 'حذف محصولات از باندل', message: `${removed.length.toLocaleString('fa-IR')} محصول از این باندل حذف می‌شود. ادامه می‌دهید؟`, confirmLabel: 'حذف محصولات', danger: true }))) return;
     setBusy(true);
     try {
       const result = await api<{ itemCount: number }>(`api/admin/catalog-settings/bundles/${bundleId}/items`, {
@@ -195,6 +197,7 @@ export function BundlesWorkspace() {
 }
 export function BrandsWorkspace() {
   const { show } = useToast();
+  const { confirm } = useConfirm();
   const [brands, setBrands] = useState<Row[]>([]);
   const [brandsLoading, setBrandsLoading] = useState(true);
   const [brandsError, setBrandsError] = useState("");
@@ -263,9 +266,9 @@ export function BrandsWorkspace() {
     }
   };
 
-  const closeEditor = () => {
+  const closeEditor = async () => {
     if (busy) return;
-    if (chosen.size && !window.confirm(`${chosen.size.toLocaleString("fa-IR")} انتخاب ذخیره نشده است. پنجره بسته شود؟`)) return;
+    if (chosen.size && !(await confirm({ title: 'انتخاب ذخیره‌نشده', message: `${chosen.size.toLocaleString("fa-IR")} انتخاب ذخیره نشده است. پنجره بسته شود؟`, confirmLabel: 'بستن بدون ذخیره', danger: true }))) return;
     searchController.current?.abort();
     searchRequest.current++;
     setActive(null);

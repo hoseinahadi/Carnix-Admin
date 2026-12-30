@@ -4,11 +4,13 @@ import endpoints from '@/lib/endpoints.json';
 import { useMemo, useState } from 'react';
 import { api, fillPath } from '@/lib/api';
 import { useToast } from './Toast';
+import { useConfirm } from './ConfirmProvider';
 
 type Endpoint = { method: string; path: string; action: string; auth?: string; controller: string };
 
 export function ApiCenter() {
   const { show } = useToast();
+  const { confirm } = useConfirm();
   const [queryText, setQueryText] = useState('');
   const [selected, setSelected] = useState<Endpoint | null>(null);
   const [params, setParams] = useState<Record<string, string>>({});
@@ -38,7 +40,7 @@ export function ApiCenter() {
       show(`مقدار مسیر «${missing.join('، ')}» را وارد کنید.`, 'error');
       return;
     }
-    if (selected.method !== 'GET' && !window.confirm(`درخواست ${selected.method} ممکن است اطلاعات را تغییر دهد. برای «${selected.path}» اجرا شود؟`)) return;
+    if (selected.method !== 'GET' && !(await confirm({ title: 'اجرای درخواست تغییر‌دهنده', message: `درخواست ${selected.method} ممکن است اطلاعات را تغییر دهد. برای «${selected.path}» اجرا شود؟`, confirmLabel: 'اجرای درخواست', danger: true }))) return;
     setBusy(true);
     try {
       let parsedQuery: Record<string, unknown> = {};

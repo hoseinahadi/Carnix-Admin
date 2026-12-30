@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { api } from '@/lib/api';
 import { useToast } from './Toast';
+import { useConfirm } from './ConfirmProvider';
 import styles from './StaticPagesWorkspace.module.css';
 
 type Section = { title: string; body: string };
@@ -21,6 +22,7 @@ const field = (row: Record<string, unknown>, key: string) => {
 
 export function StaticPagesWorkspace() {
   const { show } = useToast();
+  const { confirm } = useConfirm();
   const [slug, setSlug] = useState(pages[0].slug);
   const [draft, setDraft] = useState<PageDraft>(emptyDraft);
   const [saved, setSaved] = useState<PageDraft>(emptyDraft);
@@ -66,8 +68,8 @@ export function StaticPagesWorkspace() {
     return () => { requestSequence.current++; };
   }, [load, slug]);
 
-  const changePage = (next: string) => {
-    if (dirty && !window.confirm('تغییرهای ذخیره‌نشده کنار گذاشته شوند؟')) return;
+  const changePage = async (next: string) => {
+    if (dirty && !(await confirm({ title: 'تغییر صفحه', message: 'تغییرهای ذخیره‌نشده کنار گذاشته شوند؟', confirmLabel: 'تغییر صفحه', danger: true }))) return;
     setSlug(next);
   };
   const save = async (event: React.FormEvent<HTMLFormElement>) => {

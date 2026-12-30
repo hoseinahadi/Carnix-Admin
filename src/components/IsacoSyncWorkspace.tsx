@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Activity, AlertTriangle, ArrowDownToLine, Check, CircleDollarSign, Image as ImageIcon, LoaderCircle, PackageSearch, RefreshCw, Search, ShieldCheck, Upload, X } from 'lucide-react';
 import { api, tokenStore, unwrapData, unwrapList } from '@/lib/api';
 import { useAuth } from './AuthProvider';
+import { useConfirm } from './ConfirmProvider';
 import { makeIsacoReport, normalizeName, parseIsacoSnapshot, priceOptionKey, storePriceFromRial, type IsacoItem, type IsacoPriceField, type IsacoPriceOption, type IsacoRow, type StoreProduct } from '@/features/isaco/isacoSync';
 import styles from './IsacoSyncWorkspace.module.scss';
 
@@ -71,6 +72,7 @@ function localProductKey(product: StoreProduct) {
 
 export function IsacoSyncWorkspace() {
   const { logout } = useAuth();
+  const { confirm } = useConfirm();
   const fileRef = useRef<HTMLInputElement>(null);
   const storeProductsCache = useRef<StoreProduct[] | null>(null);
   const pendingPricePreview = useRef(false);
@@ -190,7 +192,7 @@ export function IsacoSyncWorkspace() {
   }
 
   async function startCrawler(mode: 'Prices' | 'Epc', resetCheckpoint = false) {
-    if (resetCheckpoint && !window.confirm('checkpoint و ادامهٔ اجرای قبلی از چرخهٔ فعال خارج می‌شود؛ یک نسخهٔ آرشیوی نگه می‌داریم و قیمت‌گیری از ابتدا شروع می‌شود. ادامه می‌دهید؟')) return;
+    if (resetCheckpoint && !(await confirm({ title: 'شروع قیمت‌گیری از ابتدا', message: 'checkpoint و ادامهٔ اجرای قبلی از چرخهٔ فعال خارج می‌شود؛ یک نسخهٔ آرشیوی نگه می‌داریم و قیمت‌گیری از ابتدا شروع می‌شود. ادامه می‌دهید؟', confirmLabel: 'شروع از ابتدا', danger: true }))) return;
     setBusy(true); setError(''); setMessage('');
     try {
       const response = await fetchIsacoLocal('/api/isaco/jobs', {
@@ -216,7 +218,7 @@ export function IsacoSyncWorkspace() {
   }
 
   async function cancelCrawler() {
-    if (!window.confirm('اجرای جاری لغو شود؟ پیشرفت ثبت‌شده و checkpoint حفظ می‌شود.')) return;
+    if (!(await confirm({ title: 'لغو اجرای جاری', message: 'اجرای جاری لغو شود؟ پیشرفت ثبت‌شده و checkpoint حفظ می‌شود.', confirmLabel: 'لغو اجرا', danger: true }))) return;
     setBusy(true); setError(''); setMessage('');
     try {
       const response = await fetchIsacoLocal('/api/isaco/jobs', { method: 'DELETE', headers: { Accept: 'application/json' } });
@@ -341,7 +343,7 @@ export function IsacoSyncWorkspace() {
     }).filter((task): task is { source: { path: string[]; imageFile?: string }; category: any; file: File | undefined; imageName: string } => !!task);
     if (!tasks.length) return;
     if (tasks.length > 200) { setError('در هر نوبت حداکثر ۲۰۰ تصویر دسته را اعمال کنید.'); return; }
-    if (!window.confirm(`تصویر ${tasks.length.toLocaleString('fa-IR')} دستهٔ انتخاب‌شده بارگذاری و ثبت شود؟`)) return;
+    if (!(await confirm({ title: 'ثبت تصاویر دسته‌ها', message: `تصویر ${tasks.length.toLocaleString('fa-IR')} دستهٔ انتخاب‌شده بارگذاری و ثبت شود؟`, confirmLabel: 'ثبت تصاویر' }))) return;
     setBusy(true); setError(''); setMessage('');
     let succeeded = 0; const failures: string[] = []; const succeededPaths = new Set<string>();
     for (const task of tasks) {
@@ -408,7 +410,7 @@ export function IsacoSyncWorkspace() {
     const grouped = new Map<number, typeof moves>();
     for (const move of moves) grouped.set(move.targetId, [...(grouped.get(move.targetId) ?? []), move]);
     const summary = [...grouped].map(([targetId, items]) => `${items.length} محصول ← ${localCategories.find(category => category.id === targetId)?.path.join(' / ') ?? items[0].targetName}`).join('\n');
-    if (!window.confirm(`پس از بازبینی، دستهٔ ${moves.length} محصول تغییر می‌کند:\n${summary}\n\nادامه می‌دهید؟`)) return;
+    if (!(await confirm({ title: 'تغییر دستهٔ محصولات', message: `پس از بازبینی، دستهٔ ${moves.length} محصول تغییر می‌کند:\n${summary}\n\nادامه می‌دهید؟`, confirmLabel: 'تغییر دسته‌ها', danger: true }))) return;
     setBusy(true); setError(''); setMessage('');
     let moved = 0; const failures: string[] = []; const succeededIds = new Set<number>();
     for (const [targetId, targetMoves] of grouped) {
@@ -500,7 +502,7 @@ export function IsacoSyncWorkspace() {
     const selectedPriceIds = selected.filter(id => rows.some(row => row.local.productId === id && row.canUpdate && row.proposedPrice !== null));
     if (!selectedPriceIds.length) return;
     if (selectedPriceIds.length > 500) { setError('در هر نوبت حداکثر ۵۰۰ قیمت را اعمال کنید.'); return; }
-    if (!window.confirm(`قیمت ${selectedPriceIds.length.toLocaleString('fa-IR')} محصول انتخاب‌شده در فروشگاه ثبت شود؟`)) return;
+    if (!(await confirm({ title: 'ثبت قیمت محصولات', message: `قیمت ${selectedPriceIds.length.toLocaleString('fa-IR')} محصول انتخاب‌شده در فروشگاه ثبت شود؟`, confirmLabel: 'ثبت قیمت‌ها' }))) return;
     setBusy(true); setError(''); setMessage('');
     const outcomes: { id: number; ok: boolean; reason?: string }[] = [];
     for (const id of selectedPriceIds) {
@@ -529,7 +531,7 @@ export function IsacoSyncWorkspace() {
       && normalizeLookupCode(row.proposedIsacoCode) !== normalizeLookupCode(row.local.isacoCode ?? ''));
     if (!chosenRows.length) return;
     if (chosenRows.length > 500) { setError('در هر نوبت حداکثر ۵۰۰ کد ایساکو ثبت کنید.'); return; }
-    if (!window.confirm(`کد ایساکوی انتخاب‌شده برای ${chosenRows.length.toLocaleString('fa-IR')} محصول ثبت شود؟ کد IKCO/فروشگاه تغییر نمی‌کند.`)) return;
+    if (!(await confirm({ title: 'ثبت کدهای ایساکو', message: `کد ایساکوی انتخاب‌شده برای ${chosenRows.length.toLocaleString('fa-IR')} محصول ثبت شود؟ کد IKCO/فروشگاه تغییر نمی‌کند.`, confirmLabel: 'ثبت کدها' }))) return;
     setBusy(true); setError(''); setMessage('');
     const outcomes: { id: number; code: string; ok: boolean; reason?: string }[] = [];
     for (const row of chosenRows) {
@@ -663,7 +665,7 @@ export function IsacoSyncWorkspace() {
       setError(`موردی برای ثبت دقیق نگاشت نشد. ${unmappedVehicles.toLocaleString('fa-IR')} سازگاری، ${unmatchedReplacementCodes.toLocaleString('fa-IR')} کد جایگزین و ${missingImages.toLocaleString('fa-IR')} تصویر نیازمند نگاشت/انتخاب پوشه هستند.`);
       return;
     }
-    if (!window.confirm(`برای ${vehicleIdsByProduct.size.toLocaleString('fa-IR')} محصول، ${modelLinkCount.toLocaleString('fa-IR')} اتصال خودرو، ${relations.size.toLocaleString('fa-IR')} رابطهٔ جایگزین و ${imageTasks.size.toLocaleString('fa-IR')} نقشهٔ محصول ثبت شود؟ فقط تطبیق‌های دقیق اعمال می‌شوند.`)) return;
+    if (!(await confirm({ title: 'ثبت اطلاعات کاتالوگ', message: `برای ${vehicleIdsByProduct.size.toLocaleString('fa-IR')} محصول، ${modelLinkCount.toLocaleString('fa-IR')} اتصال خودرو، ${relations.size.toLocaleString('fa-IR')} رابطهٔ جایگزین و ${imageTasks.size.toLocaleString('fa-IR')} نقشهٔ محصول ثبت شود؟ فقط تطبیق‌های دقیق اعمال می‌شوند.`, confirmLabel: 'ثبت اطلاعات' }))) return;
 
     setBusy(true); setError(''); setMessage('');
     const failedProducts: number[] = [];

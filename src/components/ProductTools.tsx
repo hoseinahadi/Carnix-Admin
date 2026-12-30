@@ -4,6 +4,7 @@ import { ProductReferenceField } from "./ProductReferenceField";
 import { CatalogDropdown } from "./CatalogDropdown";
 import { api, unwrapData, unwrapList } from "@/lib/api";
 import { useToast } from "./Toast";
+import { useConfirm } from "./ConfirmProvider";
 
 type Tab = "seo" | "attributes" | "tags" | "similarity" | "upload";
 const tabs: [Tab, string][] = [
@@ -295,6 +296,7 @@ function ToolDataStatus({
 }
 
 function Attributes() {
+  const { confirm } = useConfirm();
   const skuSource = useToolOptions("api/admin/product-skus/get-all");
   const featureSource = useToolOptions("api/FeatureDefinition");
   const optionSource = useToolOptions("api/FeatureOption");
@@ -350,7 +352,7 @@ function Attributes() {
     }
   };
   const del = async (id: any) => {
-    if (!window.confirm("این ویژگی از تنوع کالا حذف شود؟")) return;
+    if (!(await confirm({ title: 'حذف ویژگی تنوع کالا', message: 'این ویژگی از تنوع کالا حذف شود؟', confirmLabel: 'حذف ویژگی', danger: true }))) return;
     try {
       await api(`api/product-sku-attributes/delete/${id}`, {
         method: "DELETE",
@@ -474,6 +476,7 @@ function Attributes() {
   );
 }
 function Tags() {
+  const { confirm } = useConfirm();
   const tagSource = useToolOptions("api/tags/get-all");
   const tags = tagSource.rows;
   const { show } = useToast();
@@ -510,7 +513,7 @@ function Tags() {
     }
   };
   const del = async (id: any) => {
-    if (!window.confirm("اتصال این برچسب از محصول حذف شود؟")) return;
+    if (!(await confirm({ title: 'حذف اتصال برچسب', message: 'اتصال این برچسب از محصول حذف شود؟', confirmLabel: 'حذف اتصال', danger: true }))) return;
     try {
       await api(`api/product-tags/delete/${id}`, { method: "DELETE" });
       show("اتصال تگ حذف شد.");
@@ -564,6 +567,7 @@ function Tags() {
   );
 }
 function Similarity() {
+  const { confirm } = useConfirm();
   const { show } = useToast();
   const [product, setProduct] = useState(""),
     [to, setTo] = useState(""),
@@ -614,7 +618,7 @@ function Similarity() {
     }
   };
   const del = async (id: any) => {
-    if (!window.confirm("ارتباط این محصول مشابه حذف شود؟")) return;
+    if (!(await confirm({ title: 'حذف ارتباط محصول مشابه', message: 'ارتباط این محصول مشابه حذف شود؟', confirmLabel: 'حذف ارتباط', danger: true }))) return;
     try {
       await api(`api/product-similarities/delete/${id}`, { method: "DELETE" });
       show("حذف شد.");

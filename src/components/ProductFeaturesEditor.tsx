@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Plus, RefreshCw, Trash2 } from 'lucide-react';
 import { api, unwrapList } from '@/lib/api';
 import { useToast } from './Toast';
+import { useConfirm } from './ConfirmProvider';
 
 type Feature = { featureDefinitionId: number; name: string; dataType: string; unit?: string; isActive?: boolean };
 type CategoryFeature = { featureId: number; isActive?: boolean };
@@ -22,6 +23,7 @@ const unwrapRecord = (value: any) => {
 
 export function ProductFeaturesEditor({ productId }: { productId: number }) {
   const { show } = useToast();
+  const { confirm } = useConfirm();
   const [brandName, setBrandName] = useState('');
   const [definitions, setDefinitions] = useState<Feature[]>([]);
   const [categoryFeatureIds, setCategoryFeatureIds] = useState<number[] | null>(null);
@@ -153,7 +155,7 @@ export function ProductFeaturesEditor({ productId }: { productId: number }) {
   };
   const remove = async (value: Value) => {
     if (busy || loading || error || !value.featureValueId) return;
-    if (!window.confirm(`ویژگی «${value.featureName ?? value.featureId}» حذف شود؟`)) return;
+    if (!(await confirm({ title: 'حذف ویژگی محصول', message: `ویژگی «${value.featureName ?? value.featureId}» حذف شود؟`, confirmLabel: 'حذف ویژگی', danger: true }))) return;
     setBusy(true);
     try { await api(`api/FeatureValue/${value.featureValueId}`, { method: 'DELETE' }); show('ویژگی حذف شد.'); if (editingId === value.featureValueId) reset(); await load(); }
     catch (cause) { show(cause instanceof Error ? cause.message : 'حذف ویژگی ناموفق بود.', 'error'); }

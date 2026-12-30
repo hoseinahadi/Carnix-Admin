@@ -2,6 +2,7 @@
 import {useEffect,useMemo,useRef,useState} from 'react';
 import {api,API_BASE,unwrapData,unwrapList} from '@/lib/api';
 import {useToast} from './Toast';
+import {useConfirm} from './ConfirmProvider';
 
 function get(o:any,k:string){if(!o)return undefined;if(o[k]!==undefined)return o[k];const x=Object.keys(o).find(a=>a.toLowerCase()===k.toLowerCase());return x?o[x]:undefined}
 const orderStatLabels: Record<string,string> = {totalOrders:'کل سفارش‌ها',pendingOrders:'در انتظار',confirmedOrders:'تاییدشده',processingOrders:'در حال پردازش',shippedOrders:'ارسال‌شده',deliveredOrders:'تحویل‌شده'};
@@ -38,6 +39,7 @@ function OrderInformation({ order }: { order: any }) {
 }
 
 export function OrdersManager(){
+ const {confirm}=useConfirm();
  const {show}=useToast();
  const [rows,setRows]=useState<any[]>([]),[loading,setLoading]=useState(true),[status,setStatus]=useState(''),[search,setSearch]=useState(''),[selected,setSelected]=useState<any>(null),[statuses,setStatuses]=useState<any[]>([]),[stats,setStats]=useState<any>(null),[statusId,setStatusId]=useState(''),[carrierId,setCarrierId]=useState('0'),[carriers,setCarriers]=useState<any[]>([]),[reason,setReason]=useState(''),[page,setPage]=useState(1),[totalCount,setTotalCount]=useState(0),[busy,setBusy]=useState(false),[tracking,setTracking]=useState<any[]>([]),[inviteBusy,setInviteBusy]=useState(false);
  const [trackingState,setTrackingState]=useState<'loading'|'ready'|'error'>('loading');
@@ -53,7 +55,7 @@ export function OrdersManager(){
  const detail=async(id:any)=>{const request=++detailRequest.current;try{const order=unwrapData(await api(`api/admin/orders/${id}`));if(request!==detailRequest.current)return;setTracking([]);setTrackingState('loading');setSelected(order);const currentStatus=get(order,'orderStatusId')??get(order,'statusId')??statuses.find(s=>String(get(s,'code')??get(s,'title')??'').toLowerCase()===String(get(order,'status')??'').toLowerCase())?.orderStatusId;const shipment=get(order,'shipment')??get(order,'shipments')?.[0];setStatusId(currentStatus?String(currentStatus):'');setCarrierId(String(get(shipment,'shippingCarrierId')??0));setReason('');}catch(e:any){if(request===detailRequest.current)show(e.message,'error')}};
  useEffect(()=>{const requestedOrderId=Number(new URLSearchParams(window.location.search).get('orderId'));if(Number.isInteger(requestedOrderId)&&requestedOrderId>0)void detail(requestedOrderId)},[]);
  const change=async()=>{if(!selected||!statusId||busy)return;setBusy(true);try{await api(`api/admin/orders/${get(selected,'orderId')}/status`,{method:'PATCH',body:{statusId:+statusId,carrierId:+carrierId||0}});show('وضعیت سفارش تغییر کرد.');await load(page);await detail(get(selected,'orderId'))}catch(e:any){show(e.message,'error')}finally{setBusy(false)}};
- const cancel=async()=>{if(!selected||!reason.trim()||busy)return;if(!window.confirm(`سفارش مشتری ${get(selected,'customerFirstName')??''} لغو شود؟ این عملیات روی روند سفارش اثر می‌گذارد.`))return;setBusy(true);try{await api(`api/admin/orders/${get(selected,'orderId')}/cancel`,{method:'POST',body:{reason:reason.trim()}});show('سفارش لغو شد.');setReason('');await load(page);closeDetails()}catch(e:any){show(e.message,'error')}finally{setBusy(false)}};
+ const cancel=async()=>{if(!selected||!reason.trim()||busy)return;if(!await confirm({title:'لغو سفارش',message:`سفارش مشتری ${get(selected,'customerFirstName')??''} لغو شود؟ این عملیات روی روند سفارش اثر می‌گذارد.`,confirmLabel:'لغو سفارش',danger:true}))return;setBusy(true);try{await api(`api/admin/orders/${get(selected,'orderId')}/cancel`,{method:'POST',body:{reason:reason.trim()}});show('سفارش لغو شد.');setReason('');await load(page);closeDetails()}catch(e:any){show(e.message,'error')}finally{setBusy(false)}};
  const invite=async()=>{if(!selected||!carrierId||carrierId==='0'||inviteBusy)return;setInviteBusy(true);try{const result=await api(`api/admin/operations/orders/${get(selected,'orderId')}/invite-carrier`,{method:'POST',body:{carrierId:Number(carrierId)}});show(get(result,'message')||'دعوت‌نامه برای پیک پیامک شد.');await detail(get(selected,'orderId'))}catch(e:any){show(e.message,'error')}finally{setInviteBusy(false)}};
  useEffect(()=>{
    if(!selected)return;

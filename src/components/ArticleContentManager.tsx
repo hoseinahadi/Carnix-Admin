@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { api, API_BASE, unwrapList } from '@/lib/api';
 import { useToast } from './Toast';
+import { useConfirm } from './ConfirmProvider';
 import { ArticlePublishingGuide } from './ArticlePublishingGuide';
 import {CatalogDropdown} from './CatalogDropdown';
 
@@ -32,6 +33,7 @@ const toForm = (value: any): EditorForm => {
 
 export function ArticleContentManager() {
   const { show } = useToast();
+  const { confirm } = useConfirm();
   const [rows, setRows] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
@@ -113,9 +115,9 @@ export function ArticleContentManager() {
     return () => window.removeEventListener('beforeunload', warn);
   }, [editorOpen, isDirty, saving, uploadingCover]);
   useEffect(() => () => { editorRequest.current++; }, []);
-  const closeEditor = () => {
+  const closeEditor = async () => {
     if (saving || uploadingCover) return;
-    if (isDirty && !window.confirm('تغییرات مقاله ذخیره نشده است. بدون ذخیره بسته شود؟')) return;
+    if (isDirty && !(await confirm({ title: 'تغییرات ذخیره‌نشده', message: 'تغییرات مقاله ذخیره نشده است. بدون ذخیره بسته شود؟', confirmLabel: 'بستن بدون ذخیره', danger: true }))) return;
     editorRequest.current++;
     setLoadingEditor(false);
     setEditorOpen(false);
@@ -233,7 +235,7 @@ export function ArticleContentManager() {
   };
   const [deletingId, setDeletingId] = useState<number | null>(null);
   const removeArticle = async (id: number, title: string) => {
-    if (!window.confirm(`مقاله «${title}» حذف شود؟`)) return;
+    if (!(await confirm({ title: 'حذف مقاله', message: `مقاله «${title}» حذف شود؟`, confirmLabel: 'حذف مقاله', danger: true }))) return;
     setDeletingId(id);
     try {
       await api(`api/ContentManager/${id}`, { method: 'DELETE' });

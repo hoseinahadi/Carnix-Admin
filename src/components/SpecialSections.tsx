@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AlertTriangle, CheckCircle2, MessageCircle, RotateCcw, Search, Send, ShieldCheck, Star, UserRound } from 'lucide-react';
 import { api, unwrapList } from '@/lib/api';
 import { useToast } from './Toast';
+import { useConfirm } from './ConfirmProvider';
 import { ProductReferenceField } from './ProductReferenceField';
 
 type Action = { projectActionId: number; actionName: string; httpMethod: string; route: string; description?: string; isSensitive?: boolean; isAccess: boolean };
@@ -18,6 +19,7 @@ const pick = (row: any, ...keys: string[]) => {
 
 export function Permissions() {
   const { show } = useToast();
+  const { confirm } = useConfirm();
   const [roles, setRoles] = useState<any[]>([]);
   const [rolesLoading, setRolesLoading] = useState(true);
   const [rolesError, setRolesError] = useState('');
@@ -95,9 +97,9 @@ export function Permissions() {
     })));
     setDirty(true);
   };
-  const selectRole = (nextRoleId: string) => {
+  const selectRole = async (nextRoleId: string) => {
     if (busy) return;
-    if (dirty && !window.confirm('تغییرات این نقش هنوز ذخیره نشده است. بدون ذخیره نقش را عوض می‌کنید؟')) return;
+    if (dirty && !(await confirm({ title: 'تغییر نقش', message: 'تغییرات این نقش هنوز ذخیره نشده است. بدون ذخیره نقش را عوض می‌کنید؟', confirmLabel: 'تغییر نقش', danger: true }))) return;
     loadSequence.current++;
     setLoading(false);
     setRoleId(nextRoleId);
@@ -121,7 +123,7 @@ export function Permissions() {
   };
   const rescan = async () => {
     if (busy || loading) return;
-    if (dirty && !window.confirm('تغییرهای دسترسی هنوز ذخیره نشده‌اند. همگام‌سازی ساختار آن‌ها را کنار می‌گذارد. ادامه می‌دهید؟')) return;
+    if (dirty && !(await confirm({ title: 'همگام‌سازی دسترسی‌ها', message: 'تغییرهای دسترسی هنوز ذخیره نشده‌اند. همگام‌سازی ساختار آن‌ها را کنار می‌گذارد. ادامه می‌دهید؟', confirmLabel: 'همگام‌سازی', danger: true }))) return;
     setBusy(true);
     try { await api('api/Permissions/RescanSystemActions', { method: 'POST' }); show('ساختار Actionها همگام شد.'); await load(); }
     catch (cause: any) { show(cause.message, 'error'); }

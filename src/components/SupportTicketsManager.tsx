@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Headphones, RefreshCw, Send, X } from 'lucide-react';
 import { api, unwrapData } from '@/lib/api';
 import { useToast } from './Toast';
+import { useConfirm } from './ConfirmProvider';
 
 const get = (source: any, key: string) => {
   if (!source || typeof source !== 'object') return undefined;
@@ -20,6 +21,7 @@ const statusLabel = (value: unknown) => String(value ?? '').toLocaleLowerCase() 
 
 export function SupportTicketsManager() {
   const { show } = useToast();
+  const { confirm } = useConfirm();
   const [tickets, setTickets] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [selected, setSelected] = useState<any>(null);
@@ -76,9 +78,9 @@ export function SupportTicketsManager() {
       if (request === detailRequest.current) setOpeningId(null);
     }
   };
-  const closeTicket = () => {
+  const closeTicket = async () => {
     if (busy) return;
-    if (reply.trim() && !window.confirm('متن پاسخ ارسال نشده است. تیکت بسته شود؟')) return;
+    if (reply.trim() && !(await confirm({ title: 'بستن تیکت', message: 'متن پاسخ ارسال نشده است. تیکت بسته شود؟', confirmLabel: 'بستن بدون ارسال', danger: true }))) return;
     detailRequest.current++;
     setSelected(null);
     setReply('');
