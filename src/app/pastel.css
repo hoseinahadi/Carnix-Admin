@@ -269,3 +269,8 @@ body:has(.modal-layer),body:has(.drawer-layer){overflow:hidden}.admin-v3-content
 .admin-v3-content .pagination button {
   min-height: 44px;
 }
+
+.ticket-reply-count {
+  color: var(--muted);
+  font-size: 12px;
+}
