@@ -3,7 +3,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Banknote, CheckCircle2, CircleDollarSign, RefreshCw, Search, Truck, XCircle } from 'lucide-react';
 import { api, unwrapList } from '@/lib/api';
-import { useToast } from './Toast';
 
 type Row = Record<string, unknown>;
 
@@ -19,27 +18,33 @@ const active = (row: Row) => read(row, 'isActive', 'active') !== false;
 const money = (value: unknown) => Number(value || 0).toLocaleString('fa-IR');
 
 export function CommerceSettingsWorkspace() {
-  const { show } = useToast();
   const [shipping, setShipping] = useState<Row[]>([]);
   const [payments, setPayments] = useState<Row[]>([]);
   const [query, setQuery] = useState('');
   const [loading, setLoading] = useState(true);
+  const [shippingError, setShippingError] = useState('');
+  const [paymentError, setPaymentError] = useState('');
 
   const load = useCallback(async () => {
     setLoading(true);
-    try {
-      const [shippingResponse, paymentResponse] = await Promise.all([
+    setShippingError('');
+    setPaymentError('');
+    const [shippingResult, paymentResult] = await Promise.allSettled([
         api('api/ShippingMethod/GetAll'),
         api('api/PaymentMethod'),
-      ]);
-      setShipping(unwrapList(shippingResponse));
-      setPayments(unwrapList(paymentResponse));
-    } catch (cause: any) {
-      show(cause.message || 'دریافت تنظیمات ارسال و پرداخت انجام نشد.', 'error');
-    } finally {
-      setLoading(false);
+    ]);
+    if (shippingResult.status === 'fulfilled') setShipping(unwrapList(shippingResult.value));
+    else {
+      setShipping([]);
+      setShippingError(shippingResult.reason instanceof Error ? shippingResult.reason.message : 'دریافت روش‌های ارسال ناموفق بود.');
     }
-  }, [show]);
+    if (paymentResult.status === 'fulfilled') setPayments(unwrapList(paymentResult.value));
+    else {
+      setPayments([]);
+      setPaymentError(paymentResult.reason instanceof Error ? paymentResult.reason.message : 'دریافت روش‌های پرداخت ناموفق بود.');
+    }
+    setLoading(false);
+  }, []);
 
   useEffect(() => { void load(); }, [load]);
 
@@ -62,8 +67,8 @@ export function CommerceSettingsWorkspace() {
     </div>
     <div className="commerce-toolbar card"><div className="searchbox"><Search size={16}/><input value={query} onChange={event => setQuery(event.target.value)} placeholder="جست‌وجوی روش ارسال یا پرداخت…" aria-label="جست‌وجوی تنظیمات ارسال و پرداخت"/></div><span>{(visibleShipping.length + visiblePayments.length).toLocaleString('fa-IR')} مورد نمایش داده می‌شود</span></div>
     {loading ? <div className="loading card"><i/><span>در حال دریافت تنظیمات فروشگاه…</span></div> : <div className="commerce-settings-grid">
-      <section className="card commerce-panel"><header><div><Truck size={20}/><span><b>روش‌های ارسال</b><small>نحوه و هزینه تحویل سفارش</small></span></div><strong>{visibleShipping.length.toLocaleString('fa-IR')}</strong></header><div className="commerce-list">{visibleShipping.length ? visibleShipping.map((row, index) => <article key={String(read(row, 'shippingMethodId', 'id') ?? index)}><div className="commerce-state" data-active={active(row)}>{active(row) ? <CheckCircle2/> : <XCircle/>}</div><div><b>{String(read(row, 'name', 'title') ?? `روش ارسال ${index + 1}`)}</b><p>{String(read(row, 'description') ?? 'توضیحی ثبت نشده است.')}</p></div><span className="commerce-price">{money(read(row, 'baseCost'))}<small>ریال</small></span></article>) : <div className="empty small">روش ارسالی با این عبارت پیدا نشد.</div>}</div></section>
-      <section className="card commerce-panel"><header><div><CircleDollarSign size={20}/><span><b>روش‌های پرداخت</b><small>درگاه‌ها و گزینه‌های پرداخت سفارش</small></span></div><strong>{visiblePayments.length.toLocaleString('fa-IR')}</strong></header><div className="commerce-list">{visiblePayments.length ? visiblePayments.map((row, index) => <article key={String(read(row, 'paymentMethodId', 'id') ?? index)}><div className="commerce-state" data-active={active(row)}>{active(row) ? <CheckCircle2/> : <XCircle/>}</div><div><b>{String(read(row, 'name', 'title') ?? `روش پرداخت ${index + 1}`)}</b><p>{String(read(row, 'description') ?? (active(row) ? 'این روش در فرایند ثبت سفارش در دسترس است.' : 'این روش فعلاً غیرفعال است.'))}</p></div><span className={`badge ${active(row) ? 'ok' : 'muted'}`}>{active(row) ? 'فعال' : 'غیرفعال'}</span></article>) : <div className="empty small">روش پرداختی با این عبارت پیدا نشد.</div>}</div></section>
+      <section className="card commerce-panel"><header><div><Truck size={20}/><span><b>روش‌های ارسال</b><small>نحوه و هزینه تحویل سفارش</small></span></div><strong>{visibleShipping.length.toLocaleString('fa-IR')}</strong></header><div className="commerce-list">{shippingError ? <div className="error-state" role="alert"><b>دریافت روش‌های ارسال ناموفق بود</b><span>{shippingError}</span><button type="button" className="ghost" onClick={() => void load()} disabled={loading}>تلاش دوباره</button></div> : visibleShipping.length ? visibleShipping.map((row, index) => <article key={String(read(row, 'shippingMethodId', 'id') ?? index)}><div className="commerce-state" data-active={active(row)}>{active(row) ? <CheckCircle2/> : <XCircle/>}</div><div><b>{String(read(row, 'name', 'title') ?? `روش ارسال ${index + 1}`)}</b><p>{String(read(row, 'description') ?? 'توضیحی ثبت نشده است.')}</p></div><span className="commerce-price">{money(read(row, 'baseCost'))}<small>ریال</small></span></article>) : <div className="empty small">{query ? 'روش ارسالی با این عبارت پیدا نشد.' : 'روش ارسالی ثبت نشده است.'}</div>}</div></section>
+      <section className="card commerce-panel"><header><div><CircleDollarSign size={20}/><span><b>روش‌های پرداخت</b><small>درگاه‌ها و گزینه‌های پرداخت سفارش</small></span></div><strong>{visiblePayments.length.toLocaleString('fa-IR')}</strong></header><div className="commerce-list">{paymentError ? <div className="error-state" role="alert"><b>دریافت روش‌های پرداخت ناموفق بود</b><span>{paymentError}</span><button type="button" className="ghost" onClick={() => void load()} disabled={loading}>تلاش دوباره</button></div> : visiblePayments.length ? visiblePayments.map((row, index) => <article key={String(read(row, 'paymentMethodId', 'id') ?? index)}><div className="commerce-state" data-active={active(row)}>{active(row) ? <CheckCircle2/> : <XCircle/>}</div><div><b>{String(read(row, 'name', 'title') ?? `روش پرداخت ${index + 1}`)}</b><p>{String(read(row, 'description') ?? (active(row) ? 'این روش در فرایند ثبت سفارش در دسترس است.' : 'این روش فعلاً غیرفعال است.'))}</p></div><span className={`badge ${active(row) ? 'ok' : 'muted'}`}>{active(row) ? 'فعال' : 'غیرفعال'}</span></article>) : <div className="empty small">{query ? 'روش پرداختی با این عبارت پیدا نشد.' : 'روش پرداختی ثبت نشده است.'}</div>}</div></section>
     </div>}
   </>;
 }
