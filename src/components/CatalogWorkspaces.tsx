@@ -333,6 +333,39 @@ export function BrandsWorkspace() {
   return <div className={styles.brandWorkspace}>
     <div className="page-head"><div><div className="eyebrow">کاتالوگ</div><h1>برندها و محصولات</h1><p>نام یا کد محصول را جست‌وجو کنید و به برند دلخواه اختصاص دهید.</p></div></div>
     {brandsLoading ? <div className="card loading" role="status"><i/><span>در حال دریافت برندها…</span></div> : brandsError ? <div className="card error-state" role="alert"><b>دریافت برندها ناموفق بود</b><span>{brandsError}</span><button type="button" className="ghost" onClick={() => void loadBrands()}>تلاش دوباره</button></div> : brands.length ? <div className="brand-grid">{brands.map((brand) => <article className="card brand-card" key={get(brand, 'brandId')}><div className="brand-avatar">{String(get(brand, 'name') ?? 'ب').slice(0, 1)}</div><div><h3>{get(brand, 'name')}</h3><p>{get(brand, 'countryOfOrigin') || 'کشور سازنده ثبت نشده'}</p></div><button type="button" className="primary" onClick={() => { setActive(brand); setKeyword(''); setProducts([]); setSearchError(''); setChosen(new Set()); setChosenRows(new Map()); setResultPage(1); setResultPages(1); }}>افزودن محصول</button></article>)}</div> : <div className="card empty"><b>برندی ثبت نشده است.</b></div>}
-    {active && <div className="modal-layer" onMouseDown={(event) => { if (event.target === event.currentTarget) closeEditor(); }}><div ref={modalRef} className="modal assignment-modal" role="dialog" aria-modal="true" aria-labelledby="brand-assignment-title" onKeyDown={trapModalFocus} onMouseDown={(event) => event.stopPropagation()}><header><div><b id="brand-assignment-title">افزودن محصول به برند {get(active, 'name')}</b><span>نام یا کد کالا را جست‌وجو کنید. نتیجه‌ها از کل کاتالوگ دریافت می‌شوند.</span></div><button type="button" aria-label="بستن پنجره" onClick={closeEditor} disabled={busy}>×</button></header><div className="entity-search"><Search size={16}/><input ref={searchInputRef} value={keyword} onChange={(event) => { setKeyword(event.target.value); setProducts([]); setSearchError(''); setResultPage(1); }} onKeyDown={(event) => { if (event.key === 'Enter') { event.preventDefault(); void search(1); } }} placeholder="نام یا کد محصول" aria-label="جست‌وجوی محصول برای برند"/><button type="button" className="ghost" disabled={searching || !keyword.trim()} onClick={() => void search(1)}>{searching ? 'در حال جست‌وجو...' : 'جست‌وجو'}</button></div>{searching ? <div className="loading" role="status"><i/><span>در حال جست‌وجوی محصولات…</span></div> : searchError ? <div className="error-state" role="alert"><span>{searchError}</span><button type="button" className="ghost" onClick={() => void search(1)}>تلاش دوباره</button></div> : products.length ? <><Picker rows={products} selected={chosen} setSelected={select} placeholder="فیلتر در نتایج..."/>{resultPages > 1 && <div className="catalog-pagination"><button type="button" className="ghost" disabled={resultPage <= 1 || searching} onClick={() => { const next = resultPage - 1; setResultPage(next); void search(next); }}>قبلی</button><span>صفحهٔ {resultPage.toLocaleString('fa-IR')} از {resultPages.toLocaleString('fa-IR')}</span><button type="button" className="ghost" disabled={resultPage >= resultPages || searching} onClick={() => { const next = resultPage + 1; setResultPage(next); void search(next); }}>بعدی</button></div>}</> : <div className="empty small">{keyword.trim() ? 'محصولی با این نام یا کد پیدا نشد.' : 'نام یا کد محصول را وارد کنید.'}</div>}<footer><span>{chosen.size.toLocaleString('fa-IR')} محصول انتخاب شده</span><button type="button" className="ghost" onClick={closeEditor} disabled={busy}>انصراف</button><button type="button" className="primary" disabled={busy || !chosen.size} onClick={() => void save()}>{busy ? 'در حال ذخیره...' : 'ثبت محصولات برند'}</button></footer></div></div>}
+    {active && (
+      <div className="modal-layer" onMouseDown={(event) => { if (event.target === event.currentTarget) closeEditor(); }}>
+        <div ref={modalRef} className="modal assignment-modal" role="dialog" aria-modal="true" aria-labelledby="brand-assignment-title" onKeyDown={trapModalFocus} onMouseDown={(event) => event.stopPropagation()}>
+          <header>
+            <div><b id="brand-assignment-title">افزودن محصول به برند {get(active, "name")}</b><span>نام یا کد کالا را جست‌وجو کنید. نتیجه‌ها از کل کاتالوگ دریافت می‌شوند.</span></div>
+            <button type="button" aria-label="بستن پنجره" onClick={closeEditor} disabled={busy}>×</button>
+          </header>
+          <div className="entity-search">
+            <Search size={16} />
+            <input ref={searchInputRef} value={keyword} onChange={(event) => {
+              setKeyword(event.target.value);
+              setProducts([]);
+              setSearchError("");
+              setResultPage(1);
+              setResultPages(1);
+            }} onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); void search(1); } }} placeholder="نام یا کد محصول" aria-label="جست‌وجوی محصول برای برند" />
+            <button type="button" className="ghost" disabled={searching || !keyword.trim()} onClick={() => void search(1)}>{searching ? "در حال جست‌وجو..." : "جست‌وجو"}</button>
+          </div>
+          {searching ? <div className="loading" role="status"><i/><span>در حال جست‌وجوی محصولات…</span></div> : searchError ? <div className="error-state" role="alert"><span>{searchError}</span><button type="button" className="ghost" onClick={() => void search(1)}>تلاش دوباره</button></div> : products.length ? <Picker rows={products} selected={chosen} setSelected={select} placeholder="فیلتر در نتایج..." /> : <div className="empty small">{keyword.trim() ? "در این صفحه محصول قابل‌افزودنی پیدا نشد." : "نام یا کد محصول را وارد کنید."}</div>}
+          {!searching && !searchError && resultPages > 1 && (
+            <div className="catalog-pagination">
+              <button type="button" className="ghost" disabled={resultPage <= 1} onClick={() => { const next = resultPage - 1; setResultPage(next); void search(next); }}>قبلی</button>
+              <span>صفحهٔ {resultPage.toLocaleString("fa-IR")} از {resultPages.toLocaleString("fa-IR")}</span>
+              <button type="button" className="ghost" disabled={resultPage >= resultPages} onClick={() => { const next = resultPage + 1; setResultPage(next); void search(next); }}>بعدی</button>
+            </div>
+          )}
+          <footer>
+            <span>{chosen.size.toLocaleString("fa-IR")} محصول انتخاب شده</span>
+            <button type="button" className="ghost" onClick={closeEditor} disabled={busy}>انصراف</button>
+            <button type="button" className="primary" disabled={busy || !chosen.size} onClick={() => void save()}>{busy ? "در حال ذخیره..." : "ثبت محصولات برند"}</button>
+          </footer>
+        </div>
+      </div>
+    )}
   </div>;
 }
