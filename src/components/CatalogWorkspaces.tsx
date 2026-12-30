@@ -5,6 +5,7 @@ import { Boxes, ChevronLeft, ChevronDown, FolderTree, PackagePlus, Search, Spark
 import { API_BASE, api, unwrapData, unwrapList } from '@/lib/api';
 import { useToast } from './Toast';
 import { useConfirm } from './ConfirmProvider';
+import { useDialogFocus } from '@/hooks/useDialogFocus';
 import styles from './CatalogWorkspaces.module.css';
 
 type Row = Record<string, any>;
@@ -61,6 +62,7 @@ export function BundlesWorkspace() {
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const searchInputRef = useRef<HTMLInputElement>(null);
+  const bundleDialogRef = useDialogFocus<HTMLDivElement>(open, () => { void closeEditor(); });
 
   const items = (bundle: Row) => {
     const value = get(bundle, 'items') ?? get(bundle, 'bundleItems');
@@ -133,11 +135,8 @@ export function BundlesWorkspace() {
     setOpen(false);
   };
   useEffect(() => {
-    if (!open) return;
-    const onKeyDown = (event: KeyboardEvent) => { if (event.key === 'Escape') closeEditor(); };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [open, busy, chosen, active]);
+    if (open) searchInputRef.current?.focus();
+  }, [open]);
   const toggleProduct = (product: Row) => {
     const id = productId(product);
     if (!id) return;
@@ -186,7 +185,7 @@ export function BundlesWorkspace() {
       <footer><b>{Number(get(bundle, 'price') ?? 0).toLocaleString('fa-IR')} ریال</b><button type="button" className="primary" onClick={() => manage(bundle)}>مدیریت محصولات</button></footer>
     </article>)}</div>
     {open && active && <div className="modal-layer" onMouseDown={event => { if (event.target === event.currentTarget) closeEditor(); }}>
-      <div className="modal assignment-modal" role="dialog" aria-modal="true" aria-labelledby="bundle-dialog-title" onMouseDown={event => event.stopPropagation()}>
+      <div ref={bundleDialogRef} tabIndex={-1} className="modal assignment-modal" role="dialog" aria-modal="true" aria-labelledby="bundle-dialog-title" onMouseDown={event => event.stopPropagation()}>
         <header><div><b id="bundle-dialog-title">محصولات باندل</b><span>{get(active, 'title')}</span></div><button type="button" aria-label="بستن پنجره" onClick={closeEditor} disabled={busy}>×</button></header>
         <div className="entity-search"><Search size={16}/><input ref={searchInputRef} type="search" value={query} onChange={event => { setQuery(event.target.value); setResultPage(1); }} placeholder="نام یا کد محصول را وارد کنید…"/><span>{chosen.size.toLocaleString('fa-IR')} انتخاب</span></div>
         {searching ? <div className="loading" role="status"><i/><span>در حال جست‌وجوی محصولات…</span></div> : query.trim().length < 2 ? <div className="empty small">برای پیدا کردن محصول، دست‌کم دو نویسه از نام یا کد آن را جست‌وجو کنید.</div> : results.length ? <><div className="entity-grid">{results.map(product => { const id = productId(product); const selected = chosen.has(id); return <button type="button" className={selected ? 'selected' : ''} onClick={() => toggleProduct(product)} key={id}><span className="entity-check">{selected ? '✓' : ''}</span><div><b>{productName(product)}</b><small>{get(product, 'productCode') ?? 'بدون کد'} · {get(product, 'categoryName') ?? 'بدون دسته'}</small></div></button>; })}</div>{resultPages > 1 && <div className="catalog-pagination"><button type="button" className="ghost" disabled={resultPage <= 1 || searching} onClick={() => setResultPage(page => page - 1)}>قبلی</button><span>صفحهٔ {resultPage.toLocaleString('fa-IR')} از {resultPages.toLocaleString('fa-IR')}</span><button type="button" className="ghost" disabled={resultPage >= resultPages || searching} onClick={() => setResultPage(page => page + 1)}>بعدی</button></div>}</> : <div className="empty small">محصولی با این نام یا کد پیدا نشد.</div>}
@@ -212,10 +211,10 @@ export function BrandsWorkspace() {
   const [busy, setBusy] = useState(false);
   const [searching, setSearching] = useState(false);
   const [searchError, setSearchError] = useState("");
-  const modalRef = useRef<HTMLDivElement>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
   const searchRequest = useRef(0);
   const searchController = useRef<AbortController | null>(null);
+  const brandDialogRef = useDialogFocus<HTMLDivElement>(Boolean(active), () => { void closeEditor(); });
 
   const loadBrands = useCallback(async () => {
     setBrandsLoading(true);
@@ -279,30 +278,6 @@ export function BrandsWorkspace() {
     setSearchError("");
   };
 
-  const trapModalFocus = (event: React.KeyboardEvent<HTMLDivElement>) => {
-    if (event.key === "Escape") {
-      event.preventDefault();
-      closeEditor();
-      return;
-    }
-    if (event.key !== "Tab") return;
-    const controls = Array.from(
-      modalRef.current?.querySelectorAll<HTMLElement>(
-        'button:not([disabled]), input:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])',
-      ) ?? [],
-    ).filter((element) => element.getClientRects().length > 0);
-    if (!controls.length) return;
-    const first = controls[0];
-    const last = controls[controls.length - 1];
-    if (event.shiftKey && document.activeElement === first) {
-      event.preventDefault();
-      last.focus();
-    } else if (!event.shiftKey && document.activeElement === last) {
-      event.preventDefault();
-      first.focus();
-    }
-  };
-
   const select = (next: Set<number>) => {
     setChosen(next);
     setChosenRows((current) => {
@@ -339,7 +314,7 @@ export function BrandsWorkspace() {
     {brandsLoading ? <div className="card loading" role="status"><i/><span>در حال دریافت برندها…</span></div> : brandsError ? <div className="card error-state" role="alert"><b>دریافت برندها ناموفق بود</b><span>{brandsError}</span><button type="button" className="ghost" onClick={() => void loadBrands()}>تلاش دوباره</button></div> : brands.length ? <div className="brand-grid">{brands.map((brand) => { const name = String(get(brand, 'name') ?? 'برند'); const image = brandImage(get(brand, 'logoUrl')); return <article className="card brand-card" key={get(brand, 'brandId')}><div className="brand-avatar"><span aria-hidden="true">{name.slice(0, 1)}</span>{image && <img src={image} alt="" aria-hidden="true" onError={event => { event.currentTarget.hidden = true; }} />}</div><div><h3>{name}</h3><p>{get(brand, 'countryOfOrigin') || 'کشور سازنده ثبت نشده'}</p></div><button type="button" className="primary" onClick={() => { setActive(brand); setKeyword(''); setProducts([]); setSearchError(''); setChosen(new Set()); setChosenRows(new Map()); setResultPage(1); setResultPages(1); }}>افزودن محصول</button></article>; })}</div> : <div className="card empty"><b>برندی ثبت نشده است.</b></div>}
     {active && (
       <div className="modal-layer" onMouseDown={(event) => { if (event.target === event.currentTarget) closeEditor(); }}>
-        <div ref={modalRef} className="modal assignment-modal" role="dialog" aria-modal="true" aria-labelledby="brand-assignment-title" onKeyDown={trapModalFocus} onMouseDown={(event) => event.stopPropagation()}>
+        <div ref={brandDialogRef} tabIndex={-1} className="modal assignment-modal" role="dialog" aria-modal="true" aria-labelledby="brand-assignment-title" onMouseDown={(event) => event.stopPropagation()}>
           <header>
             <div><b id="brand-assignment-title">افزودن محصول به برند {get(active, "name")}</b><span>نام یا کد کالا را جست‌وجو کنید. نتیجه‌ها از کل کاتالوگ دریافت می‌شوند.</span></div>
             <button type="button" aria-label="بستن پنجره" onClick={closeEditor} disabled={busy}>×</button>
