@@ -166,11 +166,11 @@
   .content { min-height: calc(100vh - 64px); padding: 18px 13px 28px; }
   :global(.admin-v3-content .page-head) { align-items: stretch; gap: 12px; margin-bottom: 18px; padding-bottom: 15px; }
   :global(.admin-v3-content .page-head h1) { font-size: 21px; }
-  :global(.admin-v3-content .page-head p) { font-size: 11px; }
+  :global(.admin-v3-content .page-head p) { font-size: 14px; line-height: 1.8; }
   :global(.admin-v3-content .page-head > button) { align-self: flex-start; }
   :global(.admin-v3-content .toolbar) { align-items: stretch; flex-direction: column; }
   :global(.admin-v3-content .searchbox) { width: 100%; min-width: 0; }
-  :global(.admin-v3-content .toolbar > button), :global(.admin-v3-content .toolbar > select) { min-height: 40px; }
+  :global(.admin-v3-content .toolbar > button), :global(.admin-v3-content .toolbar > select) { min-height: 44px; }
   :global(.admin-v3-content .table-wrap) { margin-inline: -1px; overflow-x: auto; }
   :global(.admin-v3-content table) { min-width: 720px; }
   :global(.admin-v3-content .stats-grid) { gap: 8px; }
