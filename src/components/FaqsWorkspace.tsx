@@ -25,11 +25,13 @@ export function FaqsWorkspace() {
   const [rows, setRows] = useState<Faq[]>([]);
   const [query, setQuery] = useState('');
   const [draft, setDraft] = useState<Draft>(emptyDraft);
+  const [savedDraft, setSavedDraft] = useState<Draft>(emptyDraft);
   const [editingId, setEditingId] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const [formError, setFormError] = useState('');
+  const dirty = useMemo(() => JSON.stringify(draft) !== JSON.stringify(savedDraft), [draft, savedDraft]);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -45,12 +47,28 @@ export function FaqsWorkspace() {
     return rows.filter(row => !term || `${value(row, 'question') ?? ''} ${value(row, 'answer') ?? ''} ${value(row, 'category') ?? ''}`.toLocaleLowerCase('fa').includes(term));
   }, [rows, query]);
 
-  const beginEdit = (row: Faq) => {
+  useEffect(() => {
+    if (!dirty) return;
+    const warn = (event: BeforeUnloadEvent) => { event.preventDefault(); event.returnValue = ''; };
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, [dirty]);
+
+  const beginEdit = async (row: Faq) => {
+    if (dirty && !(await confirm({ title: 'تغییر ذخیره‌نشده', message: 'پیش‌نویس فعلی ذخیره نشده است. با بازکردن پرسش دیگر، این تغییرها کنار گذاشته می‌شوند.', confirmLabel: 'بازکردن پرسش دیگر', danger: true }))) return;
+    const nextDraft = toDraft(row);
     setEditingId(Number(value(row, 'faqId')));
-    setDraft(toDraft(row));
+    setDraft(nextDraft);
+    setSavedDraft(nextDraft);
     setFormError('');
   };
-  const cancelEdit = () => { setEditingId(null); setDraft(emptyDraft); setFormError(''); };
+  const cancelEdit = async (force = false) => {
+    if (!force && dirty && !(await confirm({ title: 'کنارگذاشتن پیش‌نویس', message: 'تغییرهای ذخیره‌نشدهٔ پرسش حذف می‌شوند. ادامه می‌دهید؟', confirmLabel: 'دور ریختن تغییرها', danger: true }))) return;
+    setEditingId(null);
+    setDraft(emptyDraft);
+    setSavedDraft(emptyDraft);
+    setFormError('');
+  };
   const submit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (saving) return;
@@ -64,7 +82,7 @@ export function FaqsWorkspace() {
     const payload = { question: draft.question.trim(), answer: draft.answer.trim(), category: draft.category.trim(), displayOrder: order, isActive: draft.isActive };
     try {
       await api(editingId ? `api/admin/faqs/${editingId}` : 'api/admin/faqs', { method: editingId ? 'PUT' : 'POST', body: payload });
-      cancelEdit();
+      await cancelEdit(true);
       await load();
       show(editingId ? 'پرسش ویرایش شد.' : 'پرسش ثبت شد.');
     } catch (cause) {
@@ -78,7 +96,7 @@ export function FaqsWorkspace() {
     if (!id || !(await confirm({ title: 'حذف پرسش', message: `پرسش «${String(value(row, 'question') ?? '')}» حذف شود؟`, confirmLabel: 'حذف پرسش', danger: true }))) return;
     try {
       await api(`api/admin/faqs/${id}`, { method: 'DELETE' });
-      if (editingId === id) cancelEdit();
+      if (editingId === id) await cancelEdit(true);
       await load();
       show('پرسش حذف شد.');
     } catch (cause) { show(cause instanceof Error ? cause.message : 'حذف پرسش ناموفق بود.', 'error'); }
@@ -90,10 +108,10 @@ export function FaqsWorkspace() {
       <section className={`card ${styles.list}`}><div className={styles.listHead}><div><h2>فهرست پرسش‌ها</h2><small>{filtered.length.toLocaleString('fa-IR')} مورد</small></div><label className={styles.search}><span>جست‌وجو</span><input type="search" value={query} onChange={event => setQuery(event.target.value)} placeholder="پرسش، پاسخ یا دسته‌بندی" /></label></div>
         {loading ? <div className="loading" role="status"><i/><span>در حال دریافت پرسش‌ها…</span></div> : error ? <div className="error-state" role="alert"><b>دریافت پرسش‌ها ناموفق بود</b><span>{error}</span><button type="button" className="ghost" onClick={() => void load()}>تلاش مجدد</button></div> : filtered.length ? <div className={styles.rows}>{filtered.map((row, index) => {
           const id = Number(value(row, 'faqId')) || index;
-          return <article key={id}><header><div><h3>{String(value(row, 'question') ?? 'پرسش بدون عنوان')}</h3><span>{String(value(row, 'category') ?? 'بدون دسته')} · ترتیب {String(value(row, 'displayOrder') ?? 0)}</span></div><span className={Boolean(value(row, 'isActive')) ? styles.activeBadge : styles.inactiveBadge}>{Boolean(value(row, 'isActive')) ? 'فعال' : 'غیرفعال'}</span></header><p>{String(value(row, 'answer') ?? '')}</p><footer><button type="button" className="ghost" onClick={() => beginEdit(row)}>ویرایش</button><button type="button" className={styles.delete} onClick={() => void remove(row)}>حذف</button></footer></article>;
+          return <article key={id}><header><div><h3>{String(value(row, 'question') ?? 'پرسش بدون عنوان')}</h3><span>{String(value(row, 'category') ?? 'بدون دسته')} · ترتیب {String(value(row, 'displayOrder') ?? 0)}</span></div><span className={Boolean(value(row, 'isActive')) ? styles.activeBadge : styles.inactiveBadge}>{Boolean(value(row, 'isActive')) ? 'فعال' : 'غیرفعال'}</span></header><p>{String(value(row, 'answer') ?? '')}</p><footer><button type="button" className="ghost" onClick={() => void beginEdit(row)}>ویرایش</button><button type="button" className={styles.delete} onClick={() => void remove(row)}>حذف</button></footer></article>;
         })}</div> : <div className="empty">{query.trim() ? 'پرسشی با این عبارت پیدا نشد.' : 'هنوز پرسشی ثبت نشده است.'}</div>}
       </section>
-      <form className={`card ${styles.editor}`} onSubmit={event => void submit(event)}><header><div><h2>{editingId ? 'ویرایش پرسش' : 'افزودن پرسش'}</h2><small>پرسش و پاسخ کوتاه و روشن برای مشتری بنویسید.</small></div>{editingId && <button type="button" className="ghost" onClick={cancelEdit}>پرسش تازه</button>}</header>
+      <form className={`card ${styles.editor}`} onSubmit={event => void submit(event)}><header><div><h2>{editingId ? 'ویرایش پرسش' : 'افزودن پرسش'}</h2><small>{dirty ? 'تغییر ذخیره‌نشده دارید؛ قبل از خروج آن را ثبت کنید.' : 'پرسش و پاسخ کوتاه و روشن برای مشتری بنویسید.'}</small></div>{editingId && <button type="button" className="ghost" onClick={() => void cancelEdit()}>پرسش تازه</button>}</header>
         {formError && <p className={styles.error} role="alert">{formError}</p>}
         <label>پرسش<input required maxLength={1000} value={draft.question} onChange={event => setDraft(current => ({ ...current, question: event.target.value }))}/></label>
         <label>پاسخ<textarea required maxLength={10000} rows={6} value={draft.answer} onChange={event => setDraft(current => ({ ...current, answer: event.target.value }))}/></label>
