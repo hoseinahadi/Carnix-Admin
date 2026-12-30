@@ -100,7 +100,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
   const path = usePathname();
   const router = useRouter();
   const { user, logout } = useAuth();
-  const [sidebarExpanded, setSidebarExpanded] = useState(false);
+  const [sidebarExpanded, setSidebarExpanded] = useState(true);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [query, setQuery] = useState('');
   const [collapsedGroups, setCollapsedGroups] = useState<Record<string, boolean>>({});
@@ -125,6 +125,11 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
     return commandItems.filter(item => !needle || `${item.label} ${item.group} ${item.key}`.toLocaleLowerCase('fa').includes(needle)).slice(0, 12);
   }, [commandItems, commandQuery]);
 
+  useEffect(() => {
+    const preference = window.localStorage.getItem('carnix-admin-sidebar');
+    if (preference === 'collapsed') setSidebarExpanded(false);
+    else if (preference === 'expanded') setSidebarExpanded(true);
+  }, []);
   useEffect(() => {
     const onShortcut = (event: KeyboardEvent) => {
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
@@ -229,7 +234,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
             const isCollapsed = !query && (collapsedGroups[group.title] ?? !containsCurrentPage);
             return (
               <section className={styles.navGroup} key={group.title}>
-                <button className={styles.groupTitle} onClick={() => { if (!sidebarExpanded && !mobileOpen) setSidebarExpanded(true); setCollapsedGroups((state) => ({ ...state, [group.title]: sidebarExpanded || mobileOpen ? !isCollapsed : false })); }} aria-expanded={!isCollapsed}>
+                <button className={styles.groupTitle} onClick={() => { if (!sidebarExpanded && !mobileOpen) { setSidebarExpanded(true); window.localStorage.setItem('carnix-admin-sidebar', 'expanded'); } setCollapsedGroups((state) => ({ ...state, [group.title]: sidebarExpanded || mobileOpen ? !isCollapsed : false })); }} aria-expanded={!isCollapsed}>
                   <span>{group.title}</span><ChevronDown size={14} className={isCollapsed ? styles.chevronCollapsed : ''} />
                 </button>
                 {!isCollapsed && group.items.map(([key, label]) => {
@@ -254,7 +259,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
         <header className={styles.topbar}>
           <div className={styles.topbarStart}>
             <button ref={mobileMenuButtonRef} className={`${styles.iconButton} ${styles.mobileMenu}`} aria-controls="admin-sidebar" aria-expanded={mobileOpen} onClick={() => setMobileOpen(true)} aria-label="باز کردن منوی کناری"><Menu size={20} /></button>
-            <button className={`${styles.iconButton} ${styles.desktopToggle}`} aria-controls="admin-sidebar" aria-expanded={sidebarExpanded} onClick={() => setSidebarExpanded((value) => !value)} aria-label={sidebarExpanded ? 'جمع کردن منو' : 'باز کردن منو'} title={sidebarExpanded ? 'جمع کردن منو' : 'باز کردن منو'}>{sidebarExpanded ? <PanelLeftClose size={19} /> : <PanelLeftOpen size={19} />}</button>
+            <button className={`${styles.iconButton} ${styles.desktopToggle}`} aria-controls="admin-sidebar" aria-expanded={sidebarExpanded} onClick={() => setSidebarExpanded((value) => { const next = !value; window.localStorage.setItem('carnix-admin-sidebar', next ? 'expanded' : 'collapsed'); return next; })} aria-label={sidebarExpanded ? 'جمع کردن منو' : 'باز کردن منو'} title={sidebarExpanded ? 'جمع کردن منو' : 'باز کردن منو'}>{sidebarExpanded ? <PanelLeftClose size={19} /> : <PanelLeftOpen size={19} />}</button>
             <div className={styles.breadcrumb}><span>مدیریت Carnix</span><ChevronLeft size={14} /><strong>{currentLabel}</strong></div>
           </div>
           <div className={styles.topbarEnd}>
