@@ -1,0 +1,24 @@
+:root {
+  --control-border: #9183b3;
+}
+
+/* Keep standard controls distinguishable against both white cards and the app canvas. */
+.admin-v3-content input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
+.admin-v3-content select,
+.admin-v3-content textarea,
+.login-page .login-form input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
+.login-page .login-form select,
+.login-page .login-form textarea {
+  border-color: var(--control-border);
+}
+
+.admin-v3-content .ghost,
+.admin-v3-content .actions button,
+.admin-v3-content .pagination button,
+.admin-v3-content .table-button,
+.admin-v3-content .select-filter,
+.admin-v3-content .endpoint-count,
+.admin-v3-content .tabs button,
+.admin-v3-content .toolbar .searchbox {
+  border-color: var(--control-border);
+}
