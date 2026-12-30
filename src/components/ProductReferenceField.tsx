@@ -14,10 +14,14 @@ export function ProductReferenceField({
   value,
   onChange,
   required = false,
+  label = "محصول",
+  searchLabel = "جست‌وجوی محصول",
 }: {
   value: unknown;
   onChange: (value: number | null) => void;
   required?: boolean;
+  label?: string;
+  searchLabel?: string;
 }) {
   const id = Number(value) || 0;
   const [query, setQuery] = useState("");
@@ -102,7 +106,7 @@ export function ProductReferenceField({
 
   return (
     <div className="product-reference-field">
-      <span>محصول{required ? " *" : ""}</span>
+      <span>{label}{required ? " *" : ""}</span>
       {id > 0 && (
         <div className="product-reference-selected">
           <strong>{selected?.productName ?? `محصول ${id}`}</strong>
@@ -130,7 +134,7 @@ export function ProductReferenceField({
           value={query}
           onChange={(event) => setQuery(event.target.value)}
           placeholder="جست‌وجو با نام، کد یا شناسه محصول"
-          aria-label="جست‌وجوی محصول"
+          aria-label={searchLabel}
         />
       </div>
       {loading && (

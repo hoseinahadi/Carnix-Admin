@@ -1,0 +1,29 @@
+.srOnly { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.product { margin-block-end: 12px; }
+.product, .panel { padding: 16px 20px; min-width: 0; }
+.product header, .sectionHeader { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
+.product h2, .sectionHeader h3 { margin: 0; font-size: 1.05rem; }
+.metadata { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; color: var(--muted); margin-block-start: 12px; }
+.metadata > * { padding: 2px 8px; border: 1px solid var(--line); border-radius: 6px; }
+.metadata [data-active='true'] { color: var(--ok); background: #e8f7ef; }
+.tabs { display: flex; gap: 6px; flex-wrap: wrap; border-bottom: 1px solid var(--line); padding-block-end: 8px; margin-block-end: 14px; }
+.tabs button { border: 0; border-radius: 8px; background: none; color: var(--muted); padding: 8px 12px; min-height: 40px; }
+.tabs button[aria-pressed='true'] { background: var(--selected); color: var(--accent); font-weight: 700; }
+.sectionHeader { margin-block: 12px; }
+.table { width: 100%; border-collapse: collapse; margin-block: 8px 12px; }
+.table th, .table td { padding: 10px; border-bottom: 1px solid var(--line); text-align: start; }
+.table td { overflow-wrap: anywhere; }
+.table th { background: #f7f9fc; }
+.actions { display: flex; gap: 4px; flex-wrap: wrap; }
+.actions button { min-height: 40px; }
+.saved { color: var(--ok); }
+.fieldLabel { display: none; }
+@media (max-width: 760px) {
+  .product, .panel { padding-inline: 12px; }
+  :global(.admin-v3-content) .table, .table tbody { display: block; min-width: 0; }
+  .table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .table tr { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+  .table td { min-width: 0; padding: 0; border: 0; }
+  .table td:last-child { grid-column: 1 / -1; }
+  .fieldLabel { display: block; color: var(--muted); }
+}

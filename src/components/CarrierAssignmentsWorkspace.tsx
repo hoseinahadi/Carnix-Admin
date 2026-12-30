@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { api, unwrapData, unwrapList } from "@/lib/api";
 
 const read = (row: any, key: string) => {
@@ -15,6 +16,8 @@ const dateLabel = (value: unknown) => {
 };
 
 export function CarrierAssignmentsWorkspace() {
+  const requestedId = Number(useSearchParams().get("orderId"));
+  const orderId = Number.isSafeInteger(requestedId) && requestedId > 0 ? requestedId : undefined;
   const [rows, setRows] = useState<any[]>([]);
   const [status, setStatus] = useState("");
   const [page, setPage] = useState(1);
@@ -29,7 +32,7 @@ export function CarrierAssignmentsWorkspace() {
     setLoading(true);
     setLoadError("");
     try {
-      const response = await api("api/admin/operations/carrier-assignments", { query: { status, page: targetPage, pageSize } });
+      const response = await api("api/admin/operations/carrier-assignments", { query: { status, page: targetPage, pageSize, orderId } });
       if (request !== requestSequence.current) return;
       const data = unwrapData(response);
       setRows(unwrapList(response));
@@ -38,10 +41,13 @@ export function CarrierAssignmentsWorkspace() {
     } catch (cause) {
       if (request === requestSequence.current) setLoadError(cause instanceof Error ? cause.message : "دریافت نتیجهٔ دعوت پیک‌ها ناموفق بود.");
     } finally { if (request === requestSequence.current) setLoading(false); }
-  }, [status]);
+  }, [status, orderId]);
   useEffect(() => { void load(1); return () => { requestSequence.current++; }; }, [load]);
 
   return <>
+    {orderId && <div className="toolbar"><b>سفارش {orderId.toLocaleString("fa-IR", { useGrouping: false })}</b>
+      <Link className="ghost" href={`/admin/orders?orderId=${orderId}`}>بازگشت به سفارش</Link>
+      <Link className="ghost" href="/admin/carrierAssignments">همه سفارش‌ها</Link></div>}
     <div className="page-head"><div><div className="eyebrow">ارسال و پیگیری</div><h1>نتیجهٔ دعوت پیک‌ها</h1><p>وضعیت پیامک دعوت، پذیرش یا رد پیک و محصولات سفارش را بررسی کنید.</p></div><button type="button" className="ghost" disabled={loading} onClick={() => void load(page)}>↻ بروزرسانی</button></div>
     <div className="toolbar"><select className="select-filter" value={status} onChange={(event) => setStatus(event.target.value)}><option value="">همهٔ نتیجه‌ها</option><option value="CarrierInviteSent">در انتظار پاسخ</option><option value="AssignedToCarrier">پذیرفته‌شده</option><option value="CarrierRejected">ردشده</option></select><span className="badge info">{total.toLocaleString("fa-IR")} رویداد</span></div>
     <section className="card table-card">{loadError ? <div className="error-state" role="alert"><b>دریافت نتیجه‌ها ناموفق بود</b><span>{loadError}</span><button type="button" className="ghost" onClick={() => void load(page)}>تلاش دوباره</button></div> : <div className="table-wrap"><table><thead><tr><th>نتیجه و زمان</th><th>مشتری</th><th>محصول‌های سفارش</th><th>پیک</th><th>اقدام</th></tr></thead><tbody>{!loading && rows.map((row, index) => {

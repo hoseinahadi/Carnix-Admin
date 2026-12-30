@@ -1,6 +1,10 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
+import { ProductSelection, type ProductHit } from "./ProductSelection";
+import { ProductScopeHeader } from "./ProductScopeHeader";
+import { useAdminNavigationConfirmation, useAdminUnsavedChanges } from "./AdminUnsavedChanges";
+import styles from "./FeatureValuesWorkspace.module.css";
 import { ProductReferenceField } from "./ProductReferenceField";
 import { CatalogDropdown } from "./CatalogDropdown";
 import { api, unwrapData, unwrapList } from "@/lib/api";
@@ -9,59 +13,37 @@ import { useConfirm } from "./ConfirmProvider";
 
 type Tab = "seo" | "attributes" | "tags" | "similarity" | "upload";
 const tabs: [Tab, string][] = [
+  ["similarity", "مشابهت"],
   ["seo", "نمایش در جست‌وجو"],
-  ["attributes", "ویژگی تنوع کالا"],
-  ["tags", "برچسب محصول"],
-  ["similarity", "محصولات مشابه"],
-  ["upload", "افزودن رسانه"],
+  ["attributes", "ویژگی تنوع"],
+  ["tags", "برچسب‌ها"],
+  ["upload", "رسانه"],
 ];
+
+function SelectedProductTools({ product, onChange }: { product: ProductHit; onChange: () => void }) {
+  const [tab, setTab] = useState<Tab>("similarity");
+  const confirmNavigation = useAdminNavigationConfirmation();
+  return <>
+    <ProductScopeHeader product={product} onChange={() => void confirmNavigation().then(allowed => { if (allowed) onChange(); })} />
+    <div className={styles.tabs} role="group" aria-label="ابزارهای محصول">
+      {tabs.map(([key, label]) => <button key={key} type="button" aria-pressed={tab === key}
+        onClick={() => { if (tab !== key) void confirmNavigation().then(allowed => { if (allowed) setTab(key); }); }}>{label}</button>)}
+    </div>
+    {tab === "similarity" ? <Similarity productId={product.productId} />
+      : tab === "seo" ? <Seo productId={product.productId} />
+      : tab === "attributes" ? <Attributes productId={product.productId} />
+      : tab === "tags" ? <Tags productId={product.productId} />
+      : <Upload productId={product.productId} />}
+  </>;
+}
+
 export function ProductTools() {
-  const [tab, setTab] = useState<Tab>("seo");
-  const requestedId = Number(useSearchParams().get("productId"));
-  const initialProductId = Number.isSafeInteger(requestedId) && requestedId > 0 ? requestedId : 0;
-  return (
-    <>
-      <div className="page-head">
-        <div>
-          <div className="eyebrow">جزئیات محصول</div>
-          <h1>ابزار پیشرفته محصول</h1>
-          <p>
-            اطلاعات جست‌وجو، تنوع کالا، برچسب‌ها، محصولات مشابه و رسانه را در
-            بخش‌های مستقل مدیریت کنید.
-          </p>
-        </div>
-      </div>
-      <div
-        className="tabs product-tools-tabs"
-        role="tablist"
-        aria-label="ابزارهای محصول"
-      >
-        {tabs.map(([k, l]) => (
-          <button
-            type="button"
-            role="tab"
-            aria-selected={tab === k}
-            className={tab === k ? "active" : ""}
-            onClick={() => setTab(k)}
-            key={k}
-          >
-            {l}
-          </button>
-        ))}
-      </div>
-      {tab === "seo" ? (
-        <Seo key={initialProductId} initialProductId={initialProductId} />
-      ) : tab === "attributes" ? (
-        <Attributes />
-      ) : tab === "tags" ? (
-        <Tags key={initialProductId} initialProductId={initialProductId} />
-      ) : tab === "similarity" ? (
-        <Similarity key={initialProductId} initialProductId={initialProductId} />
-      ) : (
-        <Upload key={initialProductId} initialProductId={initialProductId} />
-      )}
-    </>
-  );
+  const router = useRouter();
+  const requested = Number(useSearchParams().get("productId"));
+  return <ProductSelection title="ابزار پیشرفته محصول" initialProductId={Number.isSafeInteger(requested) && requested > 0 ? requested : undefined}
+    onClear={() => router.replace("/admin/productTools")}>
+    {(product, clear) => <SelectedProductTools key={product.productId} product={product} onChange={clear} />}
+  </ProductSelection>;
 }
 const emptySeo = {
   productSEOId: 0,
@@ -74,22 +56,13 @@ const emptySeo = {
   h1Tag: "",
   h2Tag: "",
 };
-function Seo({ initialProductId }: { initialProductId: number }) {
+function Seo({ productId: id }: { productId: number }) {
   const { show } = useToast();
-  const [id, setId] = useState(initialProductId),
-    [exists, setExists] = useState(false),
+  const [exists, setExists] = useState(false),
     [ready, setReady] = useState(false),
     [busy, setBusy] = useState(false),
-    [form, setForm] = useState({ ...emptySeo, productId: initialProductId });
+    [form, setForm] = useState({ ...emptySeo, productId: id });
   const request = useRef(0);
-  const selectProduct = (value: number | null) => {
-    request.current++;
-    setBusy(false);
-    setId(value || 0);
-    setForm({ ...emptySeo, productId: value || 0 });
-    setExists(false);
-    setReady(false);
-  };
   const load = async () => {
     if (!id) {
       show("ابتدا محصول را انتخاب کنید.", "error");
@@ -144,7 +117,6 @@ function Seo({ initialProductId }: { initialProductId: number }) {
   return (
     <div className="card tool-card seo-workspace">
       <div className="tool-query">
-        <ProductReferenceField value={id} required onChange={selectProduct} />
         <button
           className="ghost"
           disabled={!id || busy}
@@ -298,9 +270,9 @@ function ToolDataStatus({
   return null;
 }
 
-function Attributes() {
+function Attributes({ productId }: { productId: number }) {
   const { confirm } = useConfirm();
-  const skuSource = useToolOptions("api/admin/product-skus/get-all");
+  const skuSource = useToolOptions(`api/admin/product-skus/manage-by-product/${productId}`);
   const featureSource = useToolOptions("api/FeatureDefinition");
   const optionSource = useToolOptions("api/FeatureOption");
   const skus = skuSource.rows;
@@ -478,13 +450,12 @@ function Attributes() {
     </div>
   );
 }
-function Tags({ initialProductId }: { initialProductId: number }) {
+function Tags({ productId: product }: { productId: number }) {
   const { confirm } = useConfirm();
   const tagSource = useToolOptions("api/tags/get-all");
   const tags = tagSource.rows;
   const { show } = useToast();
-  const [product, setProduct] = useState(initialProductId ? String(initialProductId) : ""),
-    [tag, setTag] = useState(""),
+  const [tag, setTag] = useState(""),
     [rows, setRows] = useState<any[]>([]);
   const load = async () => {
     if (!product) {
@@ -529,14 +500,6 @@ function Tags({ initialProductId }: { initialProductId: number }) {
     <div className="card tool-card">
       <ToolDataStatus sources={[{ label: "برچسب‌ها", ...tagSource }]} />
       <div className="tool-query">
-        <ProductReferenceField
-          value={product}
-          required
-          onChange={(value) => {
-            setProduct(String(value || ""));
-            setRows([]);
-          }}
-        />
         <CatalogDropdown
           label="برچسب"
           searchable
@@ -569,119 +532,73 @@ function Tags({ initialProductId }: { initialProductId: number }) {
     </div>
   );
 }
-function Similarity({ initialProductId }: { initialProductId: number }) {
+function Similarity({ productId }: { productId: number }) {
   const { confirm } = useConfirm();
   const { show } = useToast();
-  const [product, setProduct] = useState(initialProductId ? String(initialProductId) : ""),
-    [to, setTo] = useState(""),
-    [score, setScore] = useState("1"),
-    [metric, setMetric] = useState("manual"),
-    [rows, setRows] = useState<any[]>([]);
-  const load = async () => {
-    if (!product) {
-      show("محصول را انتخاب کنید.", "error");
+  const source = useToolOptions(`api/product-similarities/get-by-product/${productId}`);
+  const [targetId, setTargetId] = useState<number | null>(null);
+  const [score, setScore] = useState("85");
+  const [busy, setBusy] = useState(false);
+  const mutation = useRef(false);
+  useAdminUnsavedChanges(`similarity:${productId}`, busy || targetId !== null || score !== "85", "مشابهت قطعات");
+
+  async function add() {
+    if (mutation.current || source.loading) return;
+    const percent = Number(score);
+    if (!targetId || targetId === productId || !score.trim() || !Number.isFinite(percent) || percent < 0 || percent > 100) {
+      show("یک قطعهٔ دیگر و امتیازی بین ۰ تا ۱۰۰ وارد کنید.", "error");
       return;
     }
+    mutation.current = true; setBusy(true);
     try {
-      setRows(
-        unwrapList(
-          await api(`api/product-similarities/get-by-product/${product}`),
-        ),
-      );
-    } catch (e: any) {
-      show(e.message, "error");
-    }
-  };
-  const add = async () => {
-    if (
-      !product ||
-      !to ||
-      product === to ||
-      !Number.isFinite(Number(score)) ||
-      Number(score) < 0 ||
-      Number(score) > 1
-    ) {
-      show("دو محصول متفاوت و امتیاز بین صفر و یک انتخاب کنید.", "error");
-      return;
-    }
+      await api("api/product-similarities/create", { method: "POST", body: {
+        productId1: productId, productId2: targetId, similarityScore: percent / 100, metricType: "manual",
+      } });
+      setTargetId(null); setScore("85"); show("ارتباط محصول مشابه ثبت شد.");
+      await source.reload();
+    } catch (cause) {
+      show(cause instanceof Error ? cause.message : "ثبت مشابهت ناموفق بود.", "error");
+    } finally { mutation.current = false; setBusy(false); }
+  }
+
+  async function remove(id: number) {
+    if (!id || mutation.current) return;
+    mutation.current = true;
     try {
-      await api("api/product-similarities/create", {
-        method: "POST",
-        body: {
-          productId1: +product,
-          productId2: +to,
-          similarityScore: +score,
-          metricType: metric,
-        },
-      });
-      show("ارتباط محصول مشابه ثبت شد.");
-      load();
-    } catch (e: any) {
-      show(e.message, "error");
-    }
-  };
-  const del = async (id: any) => {
-    if (!(await confirm({ title: 'حذف ارتباط محصول مشابه', message: 'ارتباط این محصول مشابه حذف شود؟', confirmLabel: 'حذف ارتباط', danger: true }))) return;
-    try {
+      if (!(await confirm({ title: "حذف ارتباط محصول مشابه", message: "ارتباط این محصول مشابه حذف شود؟", confirmLabel: "حذف ارتباط", danger: true }))) return;
+      setBusy(true);
       await api(`api/product-similarities/delete/${id}`, { method: "DELETE" });
-      show("حذف شد.");
-      load();
-    } catch (e: any) {
-      show(e.message, "error");
-    }
-  };
-  return (
-    <div className="card tool-card">
-      <div className="tool-query multiline">
-        <ProductReferenceField
-          value={product}
-          required
-          onChange={(value) => {
-            setProduct(String(value || ""));
-            setRows([]);
-          }}
-        />
-        <ProductReferenceField
-          value={to}
-          required
-          onChange={(value) => setTo(String(value || ""))}
-        />
-        <label>
-          <span>امتیاز شباهت</span>
-          <input
-            type="number"
-            step="any"
-            value={score}
-            onChange={(e) => setScore(e.target.value)}
-          />
-        </label>
-        <label>
-          <span>روش تعیین شباهت</span>
-          <input value={metric} onChange={(e) => setMetric(e.target.value)} />
-        </label>
-        <button className="ghost" onClick={load}>
-          بارگذاری
-        </button>
-        <button className="primary" onClick={add}>
-          ثبت مشابهت
-        </button>
-      </div>
-      <MiniTable
-        rows={rows}
-        cols={[
-          "productSimilarityId",
-          "productId1",
-          "productId2",
-          "similarityScore",
-          "metricType",
-        ]}
-        onDelete={(r) => del(r.productSimilarityId ?? r.id)}
-      />
-    </div>
-  );
+      show("ارتباط حذف شد.");
+      await source.reload();
+    } catch (cause) {
+      show(cause instanceof Error ? cause.message : "حذف مشابهت ناموفق بود.", "error");
+    } finally { mutation.current = false; setBusy(false); }
+  }
+
+  return <section className="card tool-card" aria-label="ثبت مشابهت">
+    <form className="form-grid compact-2" onSubmit={event => { event.preventDefault(); void add(); }}>
+      <div className="span-2"><ProductReferenceField value={targetId} required label="قطعه مشابه"
+        searchLabel="جست‌وجوی قطعه مشابه" onChange={value => { if (!busy) setTargetId(value); }} /></div>
+      <label><span>امتیاز شباهت</span><input type="number" required min="0" max="100" step="any" value={score}
+        disabled={busy} onChange={event => setScore(event.target.value)} /></label>
+      <label><span>روش تعیین</span><input readOnly value="انتخاب دستی" /></label>
+      <button className="primary" type="submit" disabled={busy || !targetId}>{busy ? "در حال ثبت…" : "ثبت مشابهت"}</button>
+    </form>
+    <div className={styles.sectionHeader}><h3>قطعات مرتبط</h3><span>{source.rows.length.toLocaleString("fa-IR")}</span></div>
+    <ToolDataStatus sources={[{ label: "قطعات مرتبط", ...source }]} />
+    {source.rows.length > 0 && <MiniTable
+      rows={source.rows.map(row => ({
+        ...row,
+        productId2: Number(row.productId1) === productId ? row.product2Name || row.productId2 : row.product1Name || row.productId1,
+        similarityScore: (100 * Number(row.similarityScore)).toLocaleString("fa-IR", { maximumFractionDigits: 2 }),
+        metricType: row.metricType === "manual" ? "انتخاب دستی" : row.metricType,
+      }))}
+      cols={["productId2", "similarityScore", "metricType"]}
+      onDelete={busy ? undefined : row => void remove(Number(row.productSimilarityId ?? row.id))} />}
+  </section>;
 }
-function Upload({ initialProductId }: { initialProductId: number }) {
-  const skuSource = useToolOptions("api/admin/product-skus/get-all");
+function Upload({ productId }: { productId: number }) {
+  const skuSource = useToolOptions(`api/admin/product-skus/manage-by-product/${productId}`);
   const skus = skuSource.rows;
   const { show } = useToast();
   const fileInput = useRef<HTMLInputElement>(null);
@@ -693,7 +610,7 @@ function Upload({ initialProductId }: { initialProductId: number }) {
   const [file, setFile] = useState<File | null>(null),
     [f, setF] = useState<any>({
       mediaType: "Image",
-      productId: initialProductId ? String(initialProductId) : "",
+      productId: String(productId),
       skuId: "",
       caption: "",
       altText: "",
@@ -776,11 +693,11 @@ function Upload({ initialProductId }: { initialProductId: number }) {
           <input
             ref={fileInput}
             type="file"
-            accept="image/*,video/*"
+            accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp"
             onChange={(e) => {
               const selected = e.target.files?.[0] || null;
-              if (selected && selected.size > 100 * 1024 * 1024) {
-                show("حجم فایل نباید بیشتر از ۱۰۰ مگابایت باشد.", "error");
+              if (selected && selected.size > 20 * 1024 * 1024) {
+                show("حجم فایل نباید بیشتر از ۲۰ مگابایت باشد.", "error");
                 e.target.value = "";
                 return;
               }
@@ -799,25 +716,6 @@ function Upload({ initialProductId }: { initialProductId: number }) {
             </small>
           )}
         </label>
-        <CatalogDropdown
-          label="نوع رسانه"
-          value={f.mediaType}
-          options={[
-            { value: "Image", label: "تصویر" },
-            { value: "Video", label: "ویدیو" },
-          ]}
-          placeholder="نوع رسانه"
-          onChange={(value) => setF({ ...f, mediaType: value })}
-        />
-        <ProductReferenceField
-          value={f.productId}
-          required
-          onChange={(value) => {
-            pendingUpload.current = null;
-            setResult(null);
-            setF({ ...f, productId: String(value || ""), skuId: "" });
-          }}
-        />
         <CatalogDropdown
           label="تنوع کالا (اختیاری)"
           value={f.skuId}

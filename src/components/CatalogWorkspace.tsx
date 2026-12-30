@@ -7,7 +7,7 @@ import { ResourceManager } from './ResourceManager';
 import { BrandAssignment } from './CatalogWorkspaces';
 import styles from './CategoryCatalog.module.css';
 
-type CatalogSection = 'products' | 'categories' | 'brands' | 'features' | 'categoryFeatures';
+type CatalogSection = 'products' | 'categories' | 'brands' | 'features' | 'categoryFeatures' | 'featureOptions' | 'tags';
 const featureTabs = [['features', 'ویژگی‌ها'], ['categoryFeatures', 'ویژگی‌های دسته']] as const;
 
 export function CatalogWorkspace({ section }: { section: CatalogSection }) {

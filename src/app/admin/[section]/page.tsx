@@ -26,6 +26,12 @@ const ProductTools = dynamicWorkspace(() =>
 const FeatureValuesWorkspace = dynamicWorkspace(() =>
   import('@/components/FeatureValuesWorkspace').then(module => ({ default: module.FeatureValuesWorkspace })),
 );
+const SkuWorkspace = dynamicWorkspace(() =>
+  import('@/components/SkuWorkspace').then(module => ({ default: module.SkuWorkspace })),
+);
+const ProductWarrantyWorkspace = dynamicWorkspace(() =>
+  import('@/components/ProductWarrantyWorkspace').then(module => ({ default: module.ProductWarrantyWorkspace })),
+);
 const ProductAssetsWorkspace = dynamicWorkspace(() =>
   import('@/components/ProductAssetsWorkspace').then(module => ({ default: module.ProductAssetsWorkspace })),
 );
@@ -70,10 +76,12 @@ export default function Page() {
   const withWorkspace = (content: ReactNode) => <><WorkspaceNav section={section} />{content}</>;
 
   if (section === 'permissions' || section === 'roles') return <AccessWorkspace section={section}/>;
-  if (section === 'productTools') return withWorkspace(<ProductTools />);
-  if (section === 'featureValues') return withWorkspace(<FeatureValuesWorkspace />);
+  if (section === 'productTools') return <ProductTools />;
+  if (section === 'featureValues') return <FeatureValuesWorkspace />;
+  if (section === 'skus') return <SkuWorkspace />;
+  if (section === 'warranties') return <ProductWarrantyWorkspace />;
   if (section === 'inventory' || section === 'warehouses') return <InventoryManagementWorkspace section={section}/>;
-  if (['products', 'categories', 'brands', 'features', 'categoryFeatures'].includes(section)) return <CatalogWorkspace section={section as 'products' | 'categories' | 'brands' | 'features' | 'categoryFeatures'}/>;
+  if (['products', 'categories', 'brands', 'features', 'categoryFeatures', 'featureOptions', 'tags'].includes(section)) return <CatalogWorkspace section={section}/>;
   if (['orders', 'carrierAssignments', 'tickets', 'orderStatuses', 'carts', 'priceHistory'].includes(section)) return <SalesWorkspace section={section as 'orders' | 'carrierAssignments' | 'tickets' | 'orderStatuses' | 'carts' | 'priceHistory'}/>;
   if (section === 'productDiscounts' || section === 'bundles') return <CampaignWorkspace section={section}/>;
   if (section === 'contents' || section === 'reviews' || section === 'site-pages' || section === 'faqs') return <ContentWorkspace section={section}/>;

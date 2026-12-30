@@ -15,6 +15,12 @@
 .queue li { display: flex; align-items: center; justify-content: space-between; gap: 8px; overflow-wrap: anywhere; }
 .queue > button { justify-self: start; }
 .notice { margin: 0; color: var(--danger); overflow-wrap: anywhere; }
+.standalone { padding: 16px 20px; }
+.standalone .tools { flex-wrap: wrap; }
+.standalone .tools h3 { margin: 0 auto 0 0; font-size: 1.05rem; }
+.standalone .image { grid-template-columns: 90px repeat(2, minmax(0, 1fr)) minmax(80px, .35fr); }
+.standalone .thumb { width: 90px; height: 90px; }
+.standalone .actions { grid-column: 1 / -1; justify-content: end; }
 
 @media (max-width: 850px) {
   .image { grid-template-columns: 52px repeat(2, minmax(0, 1fr)); }
@@ -25,4 +31,8 @@
   .image { grid-template-columns: 52px minmax(0, 1fr); }
   .image label { grid-column: 2; }
   .thumb { grid-row: span 2; }
+  .standalone { padding-inline: 12px; }
+  .standalone .image { grid-template-columns: minmax(0, 1fr); }
+  .standalone .image label { grid-column: auto; }
+  .standalone .thumb { grid-row: auto; width: min(100%, 220px); height: 140px; justify-self: center; }
 }

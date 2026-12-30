@@ -24,7 +24,7 @@ import {
   SlidersHorizontal,
 } from "lucide-react";
 import type { FieldDef, ResourceConfig } from "@/lib/types";
-import { API_BASE, api, fillPath, unwrapData, unwrapList } from "@/lib/api";
+import { api, fillPath, unwrapData, unwrapList } from "@/lib/api";
 import { AdminImage } from "./AdminImage";
 import { useToast } from "./Toast";
 import { useConfirm } from "./ConfirmProvider";
@@ -38,7 +38,8 @@ import catalogStyles from "./ProductListControls.module.css";
 import editorStyles from "./ProductEditor.module.css";
 import { CategoryCatalogControls, CategoryCatalogTable, type CategorySort, type CategoryStatus } from "./CategoryCatalog";
 import categoryStyles from "./CategoryCatalog.module.css";
-import { ProductEditorGallery, type GalleryImage } from "./ProductEditorGallery";
+import { ProductEditorGallery } from "./ProductEditorGallery";
+import { fetchProductImages, galleryImageId, norm, productImageList, resolveImageUrl, toGalleryImages, updateProductImage, uploadProductImage } from "@/lib/productImages";
 
 type AnyRecord = Record<string, any>;
 type FileMap = Record<string, File | undefined>;
@@ -100,44 +101,12 @@ function ProductEditorNavigation({ active, saved, onChange }: {
 }
 
 
-function norm(obj: AnyRecord | null | undefined, key: string) {
-  if (!obj) return undefined;
-  if (obj[key] !== undefined) return obj[key];
-  const match = Object.keys(obj).find(
-    (name) => name.toLowerCase() === key.toLowerCase(),
-  );
-  return match ? obj[match] : undefined;
-}
-
 function responsePageCount(response: unknown, pageSize: number) {
   const data = unwrapData(response) as AnyRecord | null;
   const explicit = Number(norm(data, "totalPages"));
   if (explicit > 0) return explicit;
   const total = Number(norm(data, "totalCount"));
   return total > 0 ? Math.ceil(total / pageSize) : 1;
-}
-
-function resolveImageUrl(value: any) {
-  if (typeof value !== "string" || !value.trim()) return "";
-  const url = value.trim();
-  if (/^(data:|blob:|https?:\/\/)/i.test(url)) return url;
-  return `${API_BASE}/${url.replace(/^\/+/, "")}`;
-}
-
-function productImageList(product: AnyRecord) {
-  const images = norm(product, "images");
-  return (Array.isArray(images) ? images : [])
-    .map((image: AnyRecord) => ({
-      ...image,
-      imageUrl: norm(image, "imageUrl") ?? norm(image, "mediaUrl") ?? "",
-      isMain: Boolean(norm(image, "isMain") ?? norm(image, "isPrimary")),
-      displayOrder: Number(norm(image, "displayOrder") ?? 0),
-    }))
-    .filter((image: AnyRecord) => image.imageUrl)
-    .sort(
-      (a: AnyRecord, b: AnyRecord) =>
-        Number(b.isMain) - Number(a.isMain) || a.displayOrder - b.displayOrder,
-    );
 }
 
 function ProductDetailsPanel({ product }: { product: AnyRecord }) {
@@ -1212,23 +1181,6 @@ function ProductVehicleModelPicker({
   );
 }
 
-const galleryImageId = (image: AnyRecord) => Number(norm(image, "productImageId") ?? norm(image, "imageId"));
-function toGalleryImages(images: AnyRecord[]): GalleryImage[] {
-  return images.flatMap(image => {
-    const id = galleryImageId(image);
-    const url = String(norm(image, "imageUrl") ?? "");
-    if (!Number.isSafeInteger(id) || id <= 0 || !url) return [];
-    return [{
-      id, url, src: resolveImageUrl(url),
-      title: String(norm(image, "title") ?? ""),
-      altText: String(norm(image, "altText") ?? ""),
-      isMain: Boolean(norm(image, "isMain") ?? norm(image, "isPrimary")),
-      order: Number(norm(image, "displayOrder") ?? 0),
-    }];
-  });
-}
-
-
 function recordId(value: any, key: string) {
   const candidates = [
     value,
@@ -1280,108 +1232,6 @@ const featureTypeName = (type: unknown) =>
       MultiSelect: "چند انتخابی",
     }) as Record<string, string>
   )[String(type)] || String(type || "نوع مشخص نشده");
-function FeatureReferenceCards({
-  rows,
-  kind,
-  onEdit,
-  onDetails,
-  onDelete,
-}: {
-  rows: AnyRecord[];
-  kind: string;
-  onEdit: (row: AnyRecord) => void;
-  onDetails: (row: AnyRecord) => void;
-  onDelete: (row: AnyRecord) => void;
-}) {
-  return (
-    <div className="feature-reference-cards">
-      {rows.map((row, index) => {
-        const category = kind === "categoryFeatures";
-        const option = kind === "featureOptions";
-        const values = String(row.featureSelectableValues || "")
-          .split("،")
-          .map((value) => value.trim())
-          .filter(Boolean);
-        return (
-          <article
-            key={
-              row.categoryFeatureId ||
-              row.featureOptionId ||
-              row.featureDefinitionId ||
-              index
-            }
-          >
-            <header>
-              <span className="feature-reference-symbol">
-                <Tag size={22} />
-              </span>
-              {format(row.isActive, "boolean")}
-            </header>
-            <small>
-              {category
-                ? row.categoryName
-                : option
-                  ? row.featureName
-                  : featureTypeName(row.dataType)}
-            </small>
-            <h3>{category ? row.featureName : row.name}</h3>
-            {category ? (
-              <>
-                <div className="feature-option-pills">
-                  {values.length ? (
-                    values
-                      .slice(0, 6)
-                      .map((value) => <span key={value}>{value}</span>)
-                  ) : (
-                    <small>
-                      {["Select", "MultiSelect"].includes(row.featureDataType)
-                        ? "گزینه‌ای تعریف نشده است."
-                        : "مقدار هنگام ویرایش محصول وارد می‌شود."}
-                    </small>
-                  )}
-                  {values.length > 6 && (
-                    <small>
-                      و {(values.length - 6).toLocaleString("fa-IR")} گزینه دیگر
-                      در جزئیات
-                    </small>
-                  )}
-                </div>
-                <div className="feature-reference-flags">
-                  {row.isMandatory && <span>الزامی</span>}
-                  {row.isFilterable && <span>قابل فیلتر</span>}
-                  <span>{featureTypeName(row.featureDataType)}</span>
-                </div>
-              </>
-            ) : (
-              <p>
-                {option
-                  ? `ترتیب نمایش: ${Number(row.displayOrder || 0).toLocaleString("fa-IR")}`
-                  : row.unit && row.unit !== "-"
-                    ? `واحد: ${row.unit}`
-                    : "بدون واحد"}
-              </p>
-            )}
-            <footer>
-              <button onClick={() => onEdit(row)}>
-                <Pencil size={15} /> ویرایش
-              </button>
-              <button onClick={() => onDetails(row)}>
-                <Eye size={15} /> جزئیات
-              </button>
-              <button
-                onClick={() => onDelete(row)}
-                aria-label={`حذف ${category ? row.featureName : row.name}`}
-              >
-                <Trash2 size={15} />
-              </button>
-            </footer>
-          </article>
-        );
-      })}
-    </div>
-  );
-}
-
 function UserAccountsTable({
   rows,
   onEdit,
@@ -2337,37 +2187,11 @@ function Field({
   );
 }
 
-async function uploadProductImage(file: File, productId: string | number) {
-  const formData = new FormData();
-  formData.append("file", file);
-  formData.append("MediaType", "Image");
-  formData.append("ProductId", String(productId));
-  formData.append("Caption", file.name);
-  formData.append("AltText", file.name);
-  formData.append("DisplayOrder", "0");
-  formData.append("IsPrimary", "false");
-  formData.append("IsActive", "true");
-  const uploadResponse: AnyRecord = await api("api/product-medias/upload", {
-    method: "POST",
-    formData,
-  });
-  const uploaded = unwrapData(uploadResponse);
-  const media = norm(uploaded, "media") ?? norm(uploadResponse, "media");
-  const mediaUrl =
-    norm(uploaded, "mediaUrl") ??
-    norm(media, "mediaUrl") ??
-    norm(uploadResponse, "mediaUrl");
-  if (!mediaUrl)
-    throw new Error("تصویر بارگذاری شد ولی آدرس فایل از سرور دریافت نشد.");
-  return String(mediaUrl);
-}
-
-async function fetchProductImages(productId: string | number) {
-  const response = await api(`api/product-images/get-by-product/${productId}`);
-  return productImageList({ images: unwrapList(unwrapData(response)) });
-}
-
-export function ResourceManager({ config, onAssignBrand }: { config: ResourceConfig; onAssignBrand?: (brand: { brandId: number; name: string }) => void }) {
+export function ResourceManager({ config, onAssignBrand, scopeProductId }: {
+  config: ResourceConfig;
+  onAssignBrand?: (brand: { brandId: number; name: string }) => void;
+  scopeProductId?: number;
+}) {
   const { show } = useToast();
   const { confirm } = useConfirm();
   const [rows, setRows] = useState<AnyRecord[]>([]);
@@ -2380,8 +2204,13 @@ export function ResourceManager({ config, onAssignBrand }: { config: ResourceCon
   const isBrand = config.key === "brands";
   const isFeature = config.key === "features";
   const isCategoryFeature = config.key === "categoryFeatures";
-  const isFeatureList = isFeature || isCategoryFeature;
-  const isReferenceList = isCategory || isBrand || isFeatureList;
+  const isFeatureOptions = config.key === "featureOptions";
+  const isFeatureList = isFeature || isCategoryFeature || isFeatureOptions;
+  const isTag = config.key === "tags";
+  const isScopedSku = config.key === "skus" && Boolean(scopeProductId);
+  const isScopedMedia = Boolean(scopeProductId) && config.key === "media";
+  const isFlatReference = isBrand || isFeatureList || isTag || isScopedSku;
+  const isReferenceList = isCategory || isFlatReference;
   const isCatalogList = isProduct || isReferenceList;
   const [referenceFilter, setReferenceFilter] = useState("");
   const [catalogColumns, setCatalogColumns] = useState<ProductColumn[]>(() => productColumns.map(([key]) => key));
@@ -2493,7 +2322,8 @@ export function ResourceManager({ config, onAssignBrand }: { config: ResourceCon
     setError("");
     try {
       const pageSize = 500;
-      const path = isCategoryFeature ? "api/CategoryFeature/summary" : config.list.path;
+      const path = isCategoryFeature ? "api/CategoryFeature/summary"
+        : isScopedSku ? `api/admin/product-skus/manage-by-product/${scopeProductId}` : config.list.path;
       const response = await api(path, { query: isBrand ? { page: 1, pageSize } : undefined, signal });
       const entries = unwrapList(response);
       const pages = isBrand ? responsePageCount(response, pageSize) : 1;
@@ -2507,19 +2337,19 @@ export function ResourceManager({ config, onAssignBrand }: { config: ResourceCon
     } finally {
       if (!signal?.aborted) setLoading(false);
     }
-  }, [config.list.path, isBrand, isCategoryFeature]);
+  }, [config.list.path, isBrand, isCategoryFeature, isScopedSku, scopeProductId]);
   useEffect(() => {
-    if (!isBrand && !isFeatureList) return;
+    if (!isFlatReference) return;
     const controller = new AbortController();
     void loadReferenceCatalog(controller.signal);
     return () => controller.abort();
-  }, [isBrand, isFeatureList, loadReferenceCatalog]);
+  }, [isFlatReference, loadReferenceCatalog]);
   const serverPaged = config.list.defaultQuery?.page !== undefined;
   const requestPage = serverPaged ? page : 1;
   const load = useCallback(
     async (signal?: AbortSignal) => {
       if (isCategory) { await loadCategories(); return; }
-      if (isBrand || isFeatureList) { await loadReferenceCatalog(signal); return; }
+      if (isFlatReference) { await loadReferenceCatalog(signal); return; }
       setLoading(true);
       setError("");
       try {
@@ -2560,7 +2390,7 @@ export function ResourceManager({ config, onAssignBrand }: { config: ResourceCon
         if (!signal?.aborted) setLoading(false);
       }
     },
-    [config, isCategory, isBrand, isFeatureList, loadCategories, loadReferenceCatalog, requestPage, pageSize, query, productFilters],
+    [config, isCategory, isFlatReference, loadCategories, loadReferenceCatalog, requestPage, pageSize, query, productFilters],
   );
 
   useEffect(() => {
@@ -2881,6 +2711,12 @@ export function ResourceManager({ config, onAssignBrand }: { config: ResourceCon
     clearFiles();
     formBaselineRef.current = "";
   };
+  const selectableFeatures = isFeatureOptions
+    ? features.filter(feature => ["select", "multiselect", "enum"].includes(feature.dataType.toLowerCase()))
+    : [];
+  const optionFeature = selectableFeatures.find(feature => String(feature.id) === referenceFilter) ?? selectableFeatures[0];
+  const optionFeatureId = optionFeature?.id;
+
   const openCreate = () => {
     setFormValidationError("");
     editRequestId.current++;
@@ -2893,11 +2729,13 @@ export function ResourceManager({ config, onAssignBrand }: { config: ResourceCon
       ...(config.key === "users" ? { roleName: "User" } : {}),
       ...(isCategory ? { parentCategoryId: categoryBrowsePath.at(-1) ?? "", displayOrder: 0 } : {}),
       ...(isFeature ? { dataType: "Text" } : {}),
+      ...(isFeatureOptions ? { featureId: optionFeatureId ?? 0 } : {}),
+      ...((isScopedSku || isScopedMedia) ? { productId: scopeProductId, isActive: true } : {}),
       ...(config.key === "images"
         ? { imageType: "Gallery", displayOrder: 1 }
         : {}),
       ...(config.key === "media"
-        ? { mediaType: "Image", isActive: true }
+        ? { mediaType: "Image", isActive: true, ...(isScopedMedia ? { mediaScope: "product" } : {}) }
         : {}),
       ...(config.key === "videos"
         ? { displayType: "Gallery", isActive: true, displayOrder: 1 }
@@ -2963,6 +2801,10 @@ export function ResourceManager({ config, onAssignBrand }: { config: ResourceCon
         values[field.key] =
           norm(record, field.key) ?? (field.type === "boolean" ? false : "");
       });
+      if (isScopedMedia) {
+        values.productId = scopeProductId;
+        values.mediaScope = Number(values.skuId) > 0 ? "sku" : "product";
+      }
       if (config.key === "productDiscounts") {
         const ids = norm(record, "productIds");
         values.productIds = Array.isArray(ids) && ids.length
@@ -3147,30 +2989,6 @@ export function ResourceManager({ config, onAssignBrand }: { config: ResourceCon
     });
   };
 
-  const updateProductImage = async (
-    productId: number,
-    image: AnyRecord,
-    isMain: boolean,
-  ) => {
-    const imageId = Number(
-      norm(image, "productImageId") ?? norm(image, "imageId"),
-    );
-    if (!imageId) throw new Error("شناسهٔ تصویر معتبر نیست.");
-    await api(`api/product-images/update/${imageId}`, {
-      method: "PUT",
-      body: {
-        productImageId: imageId,
-        productId,
-        imageUrl: norm(image, "imageUrl"),
-        title: norm(image, "title") ?? "",
-        altText: norm(image, "altText") ?? "",
-        isMain,
-        displayOrder: Number(norm(image, "displayOrder") ?? 0),
-        imageType: norm(image, "imageType") ?? (isMain ? "Main" : "Gallery"),
-      },
-    });
-  };
-
   const setProductImageMain = async (image: AnyRecord) => {
     const productId = Number(idOf(editing || {}));
     if (!productId) {
@@ -3242,6 +3060,10 @@ export function ResourceManager({ config, onAssignBrand }: { config: ResourceCon
       show(message, "error");
     };
     if (config.readOnly) return;
+    if (isScopedMedia && form.mediaScope === "sku" && !Number(form.skuId)) {
+      rejectForm("برای اتصال رسانه، کد تنوع را انتخاب کنید.");
+      return;
+    }
     if (config.key === "users" && !editing) {
       if (String(form.password ?? "").length < 6) {
         rejectForm("رمز عبور کاربر جدید باید حداقل ۶ کاراکتر باشد.");
@@ -3262,7 +3084,7 @@ export function ResourceManager({ config, onAssignBrand }: { config: ResourceCon
     for (const field of config.fields) {
       const value = form[field.key];
       if (
-        field.required &&
+        field.required && !files[field.key] &&
         !(
           config.key === "users" &&
           editing &&
@@ -3312,6 +3134,11 @@ export function ResourceManager({ config, onAssignBrand }: { config: ResourceCon
       if (!endpoint) throw new Error("عملیات برای این بخش تعریف نشده است.");
       const path = fillPath(endpoint.path, { id: idOf(editing || {}) });
       const body: AnyRecord = { ...form };
+      if (isScopedSku || isScopedMedia) body.productId = scopeProductId;
+      if (isScopedMedia) {
+        body.skuId = form.mediaScope === "sku" ? Number(form.skuId) : null;
+        delete body.mediaScope;
+      }
       if (isFeature) {
         delete body.optionNamesInput;
         if (!editing && ["Select", "MultiSelect"].includes(String(form.dataType))) {
@@ -3537,12 +3364,14 @@ export function ResourceManager({ config, onAssignBrand }: { config: ResourceCon
     if (!isReferenceList) return [];
     const term = normalizeCategorySearch(query);
     return rows.filter(row => {
-      const name = String(norm(row, isCategoryFeature ? "featureName" : "name") ?? "");
+      const name = isScopedSku ? [norm(row, "skuCode"), norm(row, "skuName")].filter(Boolean).join(" ")
+        : String(norm(row, isCategoryFeature ? "featureName" : "name") ?? "");
+      if (isFeatureOptions && Number(norm(row, "featureId")) !== optionFeatureId) return false;
       const filterKey = isBrand ? "countryOfOrigin" : isCategoryFeature ? "categoryId" : "dataType";
-      if (referenceFilter && String(norm(row, filterKey) ?? "").trim() !== referenceFilter) return false;
+      if (!isFeatureOptions && referenceFilter && String(norm(row, filterKey) ?? "").trim() !== referenceFilter) return false;
       return !term || normalizeCategorySearch(name).includes(term) || String(norm(row, config.idKey)) === term;
     });
-  }, [isCategory, isReferenceList, categoryRows, rows, query, referenceFilter, isBrand, isCategoryFeature, config.idKey]);
+  }, [isCategory, isReferenceList, categoryRows, rows, query, referenceFilter, isBrand, isCategoryFeature, isFeatureOptions, optionFeatureId, isScopedSku, config.idKey]);
   const activeReferenceCount = referenceRows.filter(row => Boolean(norm(row, "isActive"))).length;
   const referenceCounts = { "": referenceRows.length, active: activeReferenceCount, inactive: referenceRows.length - activeReferenceCount };
   const filteredRows = useMemo(() => {
@@ -3566,16 +3395,7 @@ export function ResourceManager({ config, onAssignBrand }: { config: ResourceCon
     serverPaged && !categoryLocal
       ? filteredRows
       : filteredRows.slice((page - 1) * pageSize, page * pageSize);
-  const visibleRows =
-    config.key === "featureOptions"
-      ? pagedRows.map((row) => ({
-          ...row,
-          featureName:
-            features.find(
-              (feature) => feature.id === Number(norm(row, "featureId")),
-            )?.name || `ویژگی ${norm(row, "featureId")}`,
-        }))
-      : pagedRows;
+  const visibleRows = pagedRows;
   const visibleTotal =
     categoryLocal || !serverPaged
       ? filteredRows.length
@@ -3780,10 +3600,11 @@ export function ResourceManager({ config, onAssignBrand }: { config: ResourceCon
           { value: "Video", label: "ویدیو" },
           { value: "Document", label: "سند یا راهنما" },
         ]}
-        placeholder="انتخاب نوع مدیا"
-        onChange={(value) =>
-          setForm((current) => ({ ...current, mediaType: value }))
-        }
+        placeholder="انتخاب نوع رسانه"
+        onChange={value => {
+          if (value !== "Image") onFileChange("mediaUrl", undefined);
+          setForm(current => ({ ...current, mediaType: value }));
+        }}
       />
     ) : config.key === "videos" && field.key === "displayType" ? (
       <CatalogDropdown
@@ -3863,9 +3684,9 @@ export function ResourceManager({ config, onAssignBrand }: { config: ResourceCon
         key={field.key}
         label="ویژگی *"
         searchable
-        disabled={featureLoading || !!featureError}
+        disabled={featureLoading || !!featureError || isFeatureOptions}
         value={String(form.featureId || "")}
-        options={features.map((feature) => ({
+        options={(isFeatureOptions ? selectableFeatures : features).map((feature) => ({
           value: String(feature.id),
           label:
             `${feature.name} · ${featureTypeName(feature.dataType)}` +
@@ -3904,7 +3725,7 @@ export function ResourceManager({ config, onAssignBrand }: { config: ResourceCon
     ) : (config.key === "warranties" && field.key === "productSKUID" || config.key === "media" && field.key === "skuId") ? (
       <CatalogDropdown
         key={field.key}
-        label="SKU"
+        label={isScopedMedia ? "کد تنوع *" : "SKU"}
         searchable
         disabled={!Number(form.productId) || skuOptionsLoading}
         value={String(form[field.key] || "")}
@@ -3960,6 +3781,8 @@ export function ResourceManager({ config, onAssignBrand }: { config: ResourceCon
   const editorFields = config.fields.filter(
     (field) =>
       !(field.readOnly && !editing) &&
+      !(isScopedMedia && field.key === "productId") &&
+      !(isScopedMedia && form.mediaScope !== "sku" && field.key === "skuId") &&
       !(config.key === "products" && editing && field.key === "imageUrl") &&
       !(
         config.key === "users" &&
@@ -3984,6 +3807,20 @@ export function ResourceManager({ config, onAssignBrand }: { config: ResourceCon
 
   return (
     <>
+    {isFeatureOptions && <section className={"card " + categoryStyles.featureContext} aria-label="ویژگی انتخابی">
+      <CatalogDropdown label="ویژگی انتخابی" searchable value={String(optionFeatureId ?? "")}
+        options={selectableFeatures.map(feature => ({ value: String(feature.id), label: feature.name }))}
+        placeholder={featureLoading ? "در حال دریافت ویژگی‌ها…" : "ویژگی انتخابی در دسترس نیست"}
+        disabled={featureLoading || !selectableFeatures.length}
+        onChange={id => { setPage(1); setReferenceFilter(id); setQuery(""); }} />
+      <div><span>نوع داده</span><strong>{optionFeature ? featureTypeName(optionFeature.dataType) : "—"}</strong></div>
+      {featureError && <div role="alert">{featureError}<button type="button" className="ghost" onClick={() => void loadFeatures()}>تلاش مجدد</button></div>}
+    </section>}
+    {isScopedSku && !loading && !error && <dl className={categoryStyles.skuMetrics} aria-label="خلاصه تنوع‌ها">
+      <div><dt>تنوع</dt><dd>{rows.length.toLocaleString("fa-IR")}</dd></div>
+      <div><dt>موجودی کل</dt><dd>{rows.reduce((sum, row) => sum + Number(norm(row, "stockQuantity") ?? 0), 0).toLocaleString("fa-IR")}</dd></div>
+      <div><dt>تنوع فعال</dt><dd>{rows.filter(row => Boolean(norm(row, "isActive"))).length.toLocaleString("fa-IR")}</dd></div>
+    </dl>}
     <div className={isCatalogList ? catalogStyles.surface : undefined}>
       {isProduct ? <ProductListControls
         filters={productFilters}
@@ -4010,8 +3847,8 @@ export function ResourceManager({ config, onAssignBrand }: { config: ResourceCon
         options={orderedCategoryOptions(categories)}
         onFilter={browseCategory}
         onCreate={openCreate}
-      /> : (isBrand || isFeatureList) ? <CategoryCatalogControls
-        variant={isBrand ? "brand" : isCategoryFeature ? "category-feature" : "feature"}
+      /> : isFlatReference ? <CategoryCatalogControls
+        variant={isTag ? "tag" : isScopedSku ? "sku" : isBrand ? "brand" : isCategoryFeature ? "category-feature" : isFeatureOptions ? "feature-option" : "feature"}
         query={query}
         onQuery={next => { setPage(1); setQuery(next); }}
         searchRef={searchInputRef}
@@ -4024,8 +3861,9 @@ export function ResourceManager({ config, onAssignBrand }: { config: ResourceCon
         options={isBrand ? brandCountries.map(country => ({ value: country, label: country }))
           : isCategoryFeature ? orderedCategoryOptions(categories)
           : ["Text", "Number", "Boolean", "Select", "MultiSelect"].map(value => ({ value, label: featureTypeName(value) }))}
-        onFilter={country => { setPage(1); setReferenceFilter(country); }}
+        onFilter={value => { setPage(1); setReferenceFilter(value); }}
         onCreate={openCreate}
+        createDisabled={isFeatureOptions && !optionFeatureId}
       /> : <>
 
       <div className="page-head">
@@ -4122,26 +3960,41 @@ export function ResourceManager({ config, onAssignBrand }: { config: ResourceCon
             <span>
               {config.key === "categories" && !query.trim()
                 ? "در این سطح زیر‌دسته‌ای ثبت نشده است."
-                : "پاسخ API خالی است یا فیلتر فعلی نتیجه‌ای ندارد."}
+                : isFeatureOptions && !query.trim()
+                  ? optionFeatureId ? "برای این ویژگی گزینه‌ای در وضعیت انتخاب‌شده وجود ندارد." : "برای مشاهده گزینه‌ها یک ویژگی انتخاب کنید."
+                  : "پاسخ API خالی است یا فیلتر فعلی نتیجه‌ای ندارد."}
             </span>
           </div>
-        ) : isFeatureList ? (
-          <CategoryCatalogTable variant={isCategoryFeature ? "category-feature" : "feature"}
+        ) : (isTag || isScopedSku) ? (
+          <CategoryCatalogTable variant={isTag ? "tag" : "sku"}
             rows={visibleRows.map(row => ({
-              id: Number(norm(row, config.idKey)), name: String(norm(row, isCategoryFeature ? "featureName" : "name") ?? "—"),
+              id: Number(idOf(row)), name: String(norm(row, isTag ? "name" : "skuCode") ?? "—"),
+              summary: String(norm(row, isTag ? "description" : "skuName") || "—"),
               active: Boolean(norm(row, "isActive")),
-              summary: isCategoryFeature
-                ? [norm(row, "parentCategoryName"), norm(row, "categoryName")].filter(Boolean).join(" / ") || "—"
-                : [featureTypeName(norm(row, "dataType")), norm(row, "unit")].filter(value => value && value !== "-").join(" · "),
+              price: isScopedSku ? Number(norm(row, "price") ?? 0) : undefined,
+              stock: isScopedSku ? Number(norm(row, "stockQuantity") ?? 0) : undefined,
               icon: <span className={categoryStyles.icon}><Tag size={18} aria-hidden="true" /></span>,
             }))}
             onEdit={id => { const row = rowForId(id); if (row) void openEdit(row); }}
             onDetails={id => { const row = rowForId(id); if (row) void openDetails(row); }}
             onDelete={id => { const row = rowForId(id); if (row) void remove(row); }}
           />
-        ) : config.key === "featureOptions" ? (
-          <FeatureReferenceCards rows={visibleRows} kind={config.key}
-            onEdit={row => void openEdit(row)} onDetails={row => void openDetails(row)} onDelete={row => void remove(row)} />
+        ) : isFeatureList ? (
+          <CategoryCatalogTable variant={isCategoryFeature ? "category-feature" : isFeatureOptions ? "feature-option" : "feature"}
+            rows={visibleRows.map(row => ({
+              id: Number(norm(row, config.idKey)), name: String(norm(row, isCategoryFeature ? "featureName" : "name") ?? "—"),
+              active: Boolean(norm(row, "isActive")),
+              summary: isCategoryFeature
+                ? [norm(row, "parentCategoryName"), norm(row, "categoryName")].filter(Boolean).join(" / ") || "—"
+                : isFeatureOptions ? optionFeature?.name ?? "—"
+                : [featureTypeName(norm(row, "dataType")), norm(row, "unit")].filter(value => value && value !== "-").join(" · "),
+              order: isFeatureOptions ? Number(norm(row, "displayOrder") ?? 0) : undefined,
+              icon: <span className={categoryStyles.icon}><Tag size={18} aria-hidden="true" /></span>,
+            }))}
+            onEdit={id => { const row = rowForId(id); if (row) void openEdit(row); }}
+            onDetails={id => { const row = rowForId(id); if (row) void openDetails(row); }}
+            onDelete={id => { const row = rowForId(id); if (row) void remove(row); }}
+          />
         ) : config.key === "users" ? (
           <UserAccountsTable
             rows={visibleRows}
@@ -4497,9 +4350,12 @@ export function ResourceManager({ config, onAssignBrand }: { config: ResourceCon
               )}
               {isReferenceList && (!editing || activeProductTab === "details") && (
                 <div className={"form-grid " + categoryStyles.formFields}>
-                  {(isCategory ? ["name", "parentCategoryId", "imageUrl", "displayOrder", "isActive", "description"]
+                  {(isTag ? ["name", "description"]
+                    : isScopedSku ? ["skuCode", "skuName", "price", "stockQuantity", "isActive"]
+                    : isCategory ? ["name", "parentCategoryId", "imageUrl", "displayOrder", "isActive", "description"]
                     : isBrand ? ["name", "countryOfOrigin", "websiteUrl", "logoUrl", "displayOrder", "isActive", "description"]
                     : isCategoryFeature ? ["categoryId", "featureId", "isMandatory", "isFilterable", "displayOrder", "isActive"]
+                    : isFeatureOptions ? ["featureId", "name", "displayOrder", "isActive", "description"]
                     : ["name", "dataType", "unit", "optionNamesInput", "isMandatory", "isFilterable", "displayOrder", "isActive", "description"]).map(key => {
                     if (key === "optionNamesInput") return !editing && ["Select", "MultiSelect"].includes(String(form.dataType)) &&
                       <label key={key}><span>گزینه‌ها با ویرگول</span><input value={String(form.optionNamesInput ?? "")}
@@ -4515,7 +4371,14 @@ export function ResourceManager({ config, onAssignBrand }: { config: ResourceCon
                     <div><b>اطلاعات اصلی</b><span>فیلدهای ستاره‌دار الزامی هستند.</span></div>
                     <span className="required-hint">* الزامی</span>
                   </div>
-                  <div className="form-grid">{editorFields.map(renderEditorField)}</div>
+                  <div className="form-grid">
+                    {isScopedMedia && <CatalogDropdown label="اتصال به" placeholder="انتخاب محل اتصال" value={String(form.mediaScope ?? "product")}
+                      options={[{ value: "product", label: "کل قطعه" }, { value: "sku", label: "تنوع مشخص" }]}
+                      onChange={value => setForm(current => ({ ...current, mediaScope: value, skuId: "" }))} />}
+                    {editorFields.map(field => renderEditorField(isScopedMedia
+                      ? { ...field, label: ({ mediaUrl: form.mediaType === "Image" ? "فایل رسانه" : "آدرس رسانه", altText: "متن جایگزین", caption: "توضیح", isActive: "نمایش در گالری" } as Record<string, string>)[field.key] ?? field.label }
+                      : field))}
+                  </div>
                 </section>
               )}
               {config.key === "categories" &&
@@ -4600,7 +4463,7 @@ export function ResourceManager({ config, onAssignBrand }: { config: ResourceCon
               <button type="button" className="ghost" disabled={busy} onClick={() => void closeModal()}>{hasUnsavedChanges ? "انصراف" : "بستن"}</button>
               {!(config.key === "bundles" && editing && activeProductTab === "bundleItems") && (
                 <button type="button" className="primary" disabled={busy} aria-keyshortcuts="Control+S" onClick={() => void save()}>
-                  {busy ? "در حال ذخیره…" : isReferenceList ? "ذخیره" : editing ? "ذخیره تغییرات" : "ایجاد " + config.singular}
+                  {busy ? "در حال ذخیره…" : isReferenceList ? "ذخیره" : editing ? "ذخیره تغییرات" : isScopedMedia ? "ثبت رسانه" : "ایجاد " + config.singular}
                 </button>
               )}
             </footer>}

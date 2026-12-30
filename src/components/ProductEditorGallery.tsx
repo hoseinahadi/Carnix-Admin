@@ -3,19 +3,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { ArrowDown, ArrowUp, ImagePlus, RefreshCw, Trash2 } from 'lucide-react';
 import { api } from '@/lib/api';
+import type { GalleryImage } from '@/lib/productImages';
 import { AdminImage } from './AdminImage';
 import { useToast } from './Toast';
 import styles from './ProductEditorGallery.module.css';
-
-export type GalleryImage = {
-  id: number;
-  url: string;
-  src: string;
-  title: string;
-  altText: string;
-  isMain: boolean;
-  order: number;
-};
 
 type Props = {
   productId: number;
@@ -29,17 +20,18 @@ type Props = {
   uploadImage: (file: File, productId: number) => Promise<string>;
   onSetMain: (id: number) => void;
   onDelete: (id: number) => void;
+  standalone?: boolean;
 };
-type ImageText = Pick<GalleryImage, 'title' | 'altText'>;
+type ImageDraft = Pick<GalleryImage, 'title' | 'altText'> & { order?: string };
 type QueuedImage = { id: number; file: File; url?: string };
 
 const allowedTypes = new Set(['image/jpeg', 'image/png', 'image/webp']);
 const maxImageSize = 5 * 1024 * 1024;
 
-export function ProductEditorGallery({ productId, images, loading, error, busy, onBusy, onDirty, readImages, uploadImage, onSetMain, onDelete }: Props) {
+export function ProductEditorGallery({ productId, images, loading, error, busy, onBusy, onDirty, readImages, uploadImage, onSetMain, onDelete, standalone }: Props) {
   const { show } = useToast();
   const [queue, setQueue] = useState<QueuedImage[]>([]);
-  const [drafts, setDrafts] = useState<Record<number, ImageText>>({});
+  const [drafts, setDrafts] = useState<Partial<Record<number, ImageDraft>>>({});
   const [notice, setNotice] = useState('');
   const sequence = useRef(0);
   const operation = useRef(false);
@@ -110,12 +102,13 @@ export function ProductEditorGallery({ productId, images, loading, error, busy, 
     }
   }
 
-  function editText(image: GalleryImage, field: keyof ImageText, value: string) {
+  function editField(image: GalleryImage, field: keyof ImageDraft, value: string) {
     setDrafts(current => {
       const next = { ...current };
-      const draft = { ...image, ...current[image.id], [field]: value };
-      if (draft.title === image.title && draft.altText === image.altText) delete next[image.id];
-      else next[image.id] = { title: draft.title, altText: draft.altText };
+      const draft = { title: image.title, altText: image.altText, ...current[image.id], [field]: value };
+      if (draft.order === String(image.order)) delete draft.order;
+      if (draft.title === image.title && draft.altText === image.altText && draft.order === undefined) delete next[image.id];
+      else next[image.id] = draft;
       return next;
     });
   }
@@ -126,10 +119,11 @@ export function ProductEditorGallery({ productId, images, loading, error, busy, 
     }), 'ترتیب تصاویر ذخیره شد.');
   }
 
-  return <section className={styles.gallery} aria-label="گالری تصاویر قطعه" aria-busy={loading || busy}>
+  return <section className={styles.gallery + (standalone ? ' card ' + styles.standalone : '')} aria-label="گالری تصاویر قطعه" aria-busy={loading || busy}>
     <div className={styles.tools}>
+      {standalone && <h3>تصاویر قطعه</h3>}
       <label className={styles.pick}>
-        <ImagePlus size={18} aria-hidden="true" /> انتخاب یک یا چند تصویر
+        <ImagePlus size={18} aria-hidden="true" /> {standalone ? 'انتخاب تصاویر' : 'انتخاب یک یا چند تصویر'}
         <input type="file" multiple accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp" disabled={busy}
           onChange={event => { choose(event.currentTarget.files); event.currentTarget.value = ''; }} />
       </label>
@@ -152,17 +146,29 @@ export function ProductEditorGallery({ productId, images, loading, error, busy, 
       const label = `تصویر ${(index + 1).toLocaleString('fa-IR')}`;
       return <li key={image.id} className={styles.image}>
         <AdminImage className={styles.thumb} src={image.src} alt={image.altText} fallbackLabel="تصویر بارگذاری نشد" />
-        <label>متن جایگزین<input value={draft?.altText ?? image.altText} maxLength={500} disabled={busy} onChange={event => editText(image, 'altText', event.target.value)} /></label>
-        <label>عنوان<input value={draft?.title ?? image.title} maxLength={200} disabled={busy} onChange={event => editText(image, 'title', event.target.value)} /></label>
+        <label>{standalone ? 'عنوان تصویر' : 'عنوان'}<input value={draft?.title ?? image.title} maxLength={200} disabled={busy} onChange={event => editField(image, 'title', event.target.value)} /></label>
+        <label>متن جایگزین<input value={draft?.altText ?? image.altText} maxLength={500} disabled={busy} onChange={event => editField(image, 'altText', event.target.value)} /></label>
+        {standalone && <label>ترتیب نمایش<input type="number" min={0} max={2147483647} step={1} value={draft?.order ?? image.order} disabled={busy}
+          onChange={event => editField(image, 'order', event.target.value)} /></label>}
         <div className={styles.actions}>
           {draft && <button type="button" className="ghost" disabled={busy || loading} onClick={() => void change(async () => {
-            await api(`api/product-images/${image.id}/metadata`, { method: 'PATCH', body: draft });
+            const { order, ...text } = draft;
+            if (order === undefined) {
+              await api(`api/product-images/${image.id}/metadata`, { method: 'PATCH', body: text });
+            } else {
+              const rank = Number(order);
+              if (!order.trim() || !Number.isInteger(rank) || rank < 0 || rank > 2147483647) throw new Error('ترتیب نمایش باید یک عدد صحیح نامنفی باشد.');
+              await api(`api/product-images/update/${image.id}`, { method: 'PUT', body: {
+                ...text, productImageId: image.id, productId, imageUrl: image.url, displayOrder: rank,
+                isMain: image.isMain, imageType: image.imageType ?? (image.isMain ? 'Main' : 'Gallery'),
+              } });
+            }
             setDrafts(current => { const next = { ...current }; delete next[image.id]; return next; });
-          }, 'مشخصات تصویر ذخیره شد.')}>ذخیره متن</button>}
+          }, 'مشخصات تصویر ذخیره شد.')}>{standalone ? 'ذخیره تصویر' : 'ذخیره متن'}</button>}
           <button type="button" className="ghost" disabled={busy || loading || image.isMain} onClick={() => onSetMain(image.id)}>{image.isMain ? 'تصویر اصلی' : 'انتخاب به‌عنوان اصلی'}</button>
           <button type="button" className="ghost" disabled={busy || loading || !upper} aria-label={`بالاتر بردن ${label}`} onClick={() => upper && move(image, upper, -1)}><ArrowUp size={16} /></button>
           <button type="button" className="ghost" disabled={busy || loading || !lower} aria-label={`پایین‌تر بردن ${label}`} onClick={() => lower && move(image, lower, 1)}><ArrowDown size={16} /></button>
-          <button type="button" className="ghost" disabled={busy || loading || Boolean(draft)} aria-label={`حذف ${label}`} onClick={() => onDelete(image.id)}><Trash2 size={16} /></button>
+          <button type="button" className="ghost" disabled={busy || loading || Boolean(draft)} aria-label={`حذف ${label}`} onClick={() => onDelete(image.id)}><Trash2 size={16} />{standalone && 'حذف تصویر'}</button>
         </div>
       </li>;
     })}</ul>
