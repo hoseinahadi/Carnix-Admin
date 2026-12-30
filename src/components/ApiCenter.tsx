@@ -70,7 +70,7 @@ export function ApiCenter() {
       <div className="card endpoint-list">
         <div className="searchbox"><span aria-hidden="true">⌕</span><input value={queryText} onChange={event => setQueryText(event.target.value)} placeholder="Controller، Route یا Action..." aria-label="جست‌وجوی Endpoint" /></div>
         <div className="endpoint-scroll" aria-label="فهرست Endpointها">{filtered.map((endpoint, index) => <button type="button" className={selected === endpoint ? 'selected' : ''} onClick={() => pick(endpoint)} key={`${endpoint.method}-${endpoint.path}-${index}`} aria-pressed={selected === endpoint}>
-          <b className={`method ${endpoint.method.toLowerCase()}`}>{endpoint.method}</b><span><strong>{endpoint.path || '(root)'}</strong><small>{endpoint.controller} · {endpoint.action}</small></span><i aria-label={endpoint.auth === 'auth' ? 'نیازمند ورود' : 'عمومی'}>{endpoint.auth === 'auth' ? '🔐' : '○'}</i>
+          <b className={`method ${endpoint.method.toLowerCase()}`}>{endpoint.method}</b><span><strong>{endpoint.path || '(root)'}</strong><small>{endpoint.controller} · {endpoint.action}</small></span><i aria-label={endpoint.auth === 'admin' ? 'نیازمند نقش مدیر' : endpoint.auth === 'auth' ? 'نیازمند ورود' : 'عمومی'}>{endpoint.auth === 'admin' ? '🔐 مدیر' : endpoint.auth === 'auth' ? '🔐' : '○'}</i>
         </button>)}</div>
         {!filtered.length && <div className="empty small">Endpointی با این جست‌وجو پیدا نشد.</div>}
       </div>

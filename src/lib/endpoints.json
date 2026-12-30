@@ -470,29 +470,36 @@
         "method": "GET",
         "path": "api/ContentManager/all",
         "action": "GetAllContents",
-        "args": "[FromQuery] int page = 1, [FromQuery] int pageSize = 10, [FromQuery] string? status = null",
+        "args": "[FromQuery] int page = 1, [FromQuery] int pageSize = 10",
         "auth": "anonymous"
+      },
+      {
+        "method": "GET",
+        "path": "api/ContentManager/admin",
+        "action": "GetAdminContents",
+        "args": "[FromQuery] int page = 1, [FromQuery] int pageSize = 10, [FromQuery] string? status = null, [FromQuery] string? search = null",
+        "auth": "admin"
       },
       {
         "method": "POST",
         "path": "api/ContentManager/CreateFullContent",
         "action": "CreateFullContent",
         "args": "[FromBody] CreateFullContentDto dto",
-        "auth": "auth"
+        "auth": "admin"
       },
       {
         "method": "POST",
         "path": "api/ContentManager/{id:int}/versions",
         "action": "CreateNewVersion",
         "args": "int id, [FromBody] CreateVersionRequestDto request",
-        "auth": "auth"
+        "auth": "admin"
       },
       {
         "method": "PATCH",
         "path": "api/ContentManager/{id:int}/publish",
         "action": "PublishContent",
         "args": "int id",
-        "auth": "auth"
+        "auth": "admin"
       },
       {
         "method": "GET",
@@ -510,52 +517,52 @@
       },
       {
         "method": "POST",
-        "path": "api/admin/catalog-settings/image",
+        "path": "api/ContentManager/article-cover",
         "action": "UploadArticleCover",
-        "args": "IFormFile file, [FromForm] string? purpose",
-        "auth": "auth"
+        "args": "IFormFile file",
+        "auth": "admin"
       },
       {
         "method": "GET",
         "path": "api/ContentManager/editor-options",
         "action": "GetEditorOptions",
         "args": "",
-        "auth": "auth"
+        "auth": "admin"
       },
       {
         "method": "GET",
         "path": "api/ContentManager/article-categories",
         "action": "GetArticleCategories",
-        "args": "",
-        "auth": "auth"
+        "args": "[FromServices] IUnitOfWork unitOfWork",
+        "auth": "admin"
       },
       {
         "method": "GET",
         "path": "api/ContentManager/articles",
         "action": "GetArticleArchive",
-        "args": "[FromQuery] int page = 1",
-        "auth": "auth"
+        "args": "[FromQuery] int page = 1, [FromQuery] int pageSize = 10, [FromQuery] string? category = null",
+        "auth": "anonymous"
       },
       {
         "method": "GET",
         "path": "api/ContentManager/{id:int}",
         "action": "GetContentForEdit",
         "args": "int id",
-        "auth": "auth"
+        "auth": "admin"
       },
       {
         "method": "PUT",
         "path": "api/ContentManager/{id:int}",
         "action": "UpdateContent",
-        "args": "int id, [FromBody] ContentRequest request",
-        "auth": "auth"
+        "args": "int id, [FromBody] UpdateContentDto dto",
+        "auth": "admin"
       },
       {
         "method": "DELETE",
         "path": "api/ContentManager/{id:int}",
         "action": "DeleteArticle",
         "args": "int id",
-        "auth": "auth"
+        "auth": "admin"
       }
     ]
   },
