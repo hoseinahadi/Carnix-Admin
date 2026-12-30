@@ -394,20 +394,24 @@
 - `POST api/Permissions/UpdateRolePermissions` — `UpdateRolePermissions` 🔐
 - `POST api/Permissions/RescanSystemActions` — `RescanSystemActions` 🔐
 
-### AdminCatalogSettingsController — 18 endpoints
+### AdminCatalogSettingsController — 22 endpoints
 - `GET api/admin/catalog-settings/shipping-methods` — `ListShippingMethod` 🔐
+- `GET api/admin/catalog-settings/shipping-methods/{id:int}` — `GetShippingMethod` 🔐
 - `POST api/admin/catalog-settings/shipping-methods` — `CreateShippingMethod` 🔐
 - `PUT api/admin/catalog-settings/shipping-methods/{id:int}` — `UpdateShippingMethod` 🔐
 - `DELETE api/admin/catalog-settings/shipping-methods/{id:int}` — `DeleteShippingMethod` 🔐
 - `GET api/admin/catalog-settings/payment-methods` — `ListPaymentMethod` 🔐
+- `GET api/admin/catalog-settings/payment-methods/{id:int}` — `GetPaymentMethod` 🔐
 - `POST api/admin/catalog-settings/payment-methods` — `CreatePaymentMethod` 🔐
 - `PUT api/admin/catalog-settings/payment-methods/{id:int}` — `UpdatePaymentMethod` 🔐
 - `DELETE api/admin/catalog-settings/payment-methods/{id:int}` — `DeletePaymentMethod` 🔐
 - `GET api/admin/catalog-settings/vehicle-makes` — `ListVehicleMake` 🔐
+- `GET api/admin/catalog-settings/vehicle-makes/{id:int}` — `GetVehicleMake` 🔐
 - `POST api/admin/catalog-settings/vehicle-makes` — `CreateVehicleMake` 🔐
 - `PUT api/admin/catalog-settings/vehicle-makes/{id:int}` — `UpdateVehicleMake` 🔐
 - `DELETE api/admin/catalog-settings/vehicle-makes/{id:int}` — `DeleteVehicleMake` 🔐
 - `GET api/admin/catalog-settings/vehicle-models` — `ListVehicleModel` 🔐
+- `GET api/admin/catalog-settings/vehicle-models/{id:int}` — `GetVehicleModel` 🔐
 - `POST api/admin/catalog-settings/vehicle-models` — `CreateVehicleModel` 🔐
 - `PUT api/admin/catalog-settings/vehicle-models/{id:int}` — `UpdateVehicleModel` 🔐
 - `DELETE api/admin/catalog-settings/vehicle-models/{id:int}` — `DeleteVehicleModel` 🔐

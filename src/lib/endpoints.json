@@ -2448,6 +2448,13 @@
         "auth": "auth"
       },
       {
+        "method": "GET",
+        "path": "api/admin/catalog-settings/shipping-methods/{id:int}",
+        "action": "GetShippingMethod",
+        "args": "int id, CancellationToken cancellationToken",
+        "auth": "auth"
+      },
+      {
         "method": "POST",
         "path": "api/admin/catalog-settings/shipping-methods",
         "action": "CreateShippingMethod",
@@ -2473,6 +2480,13 @@
         "path": "api/admin/catalog-settings/payment-methods",
         "action": "ListPaymentMethod",
         "args": "CancellationToken cancellationToken",
+        "auth": "auth"
+      },
+      {
+        "method": "GET",
+        "path": "api/admin/catalog-settings/payment-methods/{id:int}",
+        "action": "GetPaymentMethod",
+        "args": "int id, CancellationToken cancellationToken",
         "auth": "auth"
       },
       {
@@ -2504,6 +2518,13 @@
         "auth": "auth"
       },
       {
+        "method": "GET",
+        "path": "api/admin/catalog-settings/vehicle-makes/{id:int}",
+        "action": "GetVehicleMake",
+        "args": "int id, CancellationToken cancellationToken",
+        "auth": "auth"
+      },
+      {
         "method": "POST",
         "path": "api/admin/catalog-settings/vehicle-makes",
         "action": "CreateVehicleMake",
@@ -2529,6 +2550,13 @@
         "path": "api/admin/catalog-settings/vehicle-models",
         "action": "ListVehicleModel",
         "args": "CancellationToken cancellationToken",
+        "auth": "auth"
+      },
+      {
+        "method": "GET",
+        "path": "api/admin/catalog-settings/vehicle-models/{id:int}",
+        "action": "GetVehicleModel",
+        "args": "int id, CancellationToken cancellationToken",
         "auth": "auth"
       },
       {
