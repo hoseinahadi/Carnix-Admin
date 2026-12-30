@@ -52,6 +52,7 @@ export function DiagnosticAiWorkspace() {
   const [loadingUsage, setLoadingUsage] = useState(false);
   const [loadingModels, setLoadingModels] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [promptExpanded, setPromptExpanded] = useState(false);
   const [settingsError, setSettingsError] = useState('');
   const [usageError, setUsageError] = useState('');
   const [message, setMessage] = useState('');
@@ -81,6 +82,7 @@ export function DiagnosticAiWorkspace() {
       setSettings(result);
       setSavedSettings(result);
       setSettingsLoaded(true);
+      setPromptExpanded(!result.prompt);
       setSavedConnection({ providerName: result.providerName, providerEndpoint: result.providerEndpoint });
     }
     catch (error) {
@@ -247,8 +249,11 @@ export function DiagnosticAiWorkspace() {
             {settings.providerName === 'huggingface' && models.length > 0 && visibleModels.length === 0 &&
               <p>در فهرست زندهٔ فعلی، مسیر رایگان علامت‌گذاری نشده است. برای دیدن مدل‌های هزینه‌دار، «فقط مسیرهای رایگان» را خاموش کنید و پیش از فعال‌سازی قیمت هر مسیر را بررسی کنید.</p>}
             <label className={formStyles.toggle}><input type="checkbox" checked={settings.enabled} onChange={event => setSettings({ ...settings, enabled: event.target.checked })} /> تحلیل هوش مصنوعی فعال باشد</label>
-            <label className={formStyles.wide}>دستور تحلیل<textarea rows={9} maxLength={8000} value={settings.prompt}
-              required={settings.enabled} onChange={event => setSettings({ ...settings, prompt: event.target.value })} /></label>
+            <details className={formStyles.promptEditor} open={promptExpanded} onToggle={event => setPromptExpanded(event.currentTarget.open)}>
+              <summary><b>دستور تحلیل</b><small>{settings.prompt ? `${settings.prompt.length.toLocaleString('fa-IR')} نویسهٔ ذخیره‌شده · برای بازکردن و ویرایش کلیک کنید` : 'هنوز دستوری ثبت نشده · برای نوشتن کلیک کنید'}</small></summary>
+              <label className={formStyles.wide}>متن دستور تحلیل<textarea rows={9} maxLength={8000} value={settings.prompt}
+                required={settings.enabled} onChange={event => setSettings({ ...settings, prompt: event.target.value })} /></label>
+            </details>
             <button className={formStyles.primary} type="submit" disabled={!settingsLoaded || (settings.enabled && !settings.model)}>{saving ? 'در حال ذخیره…' : 'ذخیره تنظیمات'}</button>
           </fieldset>
         </form>}

@@ -47,6 +47,26 @@
 .fields .toggle { display: flex; align-items: center; gap: .55rem; }
 .toggle input { accent-color: #6d53d5; }
 .wide, .fields > div, .fields > p { grid-column: 1 / -1; }
+.promptEditor {
+  grid-column: 1 / -1;
+  min-width: 0;
+  border: 1px solid #e8def2;
+  border-radius: 12px;
+  background: #fff;
+}
+.promptEditor summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  min-height: 48px;
+  padding: .65rem .9rem;
+  cursor: pointer;
+  list-style-position: inside;
+}
+.promptEditor summary small { text-align: end; }
+.promptEditor[open] summary { border-bottom: 1px solid #e8def2; }
+.promptEditor > label { margin: .9rem; }
 @media (max-width: 720px) { .fields { grid-template-columns: minmax(0, 1fr); } }
 .modelBrowser { display: grid; gap: .75rem; min-width: 0; }
 .modelBrowser label { max-width: 32rem; }
