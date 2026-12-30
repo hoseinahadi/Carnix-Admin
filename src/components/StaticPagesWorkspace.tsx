@@ -39,7 +39,7 @@ export function StaticPagesWorkspace() {
     setLoaded(false);
     setError('');
     try {
-      const raw = await api<Record<string, unknown>>(`api/public-content/pages/${encodeURIComponent(targetSlug)}`);
+      const raw = await api<Record<string, unknown>>(`api/public-content/admin/pages/${encodeURIComponent(targetSlug)}`);
       if (request !== requestSequence.current) return;
       const sectionsRaw = field(raw, 'sectionsJson');
       let sections: Section[] = [];
