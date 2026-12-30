@@ -524,7 +524,7 @@ function ProductDetailsPanel({ product }: { product: AnyRecord }) {
                 </b>
                 <span>
                   {Number(norm(sku, "price") ?? 0).toLocaleString("fa-IR")}{" "}
-                  تومان
+                  ریال
                 </span>
                 <span>موجودی: {String(norm(sku, "stockQuantity") ?? "—")}</span>
               </div>
@@ -2444,6 +2444,12 @@ function Field({
       return "برای برداشتن محدودیت، این فیلد را خالی بگذارید.";
     if (f.key === "supplierId")
       return "اختیاری؛ شناسه تأمین‌کننده مرتبط با این کالا.";
+    if (f.key === "discountValue" && f.label.includes("درصد"))
+      return "عدد درصد را از ۰ تا ۱۰۰ وارد کنید؛ مثلاً ۱۵ یعنی ۱۵٪.";
+    if (f.key === "discountValue" && f.label.includes("ریال"))
+      return "مبلغ ثابت را به ریال وارد کنید؛ محاسبهٔ تخفیف در بک‌اند با قیمت‌های ریالی انجام می‌شود.";
+    if (f.key === "minimumPurchaseAmount")
+      return "حداقل مبلغ سبد برای اعمال این تخفیف را به ریال وارد کنید.";
     return "";
   })();
   if (f.type === "boolean")
@@ -4188,9 +4194,20 @@ export function ResourceManager({ config }: { config: ResourceConfig }) {
       <Field
         key={field.key}
         f={
-          config.key === "users" && ["name", "family"].includes(field.key)
-            ? { ...field, required: true }
-            : field
+          config.key === "productDiscounts" && field.key === "discountValue"
+            ? {
+                ...field,
+                label: form.discountType === "Percentage"
+                  ? "درصد تخفیف (۰ تا ۱۰۰)"
+                  : form.discountType === "Amount"
+                    ? "مبلغ تخفیف (ریال)"
+                    : "مقدار تخفیف",
+              }
+            : config.key === "productDiscounts" && field.key === "minimumPurchaseAmount"
+              ? { ...field, label: "حداقل خرید (ریال)" }
+              : config.key === "users" && ["name", "family"].includes(field.key)
+                ? { ...field, required: true }
+                : field
         }
         value={form[field.key]}
         preview={previews[field.key]}
