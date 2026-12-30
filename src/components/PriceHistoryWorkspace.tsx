@@ -52,6 +52,7 @@ export function PriceHistoryWorkspace() {
   const [productsError, setProductsError] = useState('');
   const [productsReload, setProductsReload] = useState(0);
   const [query, setQuery] = useState('');
+  const [searchQuery, setSearchQuery] = useState('');
   const [selected, setSelected] = useState<Product | null>(null);
   const [history, setHistory] = useState<History[]>([]);
   const [loadingHistory, setLoadingHistory] = useState(false);
@@ -59,9 +60,20 @@ export function PriceHistoryWorkspace() {
   const [historyReload, setHistoryReload] = useState(0);
 
   useEffect(() => {
+    const timer = window.setTimeout(() => {
+      setSearchQuery(query.trim());
+      setPage(1);
+    }, 300);
+    return () => window.clearTimeout(timer);
+  }, [query]);
+
+  useEffect(() => {
     let active = true;
     setLoadingProducts(true); setProductsError('');
-    api<any>('api/Product/filtered', { query: { page, pageSize: 50, includeInactive: true, sortBy: 'name-asc' } })
+    const request = searchQuery
+      ? api<any>('api/Product/search', { query: { keyword: searchQuery, page, pageSize: 50 } })
+      : api<any>('api/Product/filtered', { query: { page, pageSize: 50, includeInactive: true, sortBy: 'name-asc' } });
+    request
       .then(response => {
         const data = unwrapData(response);
         const rows = unwrapList(data).map((value: Record<string, unknown>) => normalizeProduct(value)).filter((product: Product) => product.productId > 0);
@@ -73,7 +85,7 @@ export function PriceHistoryWorkspace() {
       .catch(error => { if (active) setProductsError(error instanceof Error ? error.message : 'دریافت فهرست محصولات ناموفق بود.'); })
       .finally(() => { if (active) setLoadingProducts(false); });
     return () => { active = false; };
-  }, [page, productsReload]);
+  }, [page, productsReload, searchQuery]);
 
   useEffect(() => {
     if (!selected) { setHistory([]); return; }
@@ -98,11 +110,6 @@ export function PriceHistoryWorkspace() {
       .finally(() => { if (active) setLoadingHistory(false); });
     return () => { active = false; };
   }, [selected, historyReload]);
-
-  const filteredProducts = useMemo(() => {
-    const needle = query.trim().toLocaleLowerCase('fa-IR');
-    return products.filter(product => !needle || `${product.productName} ${product.productCode ?? ''}`.toLocaleLowerCase('fa-IR').includes(needle));
-  }, [products, query]);
 
   const yearHistory = useMemo(() => {
     const cutoff = new Date(); cutoff.setFullYear(cutoff.getFullYear() - 1);
@@ -135,11 +142,11 @@ export function PriceHistoryWorkspace() {
     <header className={styles.header}><div><span><Activity size={15}/> پایش تغییرات</span><h1>تاریخچهٔ قیمت محصولات</h1><p>محصول را انتخاب کنید تا تغییرات قیمت ثبت‌شدهٔ یک سال اخیر را ببینید.</p></div><div className={styles.range}><CalendarDays size={16}/>۱۲ ماه گذشته</div></header>
     <div className={styles.workspace}>
       <section className={styles.productPanel} aria-label="فهرست محصولات">
-        <div className={styles.listHeader}><div><h2>محصولات</h2><span>صفحهٔ {page.toLocaleString('fa-IR')} از {pageCount.toLocaleString('fa-IR')}</span></div><label className={styles.search}><Search size={17}/><input value={query} onChange={event => setQuery(event.target.value)} placeholder="جست‌وجو در صفحهٔ فعلی"/></label></div>
-        {productsError ? <div className={styles.error} role="alert">{productsError}<button type="button" onClick={() => setProductsReload(value => value + 1)}>تلاش دوباره</button></div> : loadingProducts ? <div className={styles.empty} role="status">در حال دریافت محصولات…</div> : filteredProducts.length ? <div className={styles.productList}>{filteredProducts.map(product => <button key={product.productId} type="button" className={`${styles.product} ${selected?.productId === product.productId ? styles.selected : ''}`} onClick={() => setSelected(product)} aria-pressed={selected?.productId === product.productId}>
+        <div className={styles.listHeader}><div><h2>محصولات</h2><span>صفحهٔ {page.toLocaleString('fa-IR')} از {pageCount.toLocaleString('fa-IR')}</span></div><label className={styles.search}><Search size={17}/><input value={query} onChange={event => setQuery(event.target.value)} placeholder="جست‌وجو در همهٔ محصولات" aria-label="جست‌وجو در همهٔ محصولات"/></label></div>
+        {productsError ? <div className={styles.error} role="alert">{productsError}<button type="button" onClick={() => setProductsReload(value => value + 1)}>تلاش دوباره</button></div> : loadingProducts ? <div className={styles.empty} role="status">در حال دریافت محصولات…</div> : products.length ? <div className={styles.productList}>{products.map(product => <button key={product.productId} type="button" className={`${styles.product} ${selected?.productId === product.productId ? styles.selected : ''}`} onClick={() => setSelected(product)} aria-pressed={selected?.productId === product.productId}>
           {imageSrc(product.imageUrl) ? <AdminImage className={styles.productImage} src={imageSrc(product.imageUrl)} alt={`تصویر ${product.productName}`}/> : <span className={styles.imagePlaceholder}><CircleDollarSign size={20}/></span>}
           <span className={styles.productCopy}><b>{product.productName}</b><small>کد: {product.productCode || 'ثبت نشده'}</small><small>قیمت فعلی: {money(product.basePrice ?? 0)}</small></span><ChevronLeft size={17}/>
-        </button>)}</div> : <div className={styles.empty}>محصولی با این نام یا کد در این صفحه نیست.</div>}
+        </button>)}</div> : <div className={styles.empty}>{searchQuery ? 'محصولی با این نام یا کد پیدا نشد.' : 'محصولی در فهرست نیست.'}</div>}
         <div className={styles.pager}><button type="button" onClick={() => setPage(value => Math.max(1, value - 1))} disabled={page <= 1 || loadingProducts}>قبلی</button><button type="button" onClick={() => setPage(value => Math.min(pageCount, value + 1))} disabled={page >= pageCount || loadingProducts}>بعدی</button></div>
       </section>
 
