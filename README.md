@@ -71,10 +71,19 @@ NEXT_PUBLIC_STORE_URL=https://carnix.ir
 در نسخه تحویلی فعلی:
 
 - 64 Controller
-- 372 HTTP Action
+- 376 HTTP Action
 - 0 Route بدون `api/`
 - تمام بخش‌های منوی پنل Resolve می‌شوند
 - TypeScript/TSX از نظر Syntax بررسی شده است
+
+برای همگام‌سازی و اعتبارسنجی برچسب‌های دسترسی و مسیرهای مرکز API با سورس بک‌اند، مخزن `Carnix-Back` باید کنار این مخزن باشد:
+
+```bash
+py -3 scripts/sync_endpoint_auth.py
+py -3 scripts/sync_endpoint_auth.py --write
+```
+
+فرمان اول فقط اختلاف‌ها را گزارش می‌کند؛ فرمان دوم پس از بررسی، `src/lib/endpoints.json` را به‌روزرسانی می‌کند.
 
 ## UI rules
 

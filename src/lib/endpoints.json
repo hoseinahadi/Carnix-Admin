@@ -10,42 +10,42 @@
         "path": "api/Addresses/GetAll",
         "action": "GetAll",
         "args": "[FromQuery] int page = 1, [FromQuery] int pageSize = 10",
-        "auth": "anonymous"
+        "auth": "auth"
       },
       {
         "method": "GET",
         "path": "api/Addresses/GetById/{id}",
         "action": "GetById",
         "args": "int id",
-        "auth": "anonymous"
+        "auth": "auth"
       },
       {
         "method": "POST",
         "path": "api/Addresses/Create",
         "action": "Create",
         "args": "[FromBody] CreateAddressDto model",
-        "auth": "anonymous"
+        "auth": "auth"
       },
       {
         "method": "PUT",
         "path": "api/Addresses/Update/{id}",
         "action": "Update",
         "args": "int id, [FromBody] CreateAddressDto model",
-        "auth": "anonymous"
+        "auth": "auth"
       },
       {
         "method": "DELETE",
         "path": "api/Addresses/Delete/{id}",
         "action": "Delete",
         "args": "int id",
-        "auth": "anonymous"
+        "auth": "auth"
       },
       {
         "method": "PUT",
         "path": "api/Addresses/SetDefault/{id}",
         "action": "SetDefault",
         "args": "int id",
-        "auth": "anonymous"
+        "auth": "auth"
       }
     ]
   },
@@ -208,21 +208,21 @@
         "path": "api/brands/create",
         "action": "Create",
         "args": "[FromBody] BrandDto dto",
-        "auth": "auth"
+        "auth": "admin"
       },
       {
         "method": "PUT",
         "path": "api/brands/update/{id:int}",
         "action": "Update",
         "args": "int id, [FromBody] BrandDto dto",
-        "auth": "auth"
+        "auth": "admin"
       },
       {
         "method": "DELETE",
         "path": "api/brands/delete/{id:int}",
         "action": "Delete",
         "args": "int id",
-        "auth": "auth"
+        "auth": "admin"
       },
       {
         "method": "GET",
@@ -336,70 +336,70 @@
         "path": "api/Category",
         "action": "GetAll",
         "args": "[FromQuery] int page = 1, [FromQuery] int pageSize = 10",
-        "auth": "auth"
+        "auth": "anonymous"
       },
       {
         "method": "GET",
         "path": "api/Category/menu",
         "action": "GetMenu",
         "args": "",
-        "auth": "auth"
+        "auth": "anonymous"
       },
       {
         "method": "GET",
         "path": "api/Category/{id}",
         "action": "GetById",
         "args": "int id",
-        "auth": "auth"
+        "auth": "anonymous"
       },
       {
         "method": "GET",
         "path": "api/Category/search",
         "action": "Search",
         "args": "[FromQuery] string keyword, [FromQuery] int page = 1, [FromQuery] int pageSize = 10",
-        "auth": "auth"
+        "auth": "anonymous"
       },
       {
         "method": "POST",
         "path": "api/Category",
         "action": "Create",
         "args": "[FromBody] CreateCategoryDto dto",
-        "auth": "auth"
+        "auth": "admin"
       },
       {
         "method": "PUT",
         "path": "api/Category/{id}",
         "action": "Update",
         "args": "int id, [FromBody] UpdateCategoryDto dto",
-        "auth": "auth"
+        "auth": "admin"
       },
       {
         "method": "DELETE",
         "path": "api/Category/{id}",
         "action": "Delete",
         "args": "int id",
-        "auth": "auth"
+        "auth": "admin"
       },
       {
         "method": "POST",
         "path": "api/Category/bulk",
         "action": "BulkCreate",
         "args": "[FromBody] IEnumerable<CreateCategoryDto> dtos",
-        "auth": "auth"
+        "auth": "admin"
       },
       {
         "method": "DELETE",
         "path": "api/Category/bulk",
         "action": "BulkDelete",
         "args": "[FromBody] IEnumerable<int> ids",
-        "auth": "auth"
+        "auth": "admin"
       },
       {
         "method": "GET",
         "path": "api/Category/options",
         "action": "GetOptions",
         "args": "",
-        "auth": "anonymous"
+        "auth": "auth"
       },
       {
         "method": "GET",
@@ -421,42 +421,42 @@
         "path": "api/CategoryFeature",
         "action": "GetAll",
         "args": "[FromQuery] int? categoryId, [FromQuery] int page = 1, [FromQuery] int pageSize = 10",
-        "auth": "auth"
+        "auth": "admin"
       },
       {
         "method": "GET",
         "path": "api/CategoryFeature/{id}",
         "action": "GetById",
         "args": "int id",
-        "auth": "auth"
+        "auth": "admin"
       },
       {
         "method": "POST",
         "path": "api/CategoryFeature",
         "action": "Create",
         "args": "[FromBody] CategoryFeatureDto dto",
-        "auth": "auth"
+        "auth": "admin"
       },
       {
         "method": "PUT",
         "path": "api/CategoryFeature/{id}",
         "action": "Update",
         "args": "int id, [FromBody] CategoryFeatureDto dto",
-        "auth": "auth"
+        "auth": "admin"
       },
       {
         "method": "DELETE",
         "path": "api/CategoryFeature/{id}",
         "action": "Delete",
         "args": "int id",
-        "auth": "auth"
+        "auth": "admin"
       },
       {
         "method": "GET",
         "path": "api/CategoryFeature/for-category/{categoryId:int}",
         "action": "GetInherited",
         "args": "int categoryId",
-        "auth": "anonymous"
+        "auth": "admin"
       }
     ]
   },
@@ -471,13 +471,6 @@
         "path": "api/ContentManager/all",
         "action": "GetAllContents",
         "args": "[FromQuery] int page = 1, [FromQuery] int pageSize = 10",
-        "auth": "anonymous"
-      },
-      {
-        "method": "GET",
-        "path": "api/ContentManager/admin",
-        "action": "GetAdminContents",
-        "args": "[FromQuery] int page = 1, [FromQuery] int pageSize = 10, [FromQuery] string? status = null, [FromQuery] string? search = null",
         "auth": "admin"
       },
       {
@@ -614,35 +607,35 @@
         "path": "api/FeatureDefinition",
         "action": "GetAll",
         "args": "",
-        "auth": "auth"
+        "auth": "admin"
       },
       {
         "method": "GET",
         "path": "api/FeatureDefinition/{id}",
         "action": "GetById",
         "args": "int id",
-        "auth": "auth"
+        "auth": "admin"
       },
       {
         "method": "POST",
         "path": "api/FeatureDefinition",
         "action": "Create",
         "args": "[FromBody] CreateFeatureDefinitionDto dto",
-        "auth": "auth"
+        "auth": "admin"
       },
       {
         "method": "PUT",
         "path": "api/FeatureDefinition/{id}",
         "action": "Update",
         "args": "int id, [FromBody] UpdateFeatureDefinitionDto dto",
-        "auth": "auth"
+        "auth": "admin"
       },
       {
         "method": "DELETE",
         "path": "api/FeatureDefinition/{id}",
         "action": "Delete",
         "args": "int id",
-        "auth": "auth"
+        "auth": "admin"
       }
     ]
   },
@@ -657,35 +650,35 @@
         "path": "api/FeatureOption",
         "action": "GetAll",
         "args": "",
-        "auth": "auth"
+        "auth": "admin"
       },
       {
         "method": "GET",
         "path": "api/FeatureOption/{id}",
         "action": "GetById",
         "args": "int id",
-        "auth": "auth"
+        "auth": "admin"
       },
       {
         "method": "POST",
         "path": "api/FeatureOption",
         "action": "Create",
         "args": "[FromBody] CreateFeatureOptionDto dto",
-        "auth": "auth"
+        "auth": "admin"
       },
       {
         "method": "PUT",
         "path": "api/FeatureOption/{id}",
         "action": "Update",
         "args": "int id, [FromBody] UpdateFeatureOptionDto dto",
-        "auth": "auth"
+        "auth": "admin"
       },
       {
         "method": "DELETE",
         "path": "api/FeatureOption/{id}",
         "action": "Delete",
         "args": "int id",
-        "auth": "auth"
+        "auth": "admin"
       }
     ]
   },
@@ -700,42 +693,42 @@
         "path": "api/FeatureValue",
         "action": "GetAll",
         "args": "",
-        "auth": "auth"
+        "auth": "admin"
       },
       {
         "method": "GET",
         "path": "api/FeatureValue/{id}",
         "action": "GetById",
         "args": "int id",
-        "auth": "auth"
+        "auth": "admin"
       },
       {
         "method": "POST",
         "path": "api/FeatureValue",
         "action": "Create",
         "args": "[FromBody] CreateFeatureValueDto dto",
-        "auth": "auth"
+        "auth": "admin"
       },
       {
         "method": "PUT",
         "path": "api/FeatureValue/{id}",
         "action": "Update",
         "args": "int id, [FromBody] UpdateFeatureValueDto dto",
-        "auth": "auth"
+        "auth": "admin"
       },
       {
         "method": "DELETE",
         "path": "api/FeatureValue/{id}",
         "action": "Delete",
         "args": "int id",
-        "auth": "auth"
+        "auth": "admin"
       },
       {
         "method": "GET",
         "path": "api/FeatureValue/product/{productId:int}",
         "action": "GetByProduct",
         "args": "int productId",
-        "auth": "anonymous"
+        "auth": "admin"
       }
     ]
   },
@@ -750,49 +743,49 @@
         "path": "api/admin/orders/place-order",
         "action": "PlaceOrderAdmin",
         "args": "[FromBody] PlaceOrderRequestDto request",
-        "auth": "auth"
+        "auth": "admin"
       },
       {
         "method": "GET",
         "path": "api/admin/orders",
         "action": "GetAllOrders",
         "args": "[FromQuery] int page = 1, [FromQuery] int pageSize = 20, [FromQuery] string? status = null, [FromQuery] string? search = null",
-        "auth": "auth"
+        "auth": "admin"
       },
       {
         "method": "GET",
         "path": "api/admin/orders/{id:int}",
         "action": "GetOrderById",
         "args": "[FromRoute] int id",
-        "auth": "auth"
+        "auth": "admin"
       },
       {
         "method": "PATCH",
         "path": "api/admin/orders/{id:int}/status",
         "action": "ChangeOrderStatus",
         "args": "[FromRoute] int id, [FromBody] ChangeOrderStatusRequestDto request",
-        "auth": "auth"
+        "auth": "admin"
       },
       {
         "method": "POST",
         "path": "api/admin/orders/{id:int}/cancel",
         "action": "CancelOrder",
         "args": "[FromRoute] int id, [FromBody] CancelOrderAdminRequestDto request",
-        "auth": "auth"
+        "auth": "admin"
       },
       {
         "method": "GET",
         "path": "api/admin/orders/{id:int}/tracking",
         "action": "GetOrderTracking",
         "args": "[FromRoute] int id",
-        "auth": "auth"
+        "auth": "admin"
       },
       {
         "method": "GET",
         "path": "api/admin/orders/statistics",
         "action": "GetOrderStatistics",
         "args": "",
-        "auth": "auth"
+        "auth": "admin"
       }
     ]
   },
@@ -800,7 +793,7 @@
     "file": "OrderStatusController.cs",
     "controller": "OrderStatusController",
     "baseRoute": "api/OrderStatus",
-    "controllerAuth": false,
+    "controllerAuth": true,
     "endpoints": [
       {
         "method": "GET",
@@ -821,21 +814,21 @@
         "path": "api/OrderStatus",
         "action": "Create",
         "args": "[FromBody] OrderStatus orderStatus",
-        "auth": "anonymous"
+        "auth": "admin"
       },
       {
         "method": "PUT",
         "path": "api/OrderStatus/{id}",
         "action": "Update",
         "args": "int id, [FromBody] OrderStatus orderStatus",
-        "auth": "anonymous"
+        "auth": "admin"
       },
       {
         "method": "DELETE",
         "path": "api/OrderStatus/{id}",
         "action": "Delete",
         "args": "int id",
-        "auth": "anonymous"
+        "auth": "admin"
       }
     ]
   },
@@ -843,14 +836,14 @@
     "file": "PaymentMethodController.cs",
     "controller": "PaymentMethodController",
     "baseRoute": "api/PaymentMethod",
-    "controllerAuth": false,
+    "controllerAuth": true,
     "endpoints": [
       {
         "method": "GET",
         "path": "api/PaymentMethod",
         "action": "GetAll",
         "args": "",
-        "auth": "none"
+        "auth": "auth"
       }
     ]
   },
@@ -858,49 +851,49 @@
     "file": "Product360ViewController.cs",
     "controller": "Product360ViewController",
     "baseRoute": "api/product-360-views",
-    "controllerAuth": false,
+    "controllerAuth": true,
     "endpoints": [
       {
         "method": "GET",
         "path": "api/product-360-views/get-all",
         "action": "GetAll",
         "args": "",
-        "auth": "none"
+        "auth": "admin"
       },
       {
         "method": "GET",
         "path": "api/product-360-views/get-by-id/{id:int}",
         "action": "GetById",
         "args": "int id",
-        "auth": "none"
+        "auth": "admin"
       },
       {
         "method": "GET",
         "path": "api/product-360-views/get-by-product/{productId:int}",
         "action": "GetByProductId",
         "args": "int productId",
-        "auth": "none"
+        "auth": "anonymous"
       },
       {
         "method": "POST",
         "path": "api/product-360-views/create",
         "action": "Create",
         "args": "[FromBody] Product360ViewDto dto",
-        "auth": "none"
+        "auth": "admin"
       },
       {
         "method": "PUT",
         "path": "api/product-360-views/update/{id:int}",
         "action": "Update",
         "args": "int id, [FromBody] Product360ViewDto dto",
-        "auth": "none"
+        "auth": "admin"
       },
       {
         "method": "DELETE",
         "path": "api/product-360-views/delete/{id:int}",
         "action": "Delete",
         "args": "int id",
-        "auth": "none"
+        "auth": "admin"
       }
     ]
   },
@@ -908,28 +901,28 @@
     "file": "ProductBundleItemsController.cs",
     "controller": "ProductBundleItemsController",
     "baseRoute": "api/product-bundle-items",
-    "controllerAuth": false,
+    "controllerAuth": true,
     "endpoints": [
       {
         "method": "POST",
         "path": "api/product-bundle-items/create",
         "action": "Create",
         "args": "[FromBody] ProductBundleItemDto dto",
-        "auth": "anonymous"
+        "auth": "admin"
       },
       {
         "method": "PUT",
         "path": "api/product-bundle-items/update/{id:int}",
         "action": "Update",
         "args": "int id, [FromBody] ProductBundleItemDto dto",
-        "auth": "anonymous"
+        "auth": "admin"
       },
       {
         "method": "DELETE",
         "path": "api/product-bundle-items/delete/{id:int}",
         "action": "Delete",
         "args": "int id",
-        "auth": "anonymous"
+        "auth": "admin"
       },
       {
         "method": "GET",
@@ -944,28 +937,28 @@
     "file": "ProductBundlesController.cs",
     "controller": "ProductBundlesController",
     "baseRoute": "api/product-bundles",
-    "controllerAuth": false,
+    "controllerAuth": true,
     "endpoints": [
       {
         "method": "POST",
         "path": "api/product-bundles/create",
         "action": "Create",
         "args": "[FromBody] ProductBundleDto dto",
-        "auth": "anonymous"
+        "auth": "admin"
       },
       {
         "method": "PUT",
         "path": "api/product-bundles/update",
         "action": "Update",
         "args": "[FromBody] ProductBundleDto dto",
-        "auth": "anonymous"
+        "auth": "admin"
       },
       {
         "method": "DELETE",
         "path": "api/product-bundles/delete/{id:int}",
         "action": "Delete",
         "args": "int id",
-        "auth": "anonymous"
+        "auth": "admin"
       },
       {
         "method": "GET",
@@ -1057,28 +1050,28 @@
         "path": "api/Product/Create",
         "action": "Create",
         "args": "[FromBody] ProductDto dto",
-        "auth": "auth"
+        "auth": "admin"
       },
       {
         "method": "PUT",
         "path": "api/Product/{id:int}",
         "action": "Update",
         "args": "int id, [FromBody] ProductDto dto",
-        "auth": "auth"
+        "auth": "admin"
       },
       {
         "method": "DELETE",
         "path": "api/Product/{id:int}",
         "action": "Delete",
         "args": "int id",
-        "auth": "auth"
+        "auth": "admin"
       },
       {
         "method": "PATCH",
         "path": "api/Product/{id:int}/toggle-active",
         "action": "ToggleActive",
         "args": "int id",
-        "auth": "auth"
+        "auth": "admin"
       },
       {
         "method": "GET",
@@ -1134,21 +1127,21 @@
         "path": "api/Product/{id:int}/isaco-code",
         "action": "SetIsacoCode",
         "args": "int id, [FromBody] SetIsacoCodeRequest request",
-        "auth": "auth"
+        "auth": "admin"
       },
       {
         "method": "POST",
         "path": "api/Product/{id:int}/vehicle-models",
         "action": "AddVehicleModels",
         "args": "int id, [FromBody] AddProductVehicleModelsRequest request",
-        "auth": "auth"
+        "auth": "admin"
       },
       {
         "method": "POST",
         "path": "api/Product/category/{categoryId:int}/assign-products",
         "action": "AssignProductsToCategory",
         "args": "int categoryId, [FromBody] AssignProductsRequest request",
-        "auth": "auth"
+        "auth": "admin"
       }
     ]
   },
@@ -1156,49 +1149,49 @@
     "file": "ProductDiscountsController.cs",
     "controller": "ProductDiscountsController",
     "baseRoute": "api/admin/product-discounts",
-    "controllerAuth": false,
+    "controllerAuth": true,
     "endpoints": [
       {
         "method": "POST",
         "path": "api/admin/product-discounts/create",
         "action": "Create",
         "args": "[FromBody] ProductDiscountDto dto",
-        "auth": "none"
+        "auth": "admin"
       },
       {
         "method": "PUT",
         "path": "api/admin/product-discounts/update",
         "action": "Update",
         "args": "[FromBody] ProductDiscountDto dto",
-        "auth": "none"
+        "auth": "admin"
       },
       {
         "method": "DELETE",
         "path": "api/admin/product-discounts/delete/{id:int}",
         "action": "Delete",
         "args": "int id",
-        "auth": "none"
+        "auth": "admin"
       },
       {
         "method": "GET",
         "path": "api/admin/product-discounts/get-all",
         "action": "GetAll",
         "args": "",
-        "auth": "none"
+        "auth": "admin"
       },
       {
         "method": "GET",
         "path": "api/admin/product-discounts/get-by-id/{id:int}",
         "action": "GetById",
         "args": "int id",
-        "auth": "none"
+        "auth": "admin"
       },
       {
         "method": "GET",
         "path": "api/admin/product-discounts/get-by-product/{productId:int}",
         "action": "GetByProductId",
         "args": "int productId",
-        "auth": "none"
+        "auth": "admin"
       }
     ]
   },
@@ -1213,7 +1206,7 @@
         "path": "api/product-images/get-all",
         "action": "GetAll",
         "args": "",
-        "auth": "auth"
+        "auth": "admin"
       },
       {
         "method": "GET",
@@ -1234,28 +1227,28 @@
         "path": "api/product-images/create",
         "action": "Create",
         "args": "[FromBody] ProductImageDto dto",
-        "auth": "auth"
+        "auth": "admin"
       },
       {
         "method": "PUT",
         "path": "api/product-images/update/{id:int}",
         "action": "Update",
         "args": "int id, [FromBody] ProductImageDto dto",
-        "auth": "auth"
+        "auth": "admin"
       },
       {
         "method": "DELETE",
         "path": "api/product-images/delete/{id:int}",
         "action": "Delete",
         "args": "int id",
-        "auth": "auth"
+        "auth": "admin"
       },
       {
         "method": "POST",
         "path": "api/product-images/set-main",
         "action": "SetMain",
         "args": "[FromBody] SetMainImageRequest request",
-        "auth": "auth"
+        "auth": "admin"
       }
     ]
   },
@@ -1270,42 +1263,42 @@
         "path": "api/ProductInventory/getByProduct/{productId:int}",
         "action": "GetByProduct",
         "args": "int productId",
-        "auth": "auth"
+        "auth": "admin"
       },
       {
         "method": "GET",
         "path": "api/ProductInventory/warehouse/{warehouseId:int}",
         "action": "GetByWarehouse",
         "args": "int warehouseId",
-        "auth": "auth"
+        "auth": "admin"
       },
       {
         "method": "PUT",
         "path": "api/ProductInventory/setInventory",
         "action": "SetInventory",
         "args": "[FromBody] UpdateInventoryDto dto",
-        "auth": "auth"
+        "auth": "admin"
       },
       {
         "method": "PATCH",
         "path": "api/ProductInventory/adjustInventory/{warehouseId:int}/{productId:int}",
         "action": "AdjustInventory",
         "args": "int warehouseId, int productId, [FromQuery] int delta",
-        "auth": "auth"
+        "auth": "admin"
       },
       {
         "method": "POST",
         "path": "api/ProductInventory/transfer",
         "action": "Transfer",
         "args": "[FromBody] TransferInventoryDto dto",
-        "auth": "auth"
+        "auth": "admin"
       },
       {
         "method": "GET",
         "path": "api/ProductInventory/low-stock",
         "action": "GetLowStock",
         "args": "[FromQuery] int threshold = 5",
-        "auth": "auth"
+        "auth": "admin"
       },
       {
         "method": "POST",
@@ -1327,98 +1320,98 @@
     "file": "ProductMediaController.cs",
     "controller": "ProductMediaController",
     "baseRoute": "api/product-medias",
-    "controllerAuth": false,
+    "controllerAuth": true,
     "endpoints": [
       {
         "method": "GET",
         "path": "api/product-medias/get-all",
         "action": "GetAll",
         "args": "",
-        "auth": "none"
+        "auth": "admin"
       },
       {
         "method": "GET",
         "path": "api/product-medias/get-by-id/{id:int}",
         "action": "GetById",
         "args": "int id",
-        "auth": "none"
+        "auth": "admin"
       },
       {
         "method": "GET",
         "path": "api/product-medias/get-by-product/{productId:int}",
         "action": "GetByProductId",
         "args": "int productId",
-        "auth": "none"
+        "auth": "anonymous"
       },
       {
         "method": "GET",
         "path": "api/product-medias/get-by-sku/{skuId:int}",
         "action": "GetBySkuId",
         "args": "int skuId",
-        "auth": "none"
+        "auth": "anonymous"
       },
       {
         "method": "POST",
         "path": "api/product-medias/create",
         "action": "Create",
         "args": "[FromBody] AddProductMediaDto dto",
-        "auth": "none"
+        "auth": "admin"
       },
       {
         "method": "PUT",
         "path": "api/product-medias/update/{id:int}",
         "action": "Update",
         "args": "int id, [FromBody] ProductMediaDto dto",
-        "auth": "none"
+        "auth": "admin"
       },
       {
         "method": "DELETE",
         "path": "api/product-medias/delete/{id:int}",
         "action": "Delete",
         "args": "int id",
-        "auth": "none"
+        "auth": "admin"
       },
       {
         "method": "POST",
         "path": "api/product-medias/upload",
         "action": "Upload",
         "args": "[FromForm] IFormFile file, [FromForm] UploadMediaRequestDto request",
-        "auth": "none"
+        "auth": "admin"
       },
       {
         "method": "DELETE",
         "path": "api/product-medias/delete-by-url",
         "action": "DeleteByUrl",
         "args": "[FromBody] DeleteByUrlDto dto",
-        "auth": "none"
+        "auth": "admin"
       },
       {
         "method": "POST",
         "path": "api/product-medias/bulk-create",
         "action": "BulkCreate",
         "args": "[FromBody] BulkCreateMediaDto dto",
-        "auth": "none"
+        "auth": "admin"
       },
       {
         "method": "DELETE",
         "path": "api/product-medias/bulk-delete",
         "action": "BulkDelete",
         "args": "[FromBody] List<int> ids",
-        "auth": "none"
+        "auth": "admin"
       },
       {
         "method": "PUT",
         "path": "api/product-medias/reorder",
         "action": "Reorder",
         "args": "[FromBody] ReorderMediaDto dto",
-        "auth": "none"
+        "auth": "admin"
       },
       {
         "method": "PUT",
         "path": "api/product-medias/set-primary",
         "action": "SetPrimary",
         "args": "[FromBody] SetPrimaryMediaDto dto",
-        "auth": "none"
+        "auth": "admin"
       }
     ]
   },
@@ -1426,49 +1419,49 @@
     "file": "ProductPriceHistoryController.cs",
     "controller": "ProductPriceHistoryController",
     "baseRoute": "api/admin/product-price-histories",
-    "controllerAuth": false,
+    "controllerAuth": true,
     "endpoints": [
       {
         "method": "GET",
         "path": "api/admin/product-price-histories/get-all",
         "action": "GetAll",
         "args": "",
-        "auth": "anonymous"
+        "auth": "admin"
       },
       {
         "method": "GET",
         "path": "api/admin/product-price-histories/get-by-id/{id:int}",
         "action": "GetById",
         "args": "int id",
-        "auth": "anonymous"
+        "auth": "admin"
       },
       {
         "method": "GET",
         "path": "api/admin/product-price-histories/get-by-product/{productId:int}",
         "action": "GetByProductId",
         "args": "int productId",
-        "auth": "anonymous"
+        "auth": "admin"
       },
       {
         "method": "POST",
         "path": "api/admin/product-price-histories/create",
         "action": "Create",
         "args": "[FromBody] ProductPriceHistoryDto dto",
-        "auth": "anonymous"
+        "auth": "admin"
       },
       {
         "method": "PUT",
         "path": "api/admin/product-price-histories/update/{id:int}",
         "action": "Update",
         "args": "int id, [FromBody] ProductPriceHistoryDto dto",
-        "auth": "anonymous"
+        "auth": "admin"
       },
       {
         "method": "DELETE",
         "path": "api/admin/product-price-histories/delete/{id:int}",
         "action": "Delete",
         "args": "int id",
-        "auth": "anonymous"
+        "auth": "admin"
       }
     ]
   },
@@ -1490,14 +1483,14 @@
         "path": "api/ProductPricing/discounts",
         "action": "CreateDiscount",
         "args": "[FromBody] ProductDiscountDto dto",
-        "auth": "anonymous"
+        "auth": "admin"
       },
       {
         "method": "PATCH",
         "path": "api/ProductPricing/discounts/{discountId:int}/deactivate",
         "action": "DeactivateDiscount",
         "args": "int discountId",
-        "auth": "anonymous"
+        "auth": "admin"
       },
       {
         "method": "GET",
@@ -1511,7 +1504,7 @@
         "path": "api/ProductPricing/{productId:int}/base-price",
         "action": "UpdateBasePrice",
         "args": "int productId, [FromQuery] decimal newPrice, [FromQuery] int? modifiedById = null",
-        "auth": "anonymous"
+        "auth": "admin"
       },
       {
         "method": "GET",
@@ -1576,7 +1569,7 @@
         "path": "api/ProductRelated/bulk-upsert",
         "action": "BulkUpsert",
         "args": "[FromBody] BulkUpsertRequest request",
-        "auth": "auth"
+        "auth": "admin"
       }
     ]
   },
@@ -1633,14 +1626,14 @@
         "path": "api/ProductReview/admin/product/{productId:int}",
         "action": "GetProductReviewsForAdmin",
         "args": "int productId",
-        "auth": "auth"
+        "auth": "admin"
       },
       {
         "method": "PATCH",
         "path": "api/ProductReview/admin/{id:int}/moderation",
         "action": "ModerateReview",
         "args": "int id, [FromBody] ReviewModerationRequest request",
-        "auth": "auth"
+        "auth": "admin"
       }
     ]
   },
@@ -1655,21 +1648,21 @@
         "path": "api/product-seo/create",
         "action": "Create",
         "args": "[FromBody] ProductSEODto dto",
-        "auth": "none"
+        "auth": "admin"
       },
       {
         "method": "PUT",
         "path": "api/product-seo/update",
         "action": "Update",
         "args": "[FromBody] ProductSEODto dto",
-        "auth": "none"
+        "auth": "admin"
       },
       {
         "method": "GET",
         "path": "api/product-seo/get-by-product/{productId:int}",
         "action": "GetByProductId",
         "args": "int productId",
-        "auth": "none"
+        "auth": "anonymous"
       }
     ]
   },
@@ -1684,28 +1677,28 @@
         "path": "api/product-sku-attributes/create",
         "action": "Create",
         "args": "[FromBody] ProductSKUAttributeDto dto",
-        "auth": "none"
+        "auth": "admin"
       },
       {
         "method": "PUT",
         "path": "api/product-sku-attributes/update/{id:int}",
         "action": "Update",
         "args": "int id, [FromBody] ProductSKUAttributeDto dto",
-        "auth": "none"
+        "auth": "admin"
       },
       {
         "method": "DELETE",
         "path": "api/product-sku-attributes/delete/{id:int}",
         "action": "Delete",
         "args": "int id",
-        "auth": "none"
+        "auth": "admin"
       },
       {
         "method": "GET",
         "path": "api/product-sku-attributes/get-by-sku/{skuId:int}",
         "action": "GetBySkuId",
         "args": "int skuId",
-        "auth": "none"
+        "auth": "anonymous"
       }
     ]
   },
@@ -1720,21 +1713,21 @@
         "path": "api/product-similarities/create",
         "action": "Create",
         "args": "[FromBody] ProductSimilarityDto dto",
-        "auth": "none"
+        "auth": "admin"
       },
       {
         "method": "DELETE",
         "path": "api/product-similarities/delete/{id:int}",
         "action": "Delete",
         "args": "int id",
-        "auth": "none"
+        "auth": "admin"
       },
       {
         "method": "GET",
         "path": "api/product-similarities/get-by-product/{productId:int}",
         "action": "GetRelatedProducts",
         "args": "int productId",
-        "auth": "none"
+        "auth": "anonymous"
       }
     ]
   },
@@ -1742,49 +1735,49 @@
     "file": "ProductSkuController.cs",
     "controller": "ProductSkuController",
     "baseRoute": "api/admin/product-skus",
-    "controllerAuth": false,
+    "controllerAuth": true,
     "endpoints": [
       {
         "method": "GET",
         "path": "api/admin/product-skus/get-all",
         "action": "GetAll",
         "args": "",
-        "auth": "none"
+        "auth": "admin"
       },
       {
         "method": "GET",
         "path": "api/admin/product-skus/get-by-id/{id:int}",
         "action": "GetById",
         "args": "int id",
-        "auth": "none"
+        "auth": "admin"
       },
       {
         "method": "GET",
         "path": "api/admin/product-skus/get-by-product/{productId:int}",
         "action": "GetByProductId",
         "args": "int productId",
-        "auth": "none"
+        "auth": "anonymous"
       },
       {
         "method": "POST",
         "path": "api/admin/product-skus/create",
         "action": "Create",
         "args": "[FromBody] ProductSkuDto dto",
-        "auth": "none"
+        "auth": "admin"
       },
       {
         "method": "PUT",
         "path": "api/admin/product-skus/update/{id:int}",
         "action": "Update",
         "args": "int id, [FromBody] ProductSkuDto dto",
-        "auth": "none"
+        "auth": "admin"
       },
       {
         "method": "DELETE",
         "path": "api/admin/product-skus/delete/{id:int}",
         "action": "Delete",
         "args": "int id",
-        "auth": "none"
+        "auth": "admin"
       }
     ]
   },
@@ -1799,21 +1792,21 @@
         "path": "api/product-tags/create",
         "action": "Create",
         "args": "[FromBody] ProductTagDto dto",
-        "auth": "none"
+        "auth": "admin"
       },
       {
         "method": "DELETE",
         "path": "api/product-tags/delete/{id:int}",
         "action": "Delete",
         "args": "int id",
-        "auth": "none"
+        "auth": "admin"
       },
       {
         "method": "GET",
         "path": "api/product-tags/get-by-product/{productId:int}",
         "action": "GetByProductId",
         "args": "int productId",
-        "auth": "none"
+        "auth": "anonymous"
       }
     ]
   },
@@ -1828,7 +1821,7 @@
         "path": "api/product-videos/get-all",
         "action": "GetAll",
         "args": "",
-        "auth": "auth"
+        "auth": "admin"
       },
       {
         "method": "GET",
@@ -1849,21 +1842,21 @@
         "path": "api/product-videos/create",
         "action": "Create",
         "args": "[FromBody] ProductVideoDto dto",
-        "auth": "auth"
+        "auth": "admin"
       },
       {
         "method": "PUT",
         "path": "api/product-videos/update/{id:int}",
         "action": "Update",
         "args": "int id, [FromBody] ProductVideoDto dto",
-        "auth": "auth"
+        "auth": "admin"
       },
       {
         "method": "DELETE",
         "path": "api/product-videos/delete/{id:int}",
         "action": "Delete",
         "args": "int id",
-        "auth": "auth"
+        "auth": "admin"
       }
     ]
   },
@@ -1871,56 +1864,56 @@
     "file": "ProductWarrantiesController.cs",
     "controller": "ProductWarrantiesController",
     "baseRoute": "api/admin/product-warranties",
-    "controllerAuth": false,
+    "controllerAuth": true,
     "endpoints": [
       {
         "method": "POST",
         "path": "api/admin/product-warranties/create",
         "action": "Create",
         "args": "[FromBody] ProductWarrantyDto dto",
-        "auth": "none"
+        "auth": "admin"
       },
       {
         "method": "PUT",
         "path": "api/admin/product-warranties/update",
         "action": "Update",
         "args": "[FromBody] ProductWarrantyDto dto",
-        "auth": "none"
+        "auth": "admin"
       },
       {
         "method": "DELETE",
         "path": "api/admin/product-warranties/delete/{id:int}",
         "action": "Delete",
         "args": "int id",
-        "auth": "none"
+        "auth": "admin"
       },
       {
         "method": "GET",
         "path": "api/admin/product-warranties/get-all",
         "action": "GetAll",
         "args": "",
-        "auth": "none"
+        "auth": "admin"
       },
       {
         "method": "GET",
         "path": "api/admin/product-warranties/get-by-id/{id:int}",
         "action": "GetById",
         "args": "int id",
-        "auth": "none"
+        "auth": "admin"
       },
       {
         "method": "GET",
         "path": "api/admin/product-warranties/get-by-product/{productId:int}",
         "action": "GetByProductId",
         "args": "int productId",
-        "auth": "none"
+        "auth": "anonymous"
       },
       {
         "method": "GET",
         "path": "api/admin/product-warranties/get-by-sku/{skuId:int}",
         "action": "GetBySkuId",
         "args": "int skuId",
-        "auth": "none"
+        "auth": "anonymous"
       }
     ]
   },
@@ -1935,35 +1928,35 @@
         "path": "api/Profile/me",
         "action": "GetMyProfile",
         "args": "",
-        "auth": "anonymous"
+        "auth": "auth"
       },
       {
         "method": "PUT",
         "path": "api/Profile/update",
         "action": "UpdateProfile",
         "args": "[FromBody] UpdateProfileDto model",
-        "auth": "anonymous"
+        "auth": "auth"
       },
       {
         "method": "POST",
         "path": "api/Profile/change-password",
         "action": "ChangePassword",
         "args": "[FromBody] ChangePasswordDto model",
-        "auth": "anonymous"
+        "auth": "auth"
       },
       {
         "method": "POST",
         "path": "api/Profile/upload-avatar",
         "action": "UploadAvatar",
         "args": "IFormFile file",
-        "auth": "anonymous"
+        "auth": "auth"
       },
       {
         "method": "DELETE",
         "path": "api/Profile/delete-avatar",
         "action": "DeleteAvatar",
         "args": "",
-        "auth": "anonymous"
+        "auth": "auth"
       }
     ]
   },
@@ -1978,35 +1971,35 @@
         "path": "api/Roles/GetAll",
         "action": "GetAll",
         "args": "",
-        "auth": "auth"
+        "auth": "admin"
       },
       {
         "method": "GET",
         "path": "api/Roles/GetById/{id}",
         "action": "GetById",
         "args": "int id",
-        "auth": "auth"
+        "auth": "admin"
       },
       {
         "method": "POST",
         "path": "api/Roles/Create",
         "action": "Create",
         "args": "[FromBody] Role model",
-        "auth": "auth"
+        "auth": "admin"
       },
       {
         "method": "PUT",
         "path": "api/Roles/Update/{id}",
         "action": "Update",
         "args": "int id, [FromBody] Role model",
-        "auth": "auth"
+        "auth": "admin"
       },
       {
         "method": "DELETE",
         "path": "api/Roles/Delete/{id}",
         "action": "Delete",
         "args": "int id",
-        "auth": "auth"
+        "auth": "admin"
       }
     ]
   },
@@ -2043,7 +2036,7 @@
         "path": "api/Shipping/driver/respond",
         "action": "RespondToDriverInvite",
         "args": "[FromBody] DriverInviteResponse request",
-        "auth": "auth"
+        "auth": "anonymous"
       }
     ]
   },
@@ -2073,35 +2066,35 @@
         "path": "api/tags/create",
         "action": "Create",
         "args": "[FromBody] TagDto dto",
-        "auth": "none"
+        "auth": "admin"
       },
       {
         "method": "PUT",
         "path": "api/tags/update/{id:int}",
         "action": "Update",
         "args": "int id, [FromBody] TagDto dto",
-        "auth": "none"
+        "auth": "admin"
       },
       {
         "method": "DELETE",
         "path": "api/tags/delete/{id:int}",
         "action": "Delete",
         "args": "int id",
-        "auth": "none"
+        "auth": "admin"
       },
       {
         "method": "GET",
         "path": "api/tags/get-all",
         "action": "GetAll",
         "args": "",
-        "auth": "none"
+        "auth": "anonymous"
       },
       {
         "method": "GET",
         "path": "api/tags/get-by-id/{id:int}",
         "action": "GetById",
         "args": "int id",
-        "auth": "none"
+        "auth": "anonymous"
       }
     ]
   },
@@ -2195,35 +2188,35 @@
         "path": "api/Users/GetAll",
         "action": "GetAll",
         "args": "",
-        "auth": "auth"
+        "auth": "admin"
       },
       {
         "method": "GET",
         "path": "api/Users/GetById/{id}",
         "action": "GetById",
         "args": "int id",
-        "auth": "anonymous"
+        "auth": "admin"
       },
       {
         "method": "POST",
         "path": "api/Users/Create",
         "action": "Create",
         "args": "[FromBody] UserCreateDto model",
-        "auth": "anonymous"
+        "auth": "admin"
       },
       {
         "method": "PUT",
         "path": "api/Users/Update/{id}",
         "action": "Update",
         "args": "int id, [FromBody] UserListDto userDto",
-        "auth": "anonymous"
+        "auth": "admin"
       },
       {
         "method": "DELETE",
         "path": "api/Users/Delete/{id}",
         "action": "Delete",
         "args": "int id",
-        "auth": "anonymous"
+        "auth": "admin"
       }
     ]
   },
@@ -2309,21 +2302,21 @@
         "path": "api/warehouses/get-all",
         "action": "GetAll",
         "args": "",
-        "auth": "auth"
+        "auth": "admin"
       },
       {
         "method": "GET",
         "path": "api/warehouses/get-active",
         "action": "GetActive",
         "args": "",
-        "auth": "auth"
+        "auth": "admin"
       },
       {
         "method": "GET",
         "path": "api/warehouses/get-by-id/{id:int}",
         "action": "GetById",
         "args": "int id",
-        "auth": "auth"
+        "auth": "admin"
       },
       {
         "method": "GET",
@@ -2337,21 +2330,21 @@
         "path": "api/warehouses/create",
         "action": "Create",
         "args": "[FromBody] CreateWarehouseDto dto",
-        "auth": "auth"
+        "auth": "admin"
       },
       {
         "method": "PUT",
         "path": "api/warehouses/update/{id:int}",
         "action": "Update",
         "args": "int id, [FromBody] UpdateWarehouseDto dto",
-        "auth": "auth"
+        "auth": "admin"
       },
       {
         "method": "DELETE",
         "path": "api/warehouses/delete/{id:int}",
         "action": "Delete",
         "args": "int id",
-        "auth": "auth"
+        "auth": "admin"
       }
     ]
   },
@@ -2366,28 +2359,28 @@
         "path": "api/Wishlist",
         "action": "GetMyWishlist",
         "args": "",
-        "auth": "anonymous"
+        "auth": "auth"
       },
       {
         "method": "POST",
         "path": "api/Wishlist/add",
         "action": "AddToWishlist",
         "args": "[FromBody] AddToWishlistDto model",
-        "auth": "anonymous"
+        "auth": "auth"
       },
       {
         "method": "DELETE",
         "path": "api/Wishlist/remove/{productId:int}",
         "action": "RemoveFromWishlist",
         "args": "int productId",
-        "auth": "anonymous"
+        "auth": "auth"
       },
       {
         "method": "DELETE",
         "path": "api/Wishlist/clear",
         "action": "ClearWishlist",
         "args": "",
-        "auth": "anonymous"
+        "auth": "auth"
       }
     ]
   },
@@ -2402,35 +2395,35 @@
         "path": "api/Permissions/AssignRolesToUser",
         "action": "AssignRolesToUser",
         "args": "[FromBody] AssignRoleDto model",
-        "auth": "auth"
+        "auth": "admin"
       },
       {
         "method": "GET",
         "path": "api/Permissions/GetProjectStructure/{roleId:int}",
         "action": "GetProjectStructure",
         "args": "int roleId",
-        "auth": "auth"
+        "auth": "admin"
       },
       {
         "method": "GET",
         "path": "api/Permissions/GetRolePermissions/{roleId:int}",
         "action": "GetRolePermissions",
         "args": "int roleId",
-        "auth": "auth"
+        "auth": "admin"
       },
       {
         "method": "POST",
         "path": "api/Permissions/UpdateRolePermissions",
         "action": "UpdateRolePermissions",
         "args": "[FromBody] CustomPermissionUpdateDto model",
-        "auth": "auth"
+        "auth": "admin"
       },
       {
         "method": "POST",
         "path": "api/Permissions/RescanSystemActions",
         "action": "RescanSystemActions",
         "args": "",
-        "auth": "auth"
+        "auth": "admin"
       }
     ]
   },
@@ -2445,154 +2438,154 @@
         "path": "api/admin/catalog-settings/shipping-methods",
         "action": "ListShippingMethod",
         "args": "CancellationToken cancellationToken",
-        "auth": "auth"
+        "auth": "admin"
       },
       {
         "method": "GET",
         "path": "api/admin/catalog-settings/shipping-methods/{id:int}",
         "action": "GetShippingMethod",
         "args": "int id, CancellationToken cancellationToken",
-        "auth": "auth"
+        "auth": "admin"
       },
       {
         "method": "POST",
         "path": "api/admin/catalog-settings/shipping-methods",
         "action": "CreateShippingMethod",
         "args": "ShippingMethodInput input, CancellationToken cancellationToken",
-        "auth": "auth"
+        "auth": "admin"
       },
       {
         "method": "PUT",
         "path": "api/admin/catalog-settings/shipping-methods/{id:int}",
         "action": "UpdateShippingMethod",
         "args": "int id, ShippingMethodInput input, CancellationToken cancellationToken",
-        "auth": "auth"
+        "auth": "admin"
       },
       {
         "method": "DELETE",
         "path": "api/admin/catalog-settings/shipping-methods/{id:int}",
         "action": "DeleteShippingMethod",
         "args": "int id, CancellationToken cancellationToken",
-        "auth": "auth"
+        "auth": "admin"
       },
       {
         "method": "GET",
         "path": "api/admin/catalog-settings/payment-methods",
         "action": "ListPaymentMethod",
         "args": "CancellationToken cancellationToken",
-        "auth": "auth"
+        "auth": "admin"
       },
       {
         "method": "GET",
         "path": "api/admin/catalog-settings/payment-methods/{id:int}",
         "action": "GetPaymentMethod",
         "args": "int id, CancellationToken cancellationToken",
-        "auth": "auth"
+        "auth": "admin"
       },
       {
         "method": "POST",
         "path": "api/admin/catalog-settings/payment-methods",
         "action": "CreatePaymentMethod",
         "args": "PaymentMethodInput input, CancellationToken cancellationToken",
-        "auth": "auth"
+        "auth": "admin"
       },
       {
         "method": "PUT",
         "path": "api/admin/catalog-settings/payment-methods/{id:int}",
         "action": "UpdatePaymentMethod",
         "args": "int id, PaymentMethodInput input, CancellationToken cancellationToken",
-        "auth": "auth"
+        "auth": "admin"
       },
       {
         "method": "DELETE",
         "path": "api/admin/catalog-settings/payment-methods/{id:int}",
         "action": "DeletePaymentMethod",
         "args": "int id, CancellationToken cancellationToken",
-        "auth": "auth"
+        "auth": "admin"
       },
       {
         "method": "GET",
         "path": "api/admin/catalog-settings/vehicle-makes",
         "action": "ListVehicleMake",
         "args": "CancellationToken cancellationToken",
-        "auth": "auth"
+        "auth": "admin"
       },
       {
         "method": "GET",
         "path": "api/admin/catalog-settings/vehicle-makes/{id:int}",
         "action": "GetVehicleMake",
         "args": "int id, CancellationToken cancellationToken",
-        "auth": "auth"
+        "auth": "admin"
       },
       {
         "method": "POST",
         "path": "api/admin/catalog-settings/vehicle-makes",
         "action": "CreateVehicleMake",
         "args": "VehicleMakeInput input, CancellationToken cancellationToken",
-        "auth": "auth"
+        "auth": "admin"
       },
       {
         "method": "PUT",
         "path": "api/admin/catalog-settings/vehicle-makes/{id:int}",
         "action": "UpdateVehicleMake",
         "args": "int id, VehicleMakeInput input, CancellationToken cancellationToken",
-        "auth": "auth"
+        "auth": "admin"
       },
       {
         "method": "DELETE",
         "path": "api/admin/catalog-settings/vehicle-makes/{id:int}",
         "action": "DeleteVehicleMake",
         "args": "int id, CancellationToken cancellationToken",
-        "auth": "auth"
+        "auth": "admin"
       },
       {
         "method": "GET",
         "path": "api/admin/catalog-settings/vehicle-models",
         "action": "ListVehicleModel",
         "args": "CancellationToken cancellationToken",
-        "auth": "auth"
+        "auth": "admin"
       },
       {
         "method": "GET",
         "path": "api/admin/catalog-settings/vehicle-models/{id:int}",
         "action": "GetVehicleModel",
         "args": "int id, CancellationToken cancellationToken",
-        "auth": "auth"
+        "auth": "admin"
       },
       {
         "method": "POST",
         "path": "api/admin/catalog-settings/vehicle-models",
         "action": "CreateVehicleModel",
         "args": "VehicleModelInput input, CancellationToken cancellationToken",
-        "auth": "auth"
+        "auth": "admin"
       },
       {
         "method": "PUT",
         "path": "api/admin/catalog-settings/vehicle-models/{id:int}",
         "action": "UpdateVehicleModel",
         "args": "int id, VehicleModelInput input, CancellationToken cancellationToken",
-        "auth": "auth"
+        "auth": "admin"
       },
       {
         "method": "DELETE",
         "path": "api/admin/catalog-settings/vehicle-models/{id:int}",
         "action": "DeleteVehicleModel",
         "args": "int id, CancellationToken cancellationToken",
-        "auth": "auth"
+        "auth": "admin"
       },
       {
         "method": "PUT",
         "path": "api/admin/catalog-settings/brands/{brandId:int}/products",
         "action": "AssignProductsToBrand",
         "args": "int brandId, ProductIdsInput input, CancellationToken cancellationToken",
-        "auth": "auth"
+        "auth": "admin"
       },
       {
         "method": "PUT",
         "path": "api/admin/catalog-settings/bundles/{bundleId:int}/items",
         "action": "ReplaceBundleItems",
         "args": "int bundleId, ProductIdsInput input, CancellationToken cancellationToken",
-        "auth": "auth"
+        "auth": "admin"
       }
     ]
   },
@@ -2607,7 +2600,7 @@
         "path": "api/admin/contact-requests",
         "action": "List",
         "args": "[FromQuery] int page = 1, CancellationToken cancellationToken = default",
-        "auth": "auth"
+        "auth": "admin"
       }
     ]
   },
@@ -2622,28 +2615,28 @@
         "path": "api/admin/diagnostics/ai/settings",
         "action": "GetSettings",
         "args": "CancellationToken cancellationToken",
-        "auth": "auth"
+        "auth": "admin"
       },
       {
         "method": "POST",
         "path": "api/admin/diagnostics/ai/models",
         "action": "GetModels",
         "args": "DiagnosticAiModelListRequest request, CancellationToken cancellationToken",
-        "auth": "auth"
+        "auth": "admin"
       },
       {
         "method": "PUT",
         "path": "api/admin/diagnostics/ai/settings",
         "action": "UpdateSettings",
         "args": "DiagnosticAiSettingsRequest request, CancellationToken cancellationToken",
-        "auth": "auth"
+        "auth": "admin"
       },
       {
         "method": "GET",
         "path": "api/admin/diagnostics/ai/usage",
         "action": "GetUsage",
         "args": "[FromQuery] long? beforeId, [FromQuery] int take = 30, CancellationToken cancellationToken = default",
-        "auth": "auth"
+        "auth": "admin"
       }
     ]
   },
@@ -2658,49 +2651,49 @@
         "path": "api/admin/operations/overview",
         "action": "Overview",
         "args": "[FromQuery] int orderCount = 8, [FromQuery] int ticketCount = 8, CancellationToken cancellationToken = default",
-        "auth": "auth"
+        "auth": "admin"
       },
       {
         "method": "GET",
         "path": "api/admin/operations/tickets/{id:int}",
         "action": "Ticket",
         "args": "int id, CancellationToken cancellationToken",
-        "auth": "auth"
+        "auth": "admin"
       },
       {
         "method": "GET",
         "path": "api/admin/operations/tickets",
         "action": "Tickets",
         "args": "[FromQuery] int page = 1, [FromQuery] int pageSize = 20, [FromQuery] string? status = null, [FromQuery] string? search = null, CancellationToken cancellationToken = default",
-        "auth": "auth"
+        "auth": "admin"
       },
       {
         "method": "POST",
         "path": "api/admin/operations/orders/{orderId:int}/invite-carrier",
         "action": "InviteCarrier",
         "args": "int orderId, [FromBody] AdminCarrierInviteRequest request, CancellationToken cancellationToken",
-        "auth": "auth"
+        "auth": "admin"
       },
       {
         "method": "GET",
         "path": "api/admin/operations/carrier-assignments",
         "action": "CarrierAssignments",
         "args": "[FromQuery] string? status = null, [FromQuery] int page = 1, [FromQuery] int pageSize = 50, CancellationToken cancellationToken = default",
-        "auth": "auth"
+        "auth": "admin"
       },
       {
         "method": "POST",
         "path": "api/admin/operations/tickets/{id:int}/replies",
         "action": "Reply",
         "args": "int id, [FromBody] AdminTicketReplyRequest request, CancellationToken cancellationToken",
-        "auth": "auth"
+        "auth": "admin"
       },
       {
         "method": "PATCH",
         "path": "api/admin/operations/tickets/{id:int}/status",
         "action": "ChangeTicketStatus",
         "args": "int id, [FromBody] AdminTicketStatusRequest request, CancellationToken cancellationToken",
-        "auth": "auth"
+        "auth": "admin"
       }
     ]
   },
@@ -2715,14 +2708,14 @@
         "path": "api/admin/supplier-prices",
         "action": "GetLatest",
         "args": "[FromQuery] int take = 500, CancellationToken cancellationToken = default",
-        "auth": "auth"
+        "auth": "admin"
       },
       {
         "method": "POST",
         "path": "api/admin/supplier-prices/import",
         "action": "Import",
         "args": "[FromBody] SupplierPriceImportRequest request, CancellationToken cancellationToken",
-        "auth": "auth"
+        "auth": "admin"
       }
     ]
   },
@@ -2744,7 +2737,7 @@
         "path": "api/site-settings",
         "action": "Update",
         "args": "[FromBody] Dictionary<string,string> values",
-        "auth": "auth"
+        "auth": "admin"
       }
     ]
   },
@@ -3030,7 +3023,7 @@
         "path": "api/public-content/pages/{slug}",
         "action": "UpdatePage",
         "args": "string slug, [FromBody] PageRequest request",
-        "auth": "auth"
+        "auth": "admin"
       }
     ]
   },
@@ -3125,28 +3118,28 @@
         "path": "api/admin/faqs",
         "action": "List",
         "args": "CancellationToken cancellationToken",
-        "auth": "auth"
+        "auth": "admin"
       },
       {
         "method": "POST",
         "path": "api/admin/faqs",
         "action": "Create",
         "args": "[FromBody] FaqInput input, CancellationToken cancellationToken",
-        "auth": "auth"
+        "auth": "admin"
       },
       {
         "method": "PUT",
         "path": "api/admin/faqs/{id:int}",
         "action": "Update",
         "args": "int id, [FromBody] FaqInput input, CancellationToken cancellationToken",
-        "auth": "auth"
+        "auth": "admin"
       },
       {
         "method": "DELETE",
         "path": "api/admin/faqs/{id:int}",
         "action": "Delete",
         "args": "int id, CancellationToken cancellationToken",
-        "auth": "auth"
+        "auth": "admin"
       }
     ]
   }

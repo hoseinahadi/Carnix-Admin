@@ -115,7 +115,7 @@ export function ArticleContentManager() {
     const controller = new AbortController();
     setLoading(true);
     setLoadError('');
-    void api('api/ContentManager/admin', {
+    void api('api/ContentManager/all', {
       query: { page, pageSize: 50, status, search: searchTerm },
       signal: controller.signal,
     }).then(response => {
