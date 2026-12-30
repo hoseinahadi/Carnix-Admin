@@ -11,7 +11,14 @@ type Settings = Record<string, string>;
 type SiteLink = { label: string; href: string };
 type SettingField = { key: string; label: string; help: string; multiline?: boolean; links?: boolean; direction?: 'ltr' | 'rtl' };
 const safeLinkTarget = (value: string) => {
-  if (value.startsWith('/') && !value.startsWith('//')) return true;
+  if (!value || /[\u0000-\u001f\u007f\\]/.test(value)) return false;
+  if (value.startsWith('/')) {
+    if (value.startsWith('//')) return false;
+    try {
+      const base = new URL(process.env.NEXT_PUBLIC_STORE_URL || 'https://carnix.ir');
+      return new URL(value, base).origin === base.origin;
+    } catch { return false; }
+  }
   try { return new URL(value).protocol === 'https:'; } catch { return false; }
 };
 
