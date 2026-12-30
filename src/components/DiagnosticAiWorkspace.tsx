@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { api } from '@/lib/api';
 import formStyles from './DiagnosticAiWorkspace.module.css';
 import styles from './SupplierPricesWorkspace.module.css';
@@ -36,6 +36,8 @@ const money = new Intl.NumberFormat('fa-IR', { maximumFractionDigits: 8 });
 export function DiagnosticAiWorkspace() {
   const [settings, setSettings] = useState<Settings>({ enabled: false, model: '', prompt: '', providerName: '', providerEndpoint: '', apiKeyConfigured: false, providerReady: false });
   const [settingsLoaded, setSettingsLoaded] = useState(false);
+  const [loadingSettings, setLoadingSettings] = useState(true);
+  const settingsRequestInFlight = useRef(false);
   const [savedSettings, setSavedSettings] = useState<Settings | null>(null);
   const [savedConnection, setSavedConnection] = useState<{ providerName: string; providerEndpoint: string }>();
   const [usage, setUsage] = useState<Usage[]>([]);
@@ -70,6 +72,9 @@ export function DiagnosticAiWorkspace() {
   );
 
   async function loadSettings() {
+    if (settingsRequestInFlight.current) return;
+    settingsRequestInFlight.current = true;
+    setLoadingSettings(true);
     setSettingsError('');
     try {
       const result = await api<Settings>(endpoint + '/settings');
@@ -83,6 +88,9 @@ export function DiagnosticAiWorkspace() {
       setSettingsError(status === 401 || status === 403
         ? `دسترسی به تنظیمات تأیید نشد (HTTP ${status}). نشست و دسترسی ادمین را بررسی کنید.`
         : `دریافت تنظیمات ناموفق بود${status ? ` (HTTP ${status})` : ''}. دوباره تلاش کنید.`);
+    } finally {
+      settingsRequestInFlight.current = false;
+      setLoadingSettings(false);
     }
   }
 
@@ -157,8 +165,12 @@ export function DiagnosticAiWorkspace() {
       <h2>اتصال و تنظیم تحلیل</h2>
       {settingsError && <p role="alert" className={styles.error}>{settingsError}</p>}
       {message && <p role="status">{message}</p>}
-      {!settingsLoaded && <p role="status">ابتدا باید تنظیمات ذخیره‌شده دریافت شوند تا بتوان آن‌ها را ویرایش کرد.</p>}
-      {!settingsLoaded && <button type="button" disabled={loadingModels} onClick={() => void loadSettings()}>دریافت دوبارهٔ تنظیمات ذخیره‌شده</button>}
+      {!settingsLoaded && <p role="status">{loadingSettings
+        ? 'در حال دریافت تنظیمات ذخیره‌شده…'
+        : 'تنظیمات ذخیره‌شده هنوز دریافت نشده‌اند؛ پس از دریافت می‌توانید آن‌ها را ویرایش کنید.'}</p>}
+      {!settingsLoaded && <button type="button" disabled={loadingSettings || loadingModels} onClick={() => void loadSettings()}>
+        {loadingSettings ? 'در حال دریافت تنظیمات…' : 'دریافت دوبارهٔ تنظیمات ذخیره‌شده'}
+      </button>}
       {
         <form className={formStyles.form} onSubmit={save}>
           <p>{settingsLoaded ? savedSettings?.providerReady
