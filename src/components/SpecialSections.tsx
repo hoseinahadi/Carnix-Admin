@@ -80,17 +80,40 @@ export function Permissions() {
     finally { if (request === loadSequence.current) setLoading(false); }
   };
 
-  const changeAction = (actionId: number, allowed: boolean) => {
+  const changeAction = async (actionId: number, allowed: boolean) => {
+    const action = tree.flatMap((controller) => controller.actions).find((item) => item.projectActionId === actionId);
+    if (!action) return;
+    if (allowed && action.isSensitive && !(await confirm({
+      title: 'فعال‌کردن دسترسی حساس',
+      message: `عملیات «${action.description || action.actionName}» برای نقش «${selectedRoleName ?? 'انتخاب‌شده'}» فعال می‌شود. این عملیات می‌تواند تغییر مهم یا حذف داده انجام دهد. ادامه می‌دهید؟`,
+      confirmLabel: 'فعال‌کردن دسترسی',
+      danger: true,
+    }))) return;
     setTree((current) => current.map((controller) => ({ ...controller, actions: controller.actions.map((action) => action.projectActionId === actionId ? { ...action, isAccess: allowed } : action) })));
     setDirty(true);
   };
-  const changeController = (controllerId: number, allowed: boolean) => {
+  const changeController = async (controllerId: number, allowed: boolean) => {
+    const controller = tree.find((item) => item.projectControllerId === controllerId);
+    const sensitiveActions = allowed ? controller?.actions.filter((action) => action.isSensitive && !action.isAccess) ?? [] : [];
+    if (sensitiveActions.length && !(await confirm({
+      title: 'فعال‌کردن دسترسی‌های حساس',
+      message: `با دسترسی کامل به «${controller?.controllerName ?? 'این بخش'}»، ${sensitiveActions.length.toLocaleString('fa-IR')} عملیات حساس برای نقش «${selectedRoleName ?? 'انتخاب‌شده'}» فعال می‌شود. ادامه می‌دهید؟`,
+      confirmLabel: 'فعال‌کردن دسترسی کامل',
+      danger: true,
+    }))) return;
     setTree((current) => current.map((controller) => controller.projectControllerId === controllerId ? { ...controller, actions: controller.actions.map((action) => ({ ...action, isAccess: allowed })) } : controller));
     setDirty(true);
   };
-  const changeVisible = (allowed: boolean) => {
+  const changeVisible = async (allowed: boolean) => {
     if (busy || loading) return;
     const visibleIds = new Set(filtered.flatMap((controller) => controller.actions.map((action) => action.projectActionId)));
+    const sensitiveActions = allowed ? visibleActions.filter((action) => action.isSensitive && !action.isAccess) : [];
+    if (sensitiveActions.length && !(await confirm({
+      title: 'فعال‌کردن دسترسی‌های حساس',
+      message: `از بین نتایج فعلی، ${sensitiveActions.length.toLocaleString('fa-IR')} عملیات حساس برای نقش «${selectedRoleName ?? 'انتخاب‌شده'}» فعال می‌شود. ادامه می‌دهید؟`,
+      confirmLabel: 'فعال‌کردن نتایج',
+      danger: true,
+    }))) return;
     setTree((current) => current.map((controller) => ({
       ...controller,
       actions: controller.actions.map((action) => visibleIds.has(action.projectActionId) ? { ...action, isAccess: allowed } : action),
