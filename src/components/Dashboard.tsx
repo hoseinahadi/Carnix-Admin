@@ -206,7 +206,7 @@ export function Dashboard() {
     const openTickets = operationsAvailable ? operations.tickets.filter(ticket => get(ticket, 'status') !== 'closed').length : null;
     return [
       { label: 'سفارش منتظر اقدام', value: pendingOrders, href: '/admin/orders', icon: ShoppingCart, tone: 'lilac' },
-      { label: 'کالای کم‌موجود', value: lowStock, href: '/admin/inventory', icon: Warehouse, tone: 'peach' },
+      { label: 'محصولات با موجودی ۰ تا ۵', value: lowStock, href: '/admin/inventory', icon: Warehouse, tone: 'peach' },
       { label: 'تیکت باز در موارد اخیر', value: openTickets, href: '/admin/tickets', icon: Headphones, tone: 'mint' },
     ];
   }, [stats, operations.tickets, operationsAvailable]);
