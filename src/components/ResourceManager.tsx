@@ -2732,7 +2732,11 @@ export function ResourceManager({ config }: { config: ResourceConfig }) {
           if (productFilters.stock)
             params.inStock = productFilters.stock === "available";
         }
-        if (query.trim() && searchPath !== config.list.path)
+        if (
+          query.trim() &&
+          (searchPath !== config.list.path ||
+            config.list.path.startsWith("api/admin/catalog-settings/"))
+        )
           params.keyword = query.trim();
         const response = await api(searchPath, { query: params, signal });
         if (signal?.aborted) return;
