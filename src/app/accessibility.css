@@ -22,3 +22,11 @@
 .admin-v3-content .toolbar .searchbox {
   border-color: var(--control-border);
 }
+
+/* Small helper labels and workspace subtitles were authored as 8–11px in a
+   number of older page styles. Keep dense admin UI readable without changing
+   the established type scale for larger headings and body text. */
+#admin-sidebar :where(small, span, strong, button, summary, a, kbd),
+#admin-main :where(small, span, strong, b, em, label, button, summary, details, a, th, td, code, kbd) {
+  font-size: max(12px, 1em) !important;
+}
