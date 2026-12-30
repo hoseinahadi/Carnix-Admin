@@ -29,6 +29,7 @@ import {
 } from "lucide-react";
 import type { FieldDef, ResourceConfig } from "@/lib/types";
 import { API_BASE, api, fillPath, unwrapData, unwrapList } from "@/lib/api";
+import { AdminImage } from "./AdminImage";
 import { useToast } from "./Toast";
 import { useConfirm } from "./ConfirmProvider";
 import { ProductFeaturesEditor } from "./ProductFeaturesEditor";
@@ -306,17 +307,13 @@ function ProductDetailsPanel({ product }: { product: AnyRecord }) {
       <section className="product-detail-hero">
         <div className="product-detail-photo">
           {imageUrl ? (
-            <img
-              loading="lazy"
-              decoding="async"
+            <AdminImage
               src={imageUrl}
               alt={text("productName", "تصویر محصول")}
-              onError={(event) => {
-                event.currentTarget.style.display = "none";
-              }}
+              loading="eager"
             />
           ) : (
-            <FileImage size={44} />
+            <span className="admin-fallback-image" aria-hidden="true"><FileImage size={28} /></span>
           )}
         </div>
         <div className="product-detail-summary">
@@ -376,18 +373,13 @@ function ProductDetailsPanel({ product }: { product: AnyRecord }) {
                   aria-pressed={selectedImage === index}
                   onClick={() => setSelectedImage(index)}
                 >
-                  <img
-                    loading="lazy"
-                    decoding="async"
+                  <AdminImage
                     src={resolveImageUrl(image.imageUrl)}
                     alt={String(
                       norm(image, "altText") ??
                         norm(image, "title") ??
                         text("productName"),
                     )}
-                    onError={(event) => {
-                      event.currentTarget.style.display = "none";
-                    }}
                   />
                   {image.isMain && (
                     <span className="gallery-main-label">تصویر اصلی</span>

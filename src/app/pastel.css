@@ -209,6 +209,14 @@ body:has(.modal-layer),body:has(.drawer-layer){overflow:hidden}.admin-v3-content
 }
 .article-library-cover[hidden] { display: none; }
 .article-library h2 { margin: 14px 0 10px; }
+.admin-fallback-image {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  color: #8d7b9b;
+  background: #f3eff7;
+}
 
 /* Keep workspace navigation compact without hiding destinations on small screens. */
 @media (max-width: 560px) {
