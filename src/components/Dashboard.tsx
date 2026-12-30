@@ -96,7 +96,7 @@ export function Dashboard() {
       const [statsResult, trendsResult, operationsResult] = await Promise.allSettled([
         settleWithin(api('api/dashboard/stats')),
         settleWithin(api('api/dashboard/trends')),
-        settleWithin(api('api/admin/operations/overview', { query: { orderCount: 8, ticketCount: 8 } })),
+        settleWithin(api('api/admin/operations/overview', { query: { orderCount: 5, ticketCount: 6 } })),
       ]);
       if (sequence !== loadSequence.current) return;
       const failures: string[] = [];
@@ -227,7 +227,7 @@ export function Dashboard() {
         <div className="quick-card card"><header><div><b>دسترسی سریع</b><span>کارهای پرتکرار را از همین‌جا شروع کنید.</span></div></header><div className="quick-actions">{quickActions.map(({ href, title, description, icon: Icon }) => <Link className="quick-action" href={href} key={href}><Icon size={20} /><span><strong>{title}</strong><small>{description}</small></span><ArrowLeft size={15} /></Link>)}</div></div>
         <section className="operations-overview" aria-label="عملیات روزانه">
           <article className="card operations-card">
-            <header><div><ShoppingCart size={20} /><span><b>سفارش‌های اخیر</b><small>اقلام و تخصیص پیک</small></span></div><Link href="/admin/orders">مدیریت همه <ArrowLeft size={15} /></Link></header>
+            <header><div><ShoppingCart size={20} /><span><b>سفارش‌های اخیر</b><small>۵ سفارش تازه‌تر · اقلام اضافه خلاصه شده‌اند</small></span></div><Link href="/admin/orders">مدیریت همه <ArrowLeft size={15} /></Link></header>
             <div className="operations-list">{operations.orders.length ? operations.orders.map(order => {
               const orderId = Number(get(order, 'orderId'));
               const rawItems = get(order, 'items');
@@ -235,8 +235,11 @@ export function Dashboard() {
               const shipment = get(order, 'shipment');
               return <section className="operation-row order-operation" key={orderId}>
                 <div className="operation-title"><span><b>سفارش {get(order, 'orderNumber') || orderId}</b><small>کاربر {get(order, 'userId')} · {date(get(order, 'createdAt'))}</small></span><strong>{money(get(order, 'grandTotal'))} ریال</strong></div>
-                <div className="order-items-preview">{items.map((item: any) => <span key={get(item, 'orderItemId')} title={get(item, 'productName')}><Package size={14} />{get(item, 'productName') || `محصول ${get(item, 'productId')}`} <b>× {get(item, 'quantity')}</b></span>)}</div>
-                <div className="carrier-line"><Truck size={16} /><select aria-label={`انتخاب پیک سفارش ${orderId}`} disabled={invitingOrderId !== null} value={carrierSelections[orderId] ?? get(shipment, 'shippingCarrierId') ?? ''} onChange={event => setCarrierSelections(current => ({ ...current, [orderId]: event.target.value }))}><option value="">انتخاب پیک</option>{operations.carriers.map(carrier => <option disabled={!get(carrier, 'isAvailable')} key={get(carrier, 'shippingCarrierId')} value={get(carrier, 'shippingCarrierId')}>{get(carrier, 'name')}{!get(carrier, 'isAvailable') ? ' (غیرفعال)' : ''}</option>)}</select><button type="button" disabled={!carrierSelections[orderId] || invitingOrderId !== null} onClick={() => void inviteCarrier(orderId)}>{invitingOrderId === orderId ? 'در حال ارسال…' : 'ارسال دعوت'}</button><Link className="table-button" href={`/admin/orders?orderId=${orderId}`}>مدیریت سفارش</Link></div>
+                <div className="order-items-preview">
+                  {items.slice(0, 3).map((item: any) => <span key={get(item, 'orderItemId')} title={get(item, 'productName')}><Package size={14} />{get(item, 'productName') || `محصول ${get(item, 'productId')}`} <b>× {get(item, 'quantity')}</b></span>)}
+                  {items.length > 3 && <span className="order-items-more">+ { (items.length - 3).toLocaleString('fa-IR') } قلم دیگر</span>}
+                </div>
+                {shipment ? <div className="carrier-line"><Truck size={16} /><select aria-label={`انتخاب پیک سفارش ${orderId}`} disabled={invitingOrderId !== null} value={carrierSelections[orderId] ?? get(shipment, 'shippingCarrierId') ?? ''} onChange={event => setCarrierSelections(current => ({ ...current, [orderId]: event.target.value }))}><option value="">انتخاب پیک</option>{operations.carriers.map(carrier => <option disabled={!get(carrier, 'isAvailable')} key={get(carrier, 'shippingCarrierId')} value={get(carrier, 'shippingCarrierId')}>{get(carrier, 'name')}{!get(carrier, 'isAvailable') ? ' (غیرفعال)' : ''}</option>)}</select><button type="button" disabled={!carrierSelections[orderId] || invitingOrderId !== null} onClick={() => void inviteCarrier(orderId)}>{invitingOrderId === orderId ? 'در حال ارسال…' : 'ارسال دعوت'}</button><Link className="table-button" href={`/admin/orders?orderId=${orderId}`}>مدیریت سفارش</Link></div> : <div className="carrier-not-ready"><Truck size={15} /><span>برای این سفارش هنوز محموله‌ای ثبت نشده است.</span><Link className="table-button" href={`/admin/orders?orderId=${orderId}`}>بررسی سفارش</Link></div>}
               </section>;
             }) : <p className="operations-empty">{operationsAvailable ? 'سفارش جدیدی وجود ندارد.' : 'دریافت سفارش‌ها انجام نشد.'}</p>}</div>
           </article>
