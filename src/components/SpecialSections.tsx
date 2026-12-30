@@ -170,30 +170,46 @@ export function Reviews() {
   const [answerBusy, setAnswerBusy] = useState(false);
   const [moderatingId, setModeratingId] = useState<number | null>(null);
   const [loadError, setLoadError] = useState('');
+  const [reviewError, setReviewError] = useState('');
+  const [questionError, setQuestionError] = useState('');
   const loadSequence = useRef(0);
   const load = useCallback(async () => {
     if (!productId) return;
     const request = ++loadSequence.current;
     setLoading(true); setHasLoaded(true);
     setLoadError('');
+    setReviewError('');
+    setQuestionError('');
     try {
-      const [reviewResponse, questionResponse] = await Promise.all([
+      const [reviewResult, questionResult] = await Promise.allSettled([
         api(`api/ProductReview/admin/product/${productId}`, { query: { page: reviewPage, pageSize: 20, status: reviewStatus } }),
         api(`api/ProductQuestion/product/${productId}`, { query: { page: questionPage, pageSize: 20 } }),
       ]);
       if (request !== loadSequence.current) return;
-      const reviewData = pick(reviewResponse, 'data') ?? reviewResponse;
-      const questionData = pick(questionResponse, 'data') ?? questionResponse;
-      const reviewRows = pick(reviewData, 'reviews');
-      const questionRows = pick(questionData, 'questions');
-      setReviews(Array.isArray(reviewRows) ? reviewRows : unwrapList(reviewResponse));
-      setQuestions(Array.isArray(questionRows) ? questionRows : unwrapList(questionResponse));
-      setReviewTotal(Number(pick(reviewData, 'totalCount') ?? 0));
-      setQuestionTotal(Number(pick(questionData, 'totalCount') ?? 0));
+      if (reviewResult.status === 'fulfilled') {
+        const reviewResponse = reviewResult.value;
+        const reviewData = pick(reviewResponse, 'data') ?? reviewResponse;
+        const reviewRows = pick(reviewData, 'reviews');
+        setReviews(Array.isArray(reviewRows) ? reviewRows : unwrapList(reviewResponse));
+        setReviewTotal(Number(pick(reviewData, 'totalCount') ?? 0));
+      } else {
+        setReviews([]); setReviewTotal(0);
+        setReviewError(reviewResult.reason instanceof Error ? reviewResult.reason.message : 'دریافت نظرهای محصول ناموفق بود.');
+      }
+      if (questionResult.status === 'fulfilled') {
+        const questionResponse = questionResult.value;
+        const questionData = pick(questionResponse, 'data') ?? questionResponse;
+        const questionRows = pick(questionData, 'questions');
+        setQuestions(Array.isArray(questionRows) ? questionRows : unwrapList(questionResponse));
+        setQuestionTotal(Number(pick(questionData, 'totalCount') ?? 0));
+      } else {
+        setQuestions([]); setQuestionTotal(0);
+        setQuestionError(questionResult.reason instanceof Error ? questionResult.reason.message : 'دریافت پرسش‌های محصول ناموفق بود.');
+      }
     } catch (cause: any) { if (request === loadSequence.current) setLoadError(cause.message || 'دریافت بازخورد انجام نشد.'); }
     finally { if (request === loadSequence.current) setLoading(false); }
   }, [productId, reviewPage, questionPage, reviewStatus, show]);
-  useEffect(() => { if (productId) void load(); else { loadSequence.current++; setReviews([]); setQuestions([]); setLoading(false); } return () => { loadSequence.current++; }; }, [load, productId]);
+  useEffect(() => { if (productId) void load(); else { loadSequence.current++; setReviews([]); setQuestions([]); setReviewError(''); setQuestionError(''); setLoading(false); } return () => { loadSequence.current++; }; }, [load, productId]);
   const sendAnswer = async () => {
     if (!answeringId || !answer.trim() || answerBusy) return;
     setAnswerBusy(true);
@@ -219,10 +235,14 @@ export function Reviews() {
   return <>
     <div className="page-head"><div><div className="eyebrow">محتوا</div><h1>نظرات و پرسش‌ها</h1><p>محصول را با نام یا کد جست‌وجو کنید؛ نظرها را بخوانید و بدون ترک صفحه به پرسش مشتری پاسخ دهید.</p></div></div>
     <div className="card permissions-head"><label><span>محصول</span><ProductReferenceField value={productId} required onChange={(value) => { setProductId(value); setReviewPage(1); setQuestionPage(1); }}/></label><label><span>وضعیت نظر</span><select value={reviewStatus} onChange={(event) => { setReviewStatus(event.target.value); setReviewPage(1); }}><option value="All">همه وضعیت‌ها</option><option value="Pending">در انتظار بررسی</option><option value="Approved">تأییدشده</option><option value="Rejected">ردشده</option></select></label><button className="primary" type="button" onClick={() => void load()} disabled={!productId || loading}>{loading ? 'دریافت...' : 'نمایش بازخورد'}</button></div>
-    {loading ? <div className="loading card"><i/><span>در حال دریافت بازخورد محصول...</span></div> : loadError ? <div className="error-state card" role="alert"><b>دریافت بازخورد ناموفق بود</b><span>{loadError}</span><button type="button" className="ghost" onClick={() => void load()}>تلاش مجدد</button></div> : <div className="feedback-layout">
+    {loading ? <div className="loading card"><i/><span>در حال دریافت بازخورد محصول...</span></div> : loadError ? <div className="error-state card" role="alert"><b>دریافت بازخورد ناموفق بود</b><span>{loadError}</span><button type="button" className="ghost" onClick={() => void load()}>تلاش مجدد</button></div> : <>
+      {reviewError && <div className="error-state card" role="alert"><b>دریافت نظرهای محصول ناموفق بود</b><span>{reviewError}</span><button type="button" className="ghost" onClick={() => void load()}>تلاش دوباره</button></div>}
+      {questionError && <div className="error-state card" role="alert"><b>دریافت پرسش‌های محصول ناموفق بود</b><span>{questionError}</span><button type="button" className="ghost" onClick={() => void load()}>تلاش دوباره</button></div>}
+      <div className="feedback-layout">
       <section className="card feedback-panel"><header><div><Star size={18}/><span><b>نظرات کاربران</b><small>بررسی و انتشار نظرهای مشتریان</small></span></div><strong>{reviewTotal.toLocaleString('fa-IR')}</strong></header><div className="feedback-list">{reviews.length ? reviews.map((item, index) => { const id = Number(pick(item, 'productReviewId', 'reviewId')); const status = String(pick(item, 'reviewStatus') || 'Pending'); return <article className="feedback-card" key={id || index}><div className="feedback-meta"><span><UserRound size={15}/><b>{pick(item, 'userName', 'title') ?? `کاربر ${index + 1}`}</b></span><time>{formatDate(pick(item, 'createdAt'))}</time></div><span className={`badge ${status === 'Approved' ? 'ok' : status === 'Rejected' ? 'danger' : 'info'}`}>{status === 'Approved' ? 'تأییدشده' : status === 'Rejected' ? 'ردشده' : 'در انتظار بررسی'}</span>{Number(pick(item, 'rating')) > 0 && <div className="feedback-rating" aria-label={`امتیاز ${pick(item, 'rating')} از ۵`}>{Array.from({ length: 5 }, (_, star) => <Star size={14} key={star} fill={star < Number(pick(item, 'rating')) ? 'currentColor' : 'none'}/>)}</div>}<p>{pick(item, 'content', 'comment', 'reviewText', 'text') ?? 'متن نظری ثبت نشده است.'}</p>{Number(pick(item, 'reportCount')) > 0 && <small>گزارش تخلف: {Number(pick(item, 'reportCount')).toLocaleString('fa-IR')}</small>}<div className="question-answer-button-row"><button type="button" className="primary" disabled={moderatingId === id || status === 'Approved'} onClick={() => void moderateReview(id, 'Approved')}>{moderatingId === id ? 'در حال ذخیره…' : 'تأیید و نمایش'}</button><button type="button" className="ghost" disabled={moderatingId === id || status === 'Rejected'} onClick={() => void moderateReview(id, 'Rejected')}>رد نظر</button></div></article>; }) : <div className="empty small">{hasLoaded ? 'نظری در این وضعیت وجود ندارد.' : 'ابتدا محصول را انتخاب کنید.'}</div>}</div>{pager(reviewTotal, reviewPage, setReviewPage)}</section>
       <section className="card feedback-panel"><header><div><MessageCircle size={18}/><span><b>پرسش و پاسخ</b><small>پاسخ‌گویی مستقیم به مشتری</small></span></div><strong>{questionTotal.toLocaleString('fa-IR')}</strong></header><div className="feedback-list">{questions.length ? questions.map((item, index) => { const id = Number(pick(item, 'productQuestionId', 'questionId')); const answers = Array.isArray(pick(item, 'answers')) ? pick(item, 'answers') : []; return <article className="feedback-card question-card" key={id || index}><div className="feedback-meta"><span><UserRound size={15}/><b>{pick(item, 'userName') ?? `کاربر ${index + 1}`}</b></span><time>{formatDate(pick(item, 'createdAt'))}</time></div><p>{pick(item, 'questionText', 'question', 'text') ?? 'متن پرسش ثبت نشده است.'}</p>{answers.length > 0 && <div className="answer-list">{answers.map((row: any, answerIndex: number) => <div key={pick(row, 'questionAnswerId') ?? answerIndex}><b>{pick(row, 'isAdminReply') ? 'پشتیبانی' : pick(row, 'userName') || 'پاسخ'}</b><p>{pick(row, 'answerText')}</p></div>)}</div>}{answeringId === id ? <div className="answer-editor"><textarea rows={4} value={answer} onChange={event => setAnswer(event.target.value)} placeholder="پاسخ روشن و کامل برای مشتری بنویسید…"/><div><button type="button" className="ghost" disabled={answerBusy} onClick={() => { setAnsweringId(null); setAnswer(''); }}>انصراف</button><button type="button" className="primary" disabled={!answer.trim() || answerBusy} onClick={() => void sendAnswer()}><Send size={15}/>{answerBusy ? 'در حال ارسال…' : 'ثبت پاسخ'}</button></div></div> : <button type="button" className="question-answer-button" onClick={() => { setAnsweringId(id); setAnswer(''); }}><MessageCircle size={15}/>پاسخ به پرسش</button>}</article>; }) : <div className="empty small">{hasLoaded ? 'برای این محصول پرسشی ثبت نشده است.' : 'ابتدا محصول را انتخاب کنید.'}</div>}</div>{pager(questionTotal, questionPage, setQuestionPage)}</section>
-    </div>}
+      </div>
+    </>}
   </>;
 }
 // Test
