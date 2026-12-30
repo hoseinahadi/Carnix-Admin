@@ -2611,6 +2611,8 @@ export function ResourceManager({ config }: { config: ResourceConfig }) {
   const [vehicleModelIds, setVehicleModelIds] = useState<number[]>([]);
   const [vehicleModelsLoading, setVehicleModelsLoading] = useState(false);
   const [modal, setModal] = useState(false);
+  const modalRef = useRef<HTMLDivElement>(null);
+  const drawerRef = useRef<HTMLElement>(null);
   const [activeProductTab, setActiveProductTab] =
     useState<ProductEditorTab>("details");
   const [editing, setEditing] = useState<AnyRecord | null>(null);
@@ -2774,22 +2776,51 @@ export function ResourceManager({ config }: { config: ResourceConfig }) {
   }, [config.key]);
   useEffect(() => {
     if (!modal && !selected) return;
+    const activeDialog = modal ? modalRef.current : drawerRef.current;
+    const previousFocus = document.activeElement instanceof HTMLElement
+      ? document.activeElement
+      : null;
     const previousOverflow = document.body.style.overflow;
     const previousOverscroll = document.body.style.overscrollBehavior;
     document.body.style.overflow = "hidden";
     document.body.style.overscrollBehavior = "contain";
+    const focusableSelector = 'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+    const firstFocusable = activeDialog?.querySelector<HTMLElement>(focusableSelector);
+    firstFocusable?.focus();
+    const onTab = (event: KeyboardEvent) => {
+      if (event.key !== "Tab" || !activeDialog) return;
+      const focusable = Array.from(activeDialog.querySelectorAll<HTMLElement>(focusableSelector))
+        .filter((element) => element.offsetParent !== null);
+      if (!focusable.length) {
+        event.preventDefault();
+        activeDialog.focus();
+        return;
+      }
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      if (event.shiftKey && (document.activeElement === first || !activeDialog.contains(document.activeElement))) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && (document.activeElement === last || !activeDialog.contains(document.activeElement))) {
+        event.preventDefault();
+        first.focus();
+      }
+    };
     const onKey = (event: KeyboardEvent) => {
       if (event.key === "Escape" && !modal) {
         setSelected(null);
       }
     };
+    document.addEventListener("keydown", onTab);
     window.addEventListener("keydown", onKey);
     return () => {
+      document.removeEventListener("keydown", onTab);
       window.removeEventListener("keydown", onKey);
       document.body.style.overflow = previousOverflow;
       document.body.style.overscrollBehavior = previousOverscroll;
+      if (previousFocus?.isConnected) previousFocus.focus();
     };
-  }, [modal, selected]);
+  }, [modal, Boolean(selected)]);
   const loadCategories = useCallback(async () => {
     setCategoryLoading(true);
     setCategoryError("");
@@ -4651,6 +4682,7 @@ export function ResourceManager({ config }: { config: ResourceConfig }) {
           onMouseDown={() => closeModal()}
         >
           <div
+            ref={modalRef}
             className={`modal resource-modal ${config.key === "products" ? "catalog-editor" : ""} ${config.key === "bundles" ? "bundle-editor" : ""}`}
             role="dialog"
             aria-modal="true"
@@ -5053,6 +5085,7 @@ export function ResourceManager({ config }: { config: ResourceConfig }) {
           onMouseDown={closeDetails}
         >
           <aside
+            ref={drawerRef}
             className={`drawer ${config.key === "products" ? "product-detail-drawer" : ""}`}
             role="dialog"
             aria-modal="true"
