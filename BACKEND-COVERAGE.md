@@ -1,7 +1,7 @@
 # Backend Coverage
 
 - Controllers: **64**
-- HTTP actions: **372**
+- HTTP actions: **378**
 - Authentication: `Authorization: ApiToken <token>` for protected routes
 
 ## Controller inventory
@@ -77,13 +77,14 @@
 - `DELETE api/CategoryFeature/{id}` — `Delete` 🔐
 - `GET api/CategoryFeature/for-category/{categoryId:int}` — `GetInherited`
 
-### ContentManagerController — 13 endpoints
+### ContentManagerController — 14 endpoints
 - `GET api/ContentManager/all` — `GetAllContents`
 - `POST api/ContentManager/CreateFullContent` — `CreateFullContent` 🔐
 - `POST api/ContentManager/{id:int}/versions` — `CreateNewVersion` 🔐
 - `PATCH api/ContentManager/{id:int}/publish` — `PublishContent` 🔐
 - `GET api/ContentManager/display/{slug}` — `GetContentForDisplay`
 - `GET api/ContentManager/latest` — `GetLatestContents`
+- `POST api/ContentManager/article-cover` — `UploadArticleCover` 🔐
 - `POST api/admin/catalog-settings/image` — `UploadArticleCover` 🔐
 - `GET api/ContentManager/editor-options` — `GetEditorOptions` 🔐
 - `GET api/ContentManager/article-categories` — `GetArticleCategories` 🔐
@@ -244,10 +245,11 @@
 - `PATCH api/ProductPricing/{productId:int}/base-price` — `UpdateBasePrice`
 - `GET api/ProductPricing/{productId:int}/price-history` — `GetPriceHistory`
 
-### ProductQuestionController — 4 endpoints
+### ProductQuestionController — 5 endpoints
 - `GET api/ProductQuestion/product/{productId:int}` — `GetProductQuestions`
 - `POST api/ProductQuestion/create` — `CreateQuestion` 🔐
 - `POST api/ProductQuestion/answer/{questionId:int}` — `CreateAnswer` 🔐
+- `DELETE api/ProductQuestion/admin/{id:int}` — `DeleteQuestion` 🔐
 - `POST api/ProductQuestion/answer/{answerId:int}/vote` — `VoteAnswer`
 
 ### ProductRelatedController — 2 endpoints
