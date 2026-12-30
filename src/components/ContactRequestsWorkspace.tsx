@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { api, unwrapData } from '@/lib/api';
 import styles from './ContactRequestsWorkspace.module.css';
 
@@ -17,19 +17,26 @@ export function ContactRequestsWorkspace() {
   const [hasNextPage, setHasNextPage] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const requestId = useRef(0);
 
   const load = useCallback(async () => {
+    const request = ++requestId.current;
     setLoading(true);
     setError('');
     try {
       const result = unwrapData(await api('api/admin/contact-requests', { query: { page } }));
+      if (request !== requestId.current) return;
       setItems(Array.isArray(result?.items) ? result.items : []);
       setHasNextPage(Boolean(result?.hasNextPage));
     } catch (cause) {
+      if (request !== requestId.current) return;
       setError(cause instanceof Error ? cause.message : 'دریافت درخواست‌های تماس ناموفق بود.');
-    } finally { setLoading(false); }
+    } finally { if (request === requestId.current) setLoading(false); }
   }, [page]);
-  useEffect(() => { void load(); }, [load]);
+  useEffect(() => {
+    void load();
+    return () => { requestId.current++; };
+  }, [load]);
 
   return <>
     <div className="page-head"><div><div className="eyebrow">محتوا و سایت</div><h1>درخواست‌های تماس</h1><p>پیام‌هایی که از فرم تماس فروشگاه ارسال شده‌اند؛ شمارهٔ تماس را برای برقراری تماس انتخاب کنید.</p></div><button type="button" className="ghost" onClick={() => void load()} disabled={loading}>به‌روزرسانی</button></div>
