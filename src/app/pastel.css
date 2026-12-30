@@ -274,3 +274,25 @@ body:has(.modal-layer),body:has(.drawer-layer){overflow:hidden}.admin-v3-content
   color: var(--muted);
   font-size: 12px;
 }
+
+.product-detail-warning {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.product-detail-warning button {
+  flex: none;
+  min-height: 36px;
+  padding: 0 12px;
+  border: 1px solid #dcbf7c;
+  border-radius: 9px;
+  background: #fffdf7;
+  color: #74500d;
+}
+
+.product-detail-warning button:disabled {
+  cursor: wait;
+  opacity: 0.65;
+}

@@ -3241,6 +3241,17 @@ export function ResourceManager({ config }: { config: ResourceConfig }) {
           "موجودی انبار از سرور دریافت نشد؛ مقدار موجودی نمایش داده‌شده قابل تأیید نیست.",
         );
       }
+      const unavailableSections = [
+        detailResult.status === "rejected" ? "جزئیات کامل محصول" : "",
+        imagesResult.status === "rejected" ? "گالری تصاویر" : "",
+        inventoryResult.status === "rejected" ? "موجودی انبار" : "",
+        priceResult.status === "rejected" ? "قیمت مؤثر" : "",
+      ].filter(Boolean);
+      setDetailError(
+        unavailableSections.length
+          ? `بارگذاری ${unavailableSections.join("، ")} ناموفق بود. اطلاعات بخش‌های دیگر همچنان نمایش داده می‌شود.`
+          : "",
+      );
     } finally {
       if (detailRequestId.current === requestId) setDetailLoading(false);
     }
@@ -5089,7 +5100,18 @@ export function ResourceManager({ config }: { config: ResourceConfig }) {
                   </div>
                 )}
                 {detailError && (
-                  <div className="product-detail-warning">{detailError}</div>
+                  <div className="product-detail-warning" role="status">
+                    <span>{detailError}</span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (selected) void openDetails(selected);
+                      }}
+                      disabled={detailLoading}
+                    >
+                      تلاش دوباره
+                    </button>
+                  </div>
                 )}
                 <ProductDetailsPanel
                   key={String(idOf(selected))}
