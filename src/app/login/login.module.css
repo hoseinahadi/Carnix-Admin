@@ -1,0 +1,126 @@
+@font-face {
+  font-family: 'Vazirmatn Login';
+  src: url('/fonts/vazirmatn/Vazirmatn-Regular.ttf') format('truetype');
+  font-weight: 400;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Vazirmatn Login';
+  src: url('/fonts/vazirmatn/Vazirmatn-Bold.ttf') format('truetype');
+  font-weight: 700;
+  font-display: swap;
+}
+
+.page {
+  display: grid;
+  min-height: 100dvh;
+  place-items: center;
+  padding: 14px;
+  background: #eef3fc;
+  color: #17233a;
+  font: 400 14px/1.6 'Vazirmatn Login', sans-serif;
+}
+
+.card {
+  display: grid;
+  gap: 18px;
+  width: min(440px, 100%);
+  padding: 34px;
+  border: 1px solid #dce4ef;
+  border-radius: 22px;
+  background: white;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 39px;
+  font-size: 22px;
+}
+
+.mark {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 9px;
+  background: #2456ce;
+}
+
+.card h1,
+.card h2 {
+  margin: 0 0 2px;
+  font-size: 21px;
+  line-height: 1.65;
+}
+
+.card label {
+  display: grid;
+  gap: 9px;
+  color: #172944;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.card input {
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 13px;
+  border: 1px solid #bcc9db;
+  border-radius: 10px;
+  background: white;
+  color: #172944;
+  font: 400 14px/1.6 'Vazirmatn Login', sans-serif;
+}
+
+.card input::placeholder { color: #40546e; }
+.card :is(input, button):focus-visible { outline: 2px solid #2456ce; outline-offset: 2px; }
+
+.password { position: relative; }
+.password input { padding-inline-end: 48px; }
+.password button {
+  position: absolute;
+  inset: 0 auto 0 0;
+  display: grid;
+  width: 44px;
+  place-items: center;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: #536987;
+}
+
+.session {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 56px;
+  border-bottom: 1px solid #e6eaf0;
+  color: #445572;
+}
+
+.link,
+.primary {
+  min-height: 44px;
+  border: 0;
+  border-radius: 10px;
+  font: inherit;
+}
+
+.link {
+  background: transparent;
+  color: #2456ce;
+  font-weight: 700;
+}
+
+.primary { background: #2456ce; color: white; }
+.primary:hover:enabled { background: #1c48b4; }
+.primary:disabled { opacity: .6; cursor: not-allowed; }
+
+@media (max-width: 520px) {
+  .card { padding: 16px; }
+  .mark { display: none; }
+}

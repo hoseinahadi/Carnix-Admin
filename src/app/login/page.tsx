@@ -4,7 +4,8 @@ import { FormEvent, useEffect, useState } from 'react';
 import { useAuth } from '@/components/AuthProvider';
 import { api } from '@/lib/api';
 import { useRouter } from 'next/navigation';
-import { Eye, EyeOff, ShieldCheck, Package, ShoppingCart, Warehouse } from 'lucide-react';
+import { Eye, EyeOff } from 'lucide-react';
+import styles from './login.module.css';
 
 type RecoveryStep = 'login' | 'phone' | 'reset' | 'done';
 
@@ -112,44 +113,29 @@ export default function Login() {
   };
 
   return (
-    <main className="login-page">
-      <section className="login-art">
-        <div className="login-brand">
-          <div className="brand-mark big">C</div>
-          <div><strong>Carnix</strong><span>پنل مدیریت فروشگاه</span></div>
-        </div>
-        <div className="hero-copy">
-          <span>فضای کاری کارنیکس</span>
-          <h1>کنترل کامل فروشگاه،<br />از یک نقطه.</h1>
-          <p>محصولات را مدیریت کنید، سفارش‌ها را پیگیری کنید و موجودی انبار را همیشه به‌روز نگه دارید.</p>
-          <div className="login-highlights"><span><Package size={20} />مدیریت محصولات</span><span><ShoppingCart size={20} />پیگیری سفارش‌ها</span><span><Warehouse size={20} />کنترل انبار</span></div>
-        </div>
-        <div className="art-grid"><i /><i /><i /><i /></div>
-      </section>
-
-      <section className="login-form-wrap">
-        <form onSubmit={submitForm} className="login-form">
+    <main className={styles.page}>
+        <form onSubmit={submitForm} className={styles.card}>
+          <div className={styles.brand}>
+            <span className={styles.mark}><img src="/carnix-login-mark.png" alt="" width={20} height={20} /></span>
+            <strong lang="en" dir="ltr">Carnix</strong>
+          </div>
           {step === 'login' && <>
-            <div>
-              <span className="login-security"><ShieldCheck size={18} />ورود به فضای مدیریت</span>
-              <h2>ورود به پنل مدیریت</h2>
-              <p>با حساب دارای سطح دسترسی مدیریتی وارد شوید.</p>
-            </div>
+            <h1>ورود به پنل مدیریت</h1>
             <label>
               <span>نام کاربری</span>
-              <input autoFocus autoComplete="username" value={username} onChange={event => setUsername(event.target.value)} required />
+              <input autoComplete="username" placeholder="نام کاربری خود را بنویسید" value={username} onChange={event => setUsername(event.target.value)} required />
             </label>
             <label>
               <span>رمز عبور</span>
-              <div className="login-password"><input aria-label="رمز عبور" type={showPassword ? 'text' : 'password'} autoComplete="current-password" value={password} onChange={event => setPassword(event.target.value)} required /><button type="button" onClick={() => setShowPassword(value => !value)} aria-label={showPassword ? 'پنهان کردن رمز عبور' : 'نمایش رمز عبور'} aria-pressed={showPassword}>{showPassword ? <EyeOff size={20} /> : <Eye size={20} />}</button></div>
+              <div className={styles.password}><input aria-label="رمز عبور" type={showPassword ? 'text' : 'password'} autoComplete="current-password" placeholder="••••••••" value={password} onChange={event => setPassword(event.target.value)} required /><button type="button" onClick={() => setShowPassword(value => !value)} aria-label={showPassword ? 'پنهان کردن رمز عبور' : 'نمایش رمز عبور'} aria-pressed={showPassword}>{showPassword ? <EyeOff size={18} /> : <Eye size={18} />}</button></div>
             </label>
-            <p className="login-session-note">نشست شما در این مرورگر ذخیره می‌شود. اعتبار ورود ۷ روز است و در صورت نیاز به‌طور خودکار تمدید می‌شود.</p>
-            <button className="login-recovery-link" type="button" onClick={() => { setError(''); setStep('phone'); }}>
-              رمز عبور را فراموش کرده‌اید؟
-            </button>
+            <div className={styles.session}>
+              <span>ورود تا ۷ روز معتبر است</span>
+              <button className={styles.link} type="button" onClick={() => { setError(''); setStep('phone'); }}>بازیابی رمز</button>
+            </div>
             {error && <div className="login-error" role="alert">{error}</div>}
-            <button className="primary login-button" disabled={busy || loading}>
-              {busy ? 'در حال ورود...' : 'ورود به پنل'}
+            <button className={styles.primary} disabled={busy || loading}>
+              {busy ? 'در حال ورود…' : 'ورود'}
             </button>
           </>}
 
@@ -164,10 +150,10 @@ export default function Login() {
               <input type="text" inputMode="tel" autoComplete="tel" dir="ltr" maxLength={11} value={phoneNumber} onChange={event => setPhoneNumber(toEnglishDigits(event.target.value).replace(/\D/g, '').slice(0, 11))} placeholder="0912…" required />
             </label>
             {error && <div className="login-error" role="alert">{error}</div>}
-            <button className="primary login-button" type="button" disabled={busy || !phoneNumber.trim()} onClick={requestOtp}>
+            <button className={styles.primary} type="button" disabled={busy || !phoneNumber.trim()} onClick={requestOtp}>
               {busy ? 'در حال ارسال کد...' : 'ارسال کد تایید'}
             </button>
-            <button className="login-recovery-link" type="button" onClick={backToLogin}>بازگشت به ورود</button>
+            <button className={styles.link} type="button" onClick={backToLogin}>بازگشت به ورود</button>
           </>}
 
           {step === 'reset' && <>
@@ -189,10 +175,10 @@ export default function Login() {
               <input type="password" autoComplete="new-password" minLength={6} value={passwordConfirmation} onChange={event => setPasswordConfirmation(event.target.value)} required />
             </label>
             {error && <div className="login-error" role="alert">{error}</div>}
-            <button className="primary login-button" disabled={busy || code.length !== 5}>
+            <button className={styles.primary} disabled={busy || code.length !== 5}>
               {busy ? 'در حال ذخیره رمز...' : 'ثبت رمز جدید'}
             </button>
-            <button className="login-recovery-link" type="button" onClick={() => { setError(''); setStep('phone'); }}>اصلاح شماره موبایل</button>
+            <button className={styles.link} type="button" onClick={() => { setError(''); setStep('phone'); }}>اصلاح شماره موبایل</button>
           </>}
 
           {step === 'done' && <>
@@ -201,12 +187,10 @@ export default function Login() {
               <h2>رمز عبور تغییر کرد</h2>
               <p>اکنون می‌توانید با رمز جدید وارد پنل مدیریت شوید.</p>
             </div>
-            <button className="primary login-button" type="button" onClick={backToLogin}>بازگشت به ورود</button>
+            <button className={styles.primary} type="button" onClick={backToLogin}>بازگشت به ورود</button>
           </>}
 
-          <p className="login-footer">دسترسی به این بخش ویژه مدیران مجاز کارنیکس است.</p>
         </form>
-      </section>
     </main>
   );
 }

@@ -1,15 +1,16 @@
 "use client";
 
 import Link from 'next/link';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Activity, ArrowLeft, CheckCircle2, FileText, Headphones, Package, RefreshCw, Send, ShoppingCart, Truck, Users, Warehouse, X } from 'lucide-react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Activity, ArrowLeft, CalendarDays, CircleDollarSign, RefreshCw, Send, ShoppingCart, Truck, Users, X } from 'lucide-react';
 import { api, unwrapData } from '@/lib/api';
 import { useToast } from './Toast';
 import { useConfirm } from './ConfirmProvider';
 import { useDialogFocus } from '@/hooks/useDialogFocus';
+import styles from './Dashboard.module.css';
 
 type Json = Record<string, unknown> | unknown[] | null;
-type OperationsOverview = { orders: any[]; tickets: any[]; carriers: any[] };
+type OperationsOverview = { orders: any[]; tickets: any[]; carriers: any[]; openTicketCount: number | null };
 
 function settleWithin<T>(request: Promise<T>, timeoutMs = 12000): Promise<T> {
   return new Promise<T>((resolve, reject) => {
@@ -43,23 +44,17 @@ const date = (value: unknown) => {
   return Number.isNaN(parsed.getTime()) ? '—' : parsed.toLocaleString('fa-IR', { dateStyle: 'short', timeStyle: 'short' });
 };
 
-function readValue(source: Json, ...keys: string[]): number {
-  if (!source || typeof source !== 'object' || Array.isArray(source)) return 0;
-  const record = source as Record<string, unknown>;
-  for (const key of keys) {
-    if (typeof record[key] === 'number' || typeof record[key] === 'string') return Number(record[key]) || 0;
-    const matched = Object.keys(record).find((name) => name.toLowerCase() === key.toLowerCase());
-    if (matched) return Number(record[matched]) || 0;
-  }
-  return 0;
-}
+const dashboardDate = new Intl.DateTimeFormat('fa-IR', { dateStyle: 'full', timeZone: 'UTC' });
+const chartDate = new Intl.DateTimeFormat('fa-IR', { day: 'numeric', month: 'short', timeZone: 'UTC' });
+const statusNames: Record<string, string> = {
+  pending: 'منتظر تأیید', processing: 'در حال پردازش', shipped: 'ارسال شده',
+  delivered: 'تحویل‌شده', cancelled: 'لغوشده', canceled: 'لغوشده', completed: 'تکمیل‌شده',
+};
 
-const quickActions = [
-  { href: '/admin/products', title: 'مدیریت محصولات', description: 'افزودن و ویرایش کالا', icon: Package },
-  { href: '/admin/orders', title: 'سفارش‌ها', description: 'پیگیری وضعیت خریدها', icon: ShoppingCart },
-  { href: '/admin/inventory', title: 'موجودی انبار', description: 'کنترل سطح موجودی', icon: Warehouse },
-  { href: '/admin/contents', title: 'محتوا و مقالات', description: 'انتشار محتوای جدید', icon: FileText },
-] as const;
+function metric(source: Json, key: string): number | null {
+  const value = get(source, key);
+  return value == null || value === '' || !Number.isFinite(Number(value)) ? null : Number(value);
+}
 
 export function Dashboard() {
   const { show } = useToast();
@@ -70,9 +65,8 @@ export function Dashboard() {
   const [warning, setWarning] = useState('');
   const [loading, setLoading] = useState(true);
   const [updatedAt, setUpdatedAt] = useState('—');
-  const [apiState, setApiState] = useState<'checking' | 'online' | 'partial' | 'offline'>('checking');
   const [operationsAvailable, setOperationsAvailable] = useState(false);
-  const [operations, setOperations] = useState<OperationsOverview>({ orders: [], tickets: [], carriers: [] });
+  const [operations, setOperations] = useState<OperationsOverview>({ orders: [], tickets: [], carriers: [], openTicketCount: null });
   const [carrierSelections, setCarrierSelections] = useState<Record<number, string>>({});
   const [invitingOrderId, setInvitingOrderId] = useState<number | null>(null);
   const [selectedTicket, setSelectedTicket] = useState<any>(null);
@@ -106,9 +100,9 @@ export function Dashboard() {
       ]);
       if (sequence !== loadSequence.current) return;
       const failures: string[] = [];
-      if (statsResult.status === 'fulfilled') setStats(statsResult.value as Json);
+      if (statsResult.status === 'fulfilled') setStats(unwrapData(statsResult.value) as Json);
       else { setStats(null); failures.push('آمار'); }
-      if (trendsResult.status === 'fulfilled') setTrends(trendsResult.value as Json);
+      if (trendsResult.status === 'fulfilled') setTrends(unwrapData(trendsResult.value) as Json);
       else { setTrends(null); failures.push('روند فروش'); }
       if (operationsResult.status === 'fulfilled') {
         setOperationsAvailable(true);
@@ -117,23 +111,22 @@ export function Dashboard() {
         const tickets = get(value, 'tickets');
         const carriers = get(value, 'carriers');
         setOperations({
+          openTicketCount: metric(value, 'openTicketCount'),
           orders: Array.isArray(orders) ? orders : [],
           tickets: Array.isArray(tickets) ? tickets : [],
           carriers: Array.isArray(carriers) ? carriers : [],
         });
       } else {
         setOperationsAvailable(false);
-        setOperations({ orders: [], tickets: [], carriers: [] });
+        setOperations({ orders: [], tickets: [], carriers: [], openTicketCount: null });
         failures.push('عملیات سفارش و پشتیبانی');
       }
       const successCount = 3 - failures.length;
-      setApiState(successCount === 3 ? 'online' : successCount > 0 ? 'partial' : 'offline');
       if (!successCount) setError('ارتباط با سرویس‌های داشبورد برقرار نشد.');
       else if (failures.length) setWarning(`بخش‌های ${failures.join('، ')} موقتاً دریافت نشدند؛ سایر بخش‌ها همچنان قابل استفاده‌اند.`);
     } catch (cause) {
       if (sequence !== loadSequence.current) return;
       setError(cause instanceof Error ? cause.message : 'خطا در ارتباط با API داشبورد');
-      setApiState('offline');
     } finally {
       if (sequence === loadSequence.current) {
         setLoading(false);
@@ -200,61 +193,95 @@ export function Dashboard() {
     return () => { loadSequence.current++; ticketSequence.current++; };
   }, [load]);
 
-  const cards = useMemo(() => [
-    { label: 'درآمد ماه جاری', value: readValue(stats, 'monthlyRevenue'), money: true, icon: Activity },
-    { label: 'کاربران', value: readValue(stats, 'totalUsers', 'usersCount'), icon: Users },
-    { label: 'سفارش امروز', value: readValue(stats, 'todayOrders', 'ordersToday'), icon: ShoppingCart },
-  ], [stats]);
-
-  const priorities = useMemo(() => {
-    const pendingOrders = stats === null ? null : readValue(stats, 'ordersPending');
-    const lowStock = stats === null ? null : readValue(stats, 'lowStockProducts', 'lowStockCount');
-    const openTickets = operationsAvailable ? operations.tickets.filter(ticket => get(ticket, 'status') !== 'closed').length : null;
-    return [
-      { label: 'سفارش منتظر اقدام', value: pendingOrders, href: '/admin/orders', icon: ShoppingCart, tone: 'lilac' },
-      { label: 'محصولات با موجودی ۰ تا ۵', value: lowStock, href: '/admin/inventory', icon: Warehouse, tone: 'peach' },
-      { label: 'تیکت باز در موارد اخیر', value: openTickets, href: '/admin/tickets', icon: Headphones, tone: 'mint' },
-    ];
-  }, [stats, operations.tickets, operationsAvailable]);
+  const todayRevenue = metric(stats, 'todayRevenue');
+  const yesterdayRevenue = metric(stats, 'yesterdayRevenue');
+  const growth = todayRevenue !== null && yesterdayRevenue !== null && yesterdayRevenue > 0
+    ? ((todayRevenue - yesterdayRevenue) / yesterdayRevenue) * 100 : null;
+  const cards = [
+    { label: 'فروش امروز', value: todayRevenue, currency: true, icon: CircleDollarSign,
+      detail: growth === null ? 'پرداخت‌های موفق امروز' : growth.toLocaleString('fa-IR', { maximumFractionDigits: 1, signDisplay: 'exceptZero' }) + '٪ نسبت به دیروز' },
+    { label: 'فروش ماه جاری', value: metric(stats, 'monthlyRevenue'), currency: true, icon: Activity, detail: 'ماه میلادی جاری' },
+    { label: 'سفارش امروز', value: metric(stats, 'ordersToday') ?? metric(stats, 'todayOrders'), currency: false, icon: ShoppingCart },
+    { label: 'کل کاربران', value: metric(stats, 'totalUsers'), currency: false, icon: Users },
+  ];
+  const outOfStock = metric(stats, 'outOfStockCount');
+  const limitedStock = metric(stats, 'limitedStockCount');
+  const stockRows = outOfStock !== null && limitedStock !== null ? [
+    { label: 'قطعات ناموجود', value: outOfStock, href: '/admin/inventory', tone: 'red' },
+    { label: 'موجودی ۱ تا ۵ عدد', value: limitedStock, href: '/admin/inventory', tone: 'amber' },
+  ] : [{ label: 'موجودی ۰ تا ۵ عدد', value: metric(stats, 'lowStockCount'), href: '/admin/inventory', tone: 'amber' }];
+  const priorities = [
+    { label: 'سفارش منتظر اقدام', value: metric(stats, 'ordersPending'), href: '/admin/orders', tone: 'amber' },
+    ...stockRows,
+    { label: operations.openTicketCount === null ? 'تیکت باز در موارد اخیر' : 'تیکت باز',
+      value: operations.openTicketCount ?? (operationsAvailable ? operations.tickets.filter(ticket => get(ticket, 'status') === 'open').length : null),
+      href: '/admin/tickets', tone: 'blue' },
+  ];
 
   return (
-    <div className="page">
-      <div className="page-head">
-        <div><div className="eyebrow">نمای کلی</div><h1>داشبورد مدیریتی</h1><p>خلاصهٔ شاخص‌ها و کارهای روزانهٔ فروشگاه Carnix.</p></div>
-        <button className="ghost" type="button" onClick={() => void load()} disabled={loading}><RefreshCw size={15} className={loading ? 'spin' : ''} /> بروزرسانی</button>
-      </div>
+    <div className={styles.dashboard}>
+      <header className={styles.summaryBar}>
+        <h1 className={styles.srOnly}>داشبورد مدیریتی</h1>
+        <span><CalendarDays size={18} aria-hidden="true" />{dashboardDate.format(new Date())}</span>
+        <button type="button" className={styles.refresh} onClick={() => void load()} disabled={loading}>
+          <RefreshCw size={15} aria-hidden="true" />{loading ? 'در حال دریافت…' : 'به‌روزرسانی · ' + updatedAt}
+        </button>
+      </header>
       {error ? <div className="error-state card"><b>داشبورد در دسترس نیست</b><span>{error}</span><button className="primary" type="button" onClick={() => void load()}>تلاش دوباره</button></div> : loading ? <DashboardSkeleton /> : <>
         {warning && <div className="dashboard-warning" role="status">{warning}</div>}
-        <section className="priority-board card" aria-labelledby="priority-title">
-          <header><div><span className="priority-icon"><Activity size={18} /></span><span><b id="priority-title">کارهای امروز</b><small>مهم‌ترین مواردی که به اقدام مدیر نیاز دارند</small></span></div><span className="priority-summary">{priorities.some(item => item.value === null) ? 'بخشی از داده‌ها در دسترس نیست' : 'برای مشاهده جزئیات انتخاب کنید'}</span></header>
-          <div className="priority-grid">{priorities.map(({ label, value, href, icon: Icon, tone }) => <Link href={href} className="priority-item" data-tone={tone} key={label}><i><Icon size={18} /></i><span><small>{label}</small><strong className="admin-numeric-value">{value === null ? 'در دسترس نیست' : value.toLocaleString('fa-IR')}</strong></span>{value === 0 ? <CheckCircle2 className="priority-done" size={18} /> : <ArrowLeft size={17} />}</Link>)}</div>
-        </section>
-        <div className="stats-grid">{cards.map(({ label, value, money, icon: Icon }) => <div className="stat-card" key={label}><span>{label}</span><strong className="admin-numeric-value">{stats === null ? 'در دسترس نیست' : value.toLocaleString('fa-IR')}{money && stats !== null && <small> ریال</small>}</strong><i><Icon size={17} /></i></div>)}</div>
-        <div className="quick-card card"><header><div><b>دسترسی سریع</b><span>کارهای پرتکرار را از همین‌جا شروع کنید.</span></div></header><div className="quick-actions">{quickActions.map(({ href, title, description, icon: Icon }) => <Link className="quick-action" href={href} key={href}><Icon size={20} /><span><strong>{title}</strong><small>{description}</small></span><ArrowLeft size={15} /></Link>)}</div></div>
-        <section className="operations-overview" aria-label="عملیات روزانه">
-          <article className="card operations-card">
-            <header><div><ShoppingCart size={20} /><span><b>سفارش‌های اخیر</b><small>۵ سفارش تازه‌تر · اقلام اضافه خلاصه شده‌اند</small></span></div><Link href="/admin/orders">مدیریت همه <ArrowLeft size={15} /></Link></header>
-            <div className="operations-list">{operations.orders.length ? operations.orders.map(order => {
-              const orderId = Number(get(order, 'orderId'));
-              const rawItems = get(order, 'items');
-              const items = Array.isArray(rawItems) ? rawItems : [];
-              const shipment = get(order, 'shipment');
-              return <section className="operation-row order-operation" key={orderId}>
-                <div className="operation-title"><span><b>سفارش {get(order, 'orderNumber') || orderId}</b><small>{customerLabel(order)} · {date(get(order, 'createdAt'))}</small></span><strong>{money(get(order, 'grandTotal'))} ریال</strong></div>
-                <div className="order-items-preview">
-                  {items.slice(0, 3).map((item: any) => <span key={get(item, 'orderItemId')} title={get(item, 'productName')}><Package size={14} />{get(item, 'productName') || `محصول ${get(item, 'productId')}`} <b>× {get(item, 'quantity')}</b></span>)}
-                  {items.length > 3 && <span className="order-items-more">+ { (items.length - 3).toLocaleString('fa-IR') } قلم دیگر</span>}
-                </div>
-                {shipment ? <div className="carrier-line"><Truck size={16} /><select aria-label={`انتخاب پیک سفارش ${orderId}`} disabled={invitingOrderId !== null} value={carrierSelections[orderId] ?? get(shipment, 'shippingCarrierId') ?? ''} onChange={event => setCarrierSelections(current => ({ ...current, [orderId]: event.target.value }))}><option value="">انتخاب پیک</option>{operations.carriers.map(carrier => <option disabled={!get(carrier, 'isAvailable')} key={get(carrier, 'shippingCarrierId')} value={get(carrier, 'shippingCarrierId')}>{get(carrier, 'name')}{!get(carrier, 'isAvailable') ? ' (غیرفعال)' : ''}</option>)}</select><button type="button" disabled={!carrierSelections[orderId] || invitingOrderId !== null} onClick={() => void inviteCarrier(orderId)}>{invitingOrderId === orderId ? 'در حال ارسال…' : 'ارسال دعوت'}</button><Link className="table-button" href={`/admin/orders?orderId=${orderId}`}>مدیریت سفارش</Link></div> : <div className="carrier-not-ready"><Truck size={15} /><span>برای این سفارش هنوز محموله‌ای ثبت نشده است.</span><Link className="table-button" href={`/admin/orders?orderId=${orderId}`}>بررسی سفارش</Link></div>}
-              </section>;
-            }) : <p className="operations-empty">{operationsAvailable ? 'سفارش جدیدی وجود ندارد.' : 'دریافت سفارش‌ها انجام نشد.'}</p>}</div>
+        <div className={styles.metrics}>{cards.map(({ label, value, currency, icon: Icon, detail }) =>
+          <article className={styles.metric} key={label}>
+            <header><span>{label}</span><i><Icon size={18} aria-hidden="true" /></i></header>
+            <div className={styles.value}>{money(value)}{currency && value !== null && <small> ریال</small>}</div>
+            {detail && <small>{detail}</small>}
           </article>
-          <article className="card operations-card">
-            <header><div><Headphones size={20} /><span><b>تیکت‌های پشتیبانی</b><small>صف پاسخ‌گویی و پیگیری</small></span></div></header>
-            <div className="operations-list">{operations.tickets.length ? operations.tickets.map(ticket => <button type="button" className="operation-row ticket-operation" key={get(ticket, 'customerTicketId')} onClick={() => void openTicket(Number(get(ticket, 'customerTicketId')))}><span><b>{get(ticket, 'subject')}</b><small>{customerLabel(ticket)} · {date(get(ticket, 'updatedAt') || get(ticket, 'createdAt'))}</small></span><i data-status={get(ticket, 'status')}>{get(ticket, 'status') === 'answered' ? 'پاسخ داده‌شده' : get(ticket, 'status') === 'closed' ? 'بسته' : 'باز'}</i></button>) : <p className="operations-empty">{operationsAvailable ? 'تیکتی در موارد اخیر وجود ندارد.' : 'دریافت تیکت‌ها انجام نشد.'}</p>}</div>
-          </article>
+        )}</div>
+        <div className={styles.center}>
+          <Trend data={trends} />
+          <section className={styles.panel} aria-labelledby="dashboard-priorities">
+            <header className={styles.panelHead}><h2 id="dashboard-priorities">نیازمند رسیدگی</h2></header>
+            <div className={styles.priorities}>{priorities.map(({ label, value, href, tone }) =>
+              <Link href={href} key={label}><span>{label}</span><b data-tone={tone}>{money(value)}</b></Link>
+            )}</div>
+            {!!operations.tickets.length && <details className={styles.recentTickets}>
+              <summary>تیکت‌های اخیر</summary>
+              {operations.tickets.map(ticket => <button key={get(ticket, 'customerTicketId')} type="button" onClick={() => void openTicket(Number(get(ticket, 'customerTicketId')))}>{get(ticket, 'subject')}</button>)}
+            </details>}
+          </section>
+        </div>
+        <section className={styles.panel} aria-labelledby="dashboard-orders">
+          <header className={styles.panelHead}><h2 id="dashboard-orders">سفارش‌های اخیر</h2><Link href="/admin/orders">همه سفارش‌ها <ArrowLeft size={15} aria-hidden="true" /></Link></header>
+          {operations.orders.length ? <div className={styles.orderScroll}>
+            <table className={styles.orderTable}>
+              <thead><tr>{['شماره', 'مشتری', 'اقلام', 'مبلغ (ریال)', 'وضعیت', 'زمان'].map(label => <th key={label} scope="col">{label}</th>)}</tr></thead>
+              <tbody>{operations.orders.map(order => {
+                const orderId = Number(get(order, 'orderId'));
+                const rawItems = get(order, 'items');
+                const items = Array.isArray(rawItems) ? rawItems : [];
+                const shipment = get(order, 'shipment');
+                const status = String(get(order, 'status') ?? '');
+                const statusTitle = get(order, 'statusTitle') || statusNames[status.toLowerCase()] || status || '—';
+                return <tr key={orderId}>
+                  <td data-label="شماره"><Link href={'/admin/orders?orderId=' + orderId}>#{get(order, 'orderNumber') || orderId}</Link></td>
+                  <td data-label="مشتری">{customerLabel(order)}</td>
+                  <td data-label="اقلام"><ul className={styles.items}>{items.slice(0, 3).map(item => <li key={get(item, 'orderItemId')}>{get(item, 'productName') || 'محصول ' + get(item, 'productId')} × {money(get(item, 'quantity'))}</li>)}</ul>{items.length > 3 && <small>{money(items.length - 3)} قلم دیگر</small>}</td>
+                  <td data-label="مبلغ (ریال)">{money(get(order, 'grandTotal'))}</td>
+                  <td data-label="وضعیت"><span className={styles.status} data-status={status.toLowerCase()}>{statusTitle}</span></td>
+                  <td data-label="زمان">{date(get(order, 'createdAt'))}
+                    {shipment && operations.carriers.some(carrier => get(carrier, 'isAvailable')) && <details className={styles.carrier}>
+                      <summary>دعوت پیک</summary>
+                      <select aria-label={'پیک سفارش ' + orderId} disabled={invitingOrderId !== null} value={carrierSelections[orderId] ?? ''} onChange={event => setCarrierSelections(current => ({ ...current, [orderId]: event.target.value }))}>
+                        <option value="">انتخاب پیک</option>
+                        {operations.carriers.filter(carrier => get(carrier, 'isAvailable')).map(carrier => <option key={get(carrier, 'shippingCarrierId')} value={get(carrier, 'shippingCarrierId')}>{get(carrier, 'name')}</option>)}
+                      </select>
+                      <button type="button" disabled={!carrierSelections[orderId] || invitingOrderId !== null} onClick={() => void inviteCarrier(orderId)}><Truck size={15} aria-hidden="true" />ارسال دعوت</button>
+                    </details>}
+                  </td>
+                </tr>;
+              })}</tbody>
+            </table>
+          </div> : <p className={styles.empty}>{operationsAvailable ? 'سفارش جدیدی وجود ندارد.' : 'دریافت سفارش‌ها انجام نشد.'}</p>}
         </section>
-        <div className="dash-grid"><div className="card trend-card"><header><div><b>روند ۳۰ روزه</b><span>تغییرات فروش در ماه گذشته</span></div></header><Trend data={trends} /></div><div className="card api-health"><h3>وضعیت دریافت اطلاعات</h3><div><span>سرویس‌های داشبورد</span><b className={apiState === 'online' ? 'good' : apiState === 'partial' ? 'warning' : apiState === 'offline' ? 'bad' : ''}>{apiState === 'online' ? 'همه بخش‌ها دریافت شدند' : apiState === 'partial' ? 'دریافت بخشی از اطلاعات ناموفق بود' : apiState === 'offline' ? 'خطا در دریافت اطلاعات' : 'در حال بررسی'}</b></div><div><span>آخرین بروزرسانی</span><b>{updatedAt}</b></div></div></div>
         {selectedTicket && <div className="drawer-layer" role="presentation" onMouseDown={() => { void closeTicket(); }}><aside ref={ticketDialogRef} tabIndex={-1} className="drawer ticket-drawer" role="dialog" aria-modal="true" aria-labelledby="admin-ticket-title" onMouseDown={event => event.stopPropagation()}><header><div><b id="admin-ticket-title">{get(selectedTicket, 'subject')}</b><span>تیکت #{get(selectedTicket, 'customerTicketId')} · {customerLabel(selectedTicket)}</span></div><button type="button" aria-label="بستن" disabled={ticketBusy} onClick={() => { void closeTicket(); }}><X size={18} /></button></header><div className="ticket-drawer-content"><div className="ticket-toolbar"><select aria-label="وضعیت تیکت" value={get(selectedTicket, 'status')} disabled={ticketBusy} onChange={event => void changeTicketStatus(event.target.value as 'open' | 'answered' | 'closed')}><option value="open">باز</option><option value="answered">پاسخ داده‌شده</option><option value="closed">بسته</option></select></div><div className="ticket-conversation"><article data-support="false"><b>کاربر</b><time>{date(get(selectedTicket, 'createdAt'))}</time><p>{get(selectedTicket, 'message')}</p></article>{(get(selectedTicket, 'replies') || []).map((reply: any) => <article key={get(reply, 'customerTicketReplyId')} data-support={String(Boolean(get(reply, 'isFromSupport')))}><b>{get(reply, 'isFromSupport') ? 'پشتیبانی' : 'کاربر'}</b><time>{date(get(reply, 'createdAt'))}</time><p>{get(reply, 'body')}</p></article>)}</div>{get(selectedTicket, 'status') !== 'closed' && <div className="ticket-reply"><textarea rows={5} value={ticketReply} disabled={ticketBusy} onChange={event => setTicketReply(event.target.value)} placeholder="پاسخ پشتیبانی را بنویسید…"/><button className="primary" type="button" disabled={!ticketReply.trim() || ticketBusy} onClick={() => void sendTicketReply()}><Send size={16} />ارسال پاسخ</button></div>}</div></aside></div>}
       </>}
     </div>
@@ -262,20 +289,48 @@ export function Dashboard() {
 }
 
 function DashboardSkeleton() {
-  return <div className="dashboard-skeleton" aria-label="در حال دریافت اطلاعات داشبورد" aria-busy="true">
-    <div className="skeleton-priority skeleton-shimmer" />
-    <div className="skeleton-stats">{Array.from({ length: 3 }, (_, index) => <div className="skeleton-shimmer" key={index} />)}</div>
-    <div className="skeleton-panels"><div className="skeleton-shimmer" /><div className="skeleton-shimmer" /></div>
+  return <div className={styles.loading} aria-label="در حال دریافت اطلاعات داشبورد" aria-busy="true">
+    <div className={styles.metrics}>{Array.from({ length: 4 }, (_, index) => <div className={styles.metric + ' skeleton-shimmer'} key={index} />)}</div>
+    <div className={styles.center}><div className={styles.panel + ' skeleton-shimmer'} /><div className={styles.panel + ' skeleton-shimmer'} /></div>
   </div>;
 }
 
+const periods = [7, 14, 30] as const;
+
 function Trend({ data }: { data: Json }) {
-  const source = data && typeof data === 'object' && !Array.isArray(data) ? data as Record<string, unknown> : null;
-  const raw = Array.isArray(data) ? data : source?.salesTrend || source?.orderTrend || source?.dailySales || source?.data;
-  const values = Array.isArray(raw) ? raw.slice(-30).map((item) => typeof item === 'number' ? item : Number((item as Record<string, unknown>)?.value ?? (item as Record<string, unknown>)?.amount ?? (item as Record<string, unknown>)?.sales ?? (item as Record<string, unknown>)?.total ?? (item as Record<string, unknown>)?.count ?? 0)) : [];
-  if (!values.length) return <div className="empty-state">هنوز داده‌ای برای نمایش روند وجود ندارد.</div>;
-  const max = Math.max(...values, 1), width = 720, height = 220;
-  const path = values.map((value, index) => `${index ? 'L' : 'M'} ${(index / Math.max(values.length - 1, 1)) * width} ${height - (value / max) * (height - 30) - 15}`).join(' ');
-  return <div className="trend"><svg viewBox={`0 0 ${width} ${height}`} preserveAspectRatio="none" role="img" aria-label="نمودار روند ۳۰ روزه"><path d={path} /></svg><div className="trend-labels"><span>۳۰ روز قبل</span><span>امروز</span></div></div>;
+  const [period, setPeriod] = useState<(typeof periods)[number]>(30);
+  const raw = get(data, 'salesTrend');
+  const points = Array.isArray(raw) ? raw.flatMap(point => {
+    const day = new Date(String(get(point, 'date') ?? ''));
+    const value = metric(point, 'value');
+    return value !== null && Number.isFinite(day.getTime()) ? [{ day, value }] : [];
+  }).sort((a, b) => a.day.getTime() - b.day.getTime()).slice(-period) : [];
+  const values = points.map(point => point.value);
+  const width = 720;
+  const height = 170;
+  const max = Math.max(1, ...values);
+  const min = Math.min(0, ...values);
+  const coords = values.map((value, index) => [
+    points.length === 1 ? width / 2 : 4 + index / (points.length - 1) * (width - 8),
+    6 + (max - value) / (max - min) * (height - 12),
+  ]);
+  const line = coords.map(([x, y], index) => [index ? 'L' : 'M', x, y].join(' ')).join(' ');
+  const tickCount = Math.min(points.length, period === 7 ? 3 : 5);
+  const ticks = Array.from({ length: tickCount }, (_, index) => points[Math.round(index * (points.length - 1) / Math.max(1, tickCount - 1))]);
+  return <section className={styles.panel + ' ' + styles.trend} aria-labelledby="dashboard-trend-title">
+    <header className={styles.panelHead}>
+      <h2 id="dashboard-trend-title">روند فروش</h2>
+      <div className={styles.periods} role="group" aria-label="بازهٔ نمودار">
+        {periods.map(days => <button type="button" key={days} aria-pressed={period === days} onClick={() => setPeriod(days)}>{money(days)} روز</button>)}
+      </div>
+    </header>
+    {points.length ? <>
+      <div className={styles.trendSummary} aria-live="polite"><b>{money(values.reduce((sum, value) => sum + value, 0))}</b> ریال <small>مجموع مبلغ سفارش‌ها</small></div>
+      <svg className={styles.chart} viewBox={'0 0 ' + width + ' ' + height} preserveAspectRatio="none" role="img" aria-label={'نمودار مبلغ سفارش‌ها در ' + money(period) + ' روز'}>
+        {[0.25, 0.5, 0.75, 1].map(fraction => <line key={fraction} x1={0} x2={width} y1={height * fraction - 1} y2={height * fraction - 1} />)}
+        {coords.length > 1 ? <><path className={styles.chartFill} d={[line, 'L', coords[coords.length - 1][0], height, 'L', coords[0][0], height, 'Z'].join(' ')} /><path className={styles.chartLine} d={line} /></> : <circle cx={coords[0][0]} cy={coords[0][1]} r="4" />}
+      </svg>
+      <div className={styles.chartLabels} dir="ltr">{ticks.map(point => <span key={point.day.toISOString()} dir="rtl">{chartDate.format(point.day)}</span>)}</div>
+    </> : <p className={styles.empty}>{data === null ? 'دریافت روند فروش انجام نشد.' : 'هنوز داده‌ای برای نمایش روند وجود ندارد.'}</p>}
+  </section>;
 }
-// Test

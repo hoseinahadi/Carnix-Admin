@@ -19,10 +19,10 @@ const items = [
 export function CatalogWorkspace({ section }: { section: CatalogSection }) {
   const [brandView, setBrandView] = useState<'manage' | 'assign'>('manage');
   return <>
-    <nav className="catalog-workspace-nav" aria-label="مرکز کاتالوگ">
+    {section !== "products" && <nav className="catalog-workspace-nav" aria-label="مرکز کاتالوگ">
       <div><span><Boxes aria-hidden="true"/></span><section><b>کاتالوگ</b><small>بخش‌های اصلی</small></section></div>
       <div className="catalog-workspace-links">{items.map(({ key, label, hint, icon: Icon }) => <Link key={key} href={`/admin/${key}`} className={section === key ? 'active' : ''} aria-current={section === key ? 'page' : undefined}><Icon/><span><b>{label}</b><small>{hint}</small></span></Link>)}</div>
-    </nav>
+    </nav>}
     {section === 'brands' && <nav className={styles.brandViewSwitch} aria-label="ابزارهای مدیریت برند">
       <button type="button" className={brandView === 'manage' ? styles.activeBrandView : ''} aria-pressed={brandView === 'manage'} onClick={() => setBrandView('manage')}>فهرست و اطلاعات برندها</button>
       <button type="button" className={brandView === 'assign' ? styles.activeBrandView : ''} aria-pressed={brandView === 'assign'} onClick={() => setBrandView('assign')}>تخصیص محصولات به برند</button>

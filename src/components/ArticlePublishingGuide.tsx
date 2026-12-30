@@ -1,4 +1,4 @@
-type ContentType = { id: number; name: string };
+type ContentType = { id: number; name: string; description?: string | null };
 type ArticleTemplate = { id: number; contentTypeId: number; name: string };
 
 export function ArticlePublishingGuide({ types, templates, optionsError, optionsLoading, onRetry }: {
@@ -48,12 +48,12 @@ export function ArticlePublishingGuide({ types, templates, optionsError, options
           <ul>
             {types.map(type => {
               const available = templates.filter(template => template.contentTypeId === type.id);
-              const fallbackLabel = type.id === 1 ? 'تخصصی قطعات' : type.id === 2 ? 'بررسی قطعات' : null;
               return <li key={type.id}>
                 <strong>{type.name} · نوع {type.id.toLocaleString('fa-IR')}</strong>
-                <p>{fallbackLabel ? `نام فیلتر مجله در صورت خالی‌بودن دسته‌بندی: «${fallbackLabel}».` : 'در صورت خالی‌بودن دسته‌بندی، مقاله در فیلتر اختصاصی همین نوع قرار می‌گیرد.'}</p>
+                <p>{type.description?.trim() || 'برای این نوع، توضیح کاربردی در تنظیمات محتوا ثبت نشده است.'}</p>
+                <p>این انتخاب، نوع مقاله را در پنل مشخص می‌کند و قالب‌های قابل انتخاب را به همین نوع محدود می‌کند. اگر دسته‌بندی مجله خالی باشد، نوع برای گروه‌بندی مقاله در مجله استفاده می‌شود.</p>
                 {available.length ? <ul>{available.map(template => (
-                  <li key={template.id}><strong>{template.name}</strong> · با چیدمان مشترک مجله نمایش داده می‌شود.</li>
+                  <li key={template.id}><strong>{template.name}</strong> · این قالب همراه مقاله ذخیره می‌شود؛ در نسخهٔ فعلی صفحهٔ عمومی، همهٔ قالب‌ها چیدمان مشترک دارند و انتخابشان ظاهر صفحه را عوض نمی‌کند.</li>
                 ))}</ul> : <p>برای این نوع، قالبی در فهرست ویرایشگر موجود نیست.</p>}
               </li>;
             })}

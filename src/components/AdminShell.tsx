@@ -86,28 +86,20 @@ const icons: Record<string, LucideIcon> = {
   'diagnostic-ai': Sparkles,
 };
 
-const workspaceSections: Record<string, string[]> = {
-  products: ['products', 'categories', 'brands', 'features', 'featureOptions', 'featureValues', 'categoryFeatures', 'skus', 'images', 'media', 'videos', 'views360', 'warranties', 'productTools', 'tags'],
-  orders: ['orders', 'carrierAssignments', 'tickets', 'orderStatuses', 'carts'],
-  productDiscounts: ['productDiscounts', 'bundles'],
-  inventory: ['inventory', 'warehouses'],
-  roles: ['roles', 'permissions'],
-  contents: ['contents', 'reviews', 'site-pages', 'faqs'],
+const sectionHref = (key: string) => `/admin/${key}`;
+
+type NavGroup = {
+  title: string;
+  icon: string;
+  items: readonly (readonly [string, string])[];
 };
 
-const customCommands = [
-  { key: 'productTools', label: 'ابزار محصول', group: 'کاتالوگ' },
-  { key: 'carrierAssignments', label: 'پیگیری پیک', group: 'فروش، ارسال و پشتیبانی' },
-  { key: 'site-pages', label: 'صفحه‌های ثابت', group: 'محتوا و سایت' },
-  { key: 'faqs', label: 'پرسش‌های متداول', group: 'محتوا و سایت' },
-] as const;
-
-const sectionMatches = (path: string, key: string) => {
-  const section = path.split('/').filter(Boolean)[1];
-  return section === key || (workspaceSections[key]?.includes(section) ?? false);
-};
-
-type NavGroup = (typeof navGroups)[number];
+function Brand({ onClick }: { onClick?: () => void }) {
+  return <Link href="/admin/dashboard" className={styles.brand} onClick={onClick} aria-label="داشبورد Carnix">
+    <span className={styles.brandMark}><img src="/carnix-login-mark.png" alt="" width={20} height={20} /></span>
+    <strong className={styles.brandCopy} lang="en" dir="ltr">Carnix</strong>
+  </Link>;
+}
 
 export function AdminShell({ children }: { children: React.ReactNode }) {
   return <AdminUnsavedChangesProvider><AdminShellFrame>{children}</AdminShellFrame></AdminUnsavedChangesProvider>;
@@ -115,6 +107,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
 
 function AdminShellFrame({ children }: { children: React.ReactNode }) {
   const path = usePathname();
+  const section = path.split('/').filter(Boolean)[1];
   const router = useRouter();
   const confirmNavigation = useAdminNavigationConfirmation();
   const { user, logout } = useAuth();
@@ -137,7 +130,7 @@ function AdminShellFrame({ children }: { children: React.ReactNode }) {
     const secondary = Object.values(resources)
       .filter(resource => !known.has(resource.key))
       .map(resource => ({ key: resource.key, label: resource.title, group: resource.group || 'ابزارهای مرتبط' }));
-    return [...primary, ...secondary, ...customCommands];
+    return [...primary, ...secondary];
   }, []);
   const commandResults = useMemo(() => {
     const needle = commandQuery.trim().toLocaleLowerCase('fa');
@@ -221,7 +214,7 @@ function AdminShellFrame({ children }: { children: React.ReactNode }) {
   };
 
   const goToSection = async (key: string) => {
-    const href = key === 'dashboard' ? '/admin/dashboard' : key === 'api-center' ? '/admin/api-center' : `/admin/${key}`;
+    const href = sectionHref(key);
     if (!(await confirmNavigation())) return;
     setCommandOpen(false);
     setMobileOpen(false);
@@ -245,25 +238,35 @@ function AdminShellFrame({ children }: { children: React.ReactNode }) {
     });
   };
 
-  const groups = useMemo(() => {
+  const groups = useMemo<readonly NavGroup[]>(() => {
     const needle = query.trim().toLocaleLowerCase();
     if (!needle) return navGroups;
     const items = commandItems
-      .filter((item) => `${item.label} ${item.group} ${item.key}`.toLocaleLowerCase().includes(needle))
-      .map((item) => [item.key, item.label] as const);
-    return items.length ? [{ title: 'نتایج جست‌وجو', items }] : [];
+      .filter(item => `${item.label} ${item.group} ${item.key}`.toLocaleLowerCase().includes(needle))
+      .map(item => [item.key, item.label] as const);
+    return items.length ? [{ title: 'نتایج جست‌وجو', icon: 'search', items }] : [];
   }, [commandItems, query]);
 
-  const currentLabel = useMemo(() => {
-    const section = path.split('/').filter(Boolean)[1];
-    const directMatch = commandItems.find(item => item.key === section);
-    if (directMatch) return directMatch.label;
-    for (const group of navGroups as readonly NavGroup[]) {
-      const item = group.items.find(([key]) => sectionMatches(path, key));
-      if (item) return item[1];
-    }
-    return 'داشبورد مدیریتی';
-  }, [commandItems, path]);
+  const currentLabel = commandItems.find(item => item.key === section)?.label ?? 'نمای کلی';
+
+  useEffect(() => {
+    const active = navGroups.find(group => group.items.some(([key]) => key === section));
+    if (active) setCollapsedGroups(state => state[active.title] ? { ...state, [active.title]: false } : state);
+  }, [section]);
+
+  const toggleSidebar = () => {
+    const expanded = !sidebarExpanded;
+    setSidebarExpanded(expanded);
+    if (!expanded) setQuery('');
+    window.localStorage.setItem('carnix-admin-sidebar', expanded ? 'expanded' : 'collapsed');
+  };
+
+  const toggleGroup = (title: string, collapsed: boolean) => {
+    if (!sidebarExpanded && !mobileOpen) toggleSidebar();
+    const next = { ...collapsedGroups, [title]: sidebarExpanded || mobileOpen ? !collapsed : false };
+    setCollapsedGroups(next);
+    window.localStorage.setItem('carnix-admin-nav-collapsed', JSON.stringify(next));
+  };
 
   const closeMobile = () => setMobileOpen(false);
   const initials = String(user?.name || user?.firstName || user?.userName || 'مدیر').trim().slice(0, 1);
@@ -276,39 +279,45 @@ function AdminShellFrame({ children }: { children: React.ReactNode }) {
 
       <aside id="admin-sidebar" ref={mobilePanelRef} onKeyDown={event => { if (mobileOpen) trapFocus(event, mobilePanelRef.current); }} className={`${styles.sidebar} ${mobileOpen ? styles.mobileOpen : ''}`} aria-label="ناوبری مدیریت">
         <div className={styles.brandRow}>
-          <Link href="/admin/dashboard" className={styles.brand} onClick={closeMobile} aria-label="داشبورد Carnix">
-            <span className={styles.brandMark}>C</span>
-            <span className={styles.brandCopy}><strong>Carnix</strong><small>Admin workspace</small></span>
-          </Link>
-          <button ref={mobileCloseButtonRef} className={styles.sidebarAction} onClick={() => setMobileOpen(false)} aria-label="بستن منو"><X size={18} /></button>
+          <Brand onClick={closeMobile} />
+          <button type="button" className={`${styles.iconButton} ${styles.desktopToggle}`} aria-controls="admin-sidebar" aria-expanded={sidebarExpanded} onClick={toggleSidebar} aria-label={sidebarExpanded ? 'جمع کردن منو' : 'باز کردن منو'}>
+            {sidebarExpanded ? <PanelLeftClose size={17} /> : <PanelLeftOpen size={19} />}
+          </button>
+          <button ref={mobileCloseButtonRef} className={styles.sidebarAction} type="button" onClick={closeMobile} aria-label="بستن منو"><X size={18} /></button>
         </div>
 
-        <div className={styles.sidebarSearch}>
-          <Search size={16} aria-hidden="true" />
-          <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="جست‌وجوی بخش‌ها" aria-label="جست‌وجوی منوی مدیریت" />
-          {query && <button onClick={() => setQuery('')} aria-label="پاک کردن جست‌وجو"><X size={14} /></button>}
-        </div>
-
-        <nav className={styles.nav}>
+        <nav className={styles.nav} aria-label="بخش‌های پنل">
           {groups.length === 0 && <p className={styles.navEmpty} role="status">بخشی با این عبارت پیدا نشد.</p>}
-          {groups.map((group) => {
-            const containsCurrentPage = group.items.some(([key]) => sectionMatches(path, key));
-            const isCollapsed = !query && (collapsedGroups[group.title] ?? !containsCurrentPage);
-            return (
-              <section className={styles.navGroup} key={group.title}>
-                <button className={styles.groupTitle} onClick={() => { if (!sidebarExpanded && !mobileOpen) { setSidebarExpanded(true); window.localStorage.setItem('carnix-admin-sidebar', 'expanded'); } setCollapsedGroups((state) => { const next = { ...state, [group.title]: sidebarExpanded || mobileOpen ? !isCollapsed : false }; window.localStorage.setItem('carnix-admin-nav-collapsed', JSON.stringify(next)); return next; }); }} aria-expanded={!isCollapsed}>
-                  <span>{group.title}</span><ChevronDown size={14} className={isCollapsed ? styles.chevronCollapsed : ''} />
-                </button>
-                {!isCollapsed && group.items.map(([key, label]) => {
-                  const href = key === 'dashboard' ? '/admin/dashboard' : key === 'api-center' ? '/admin/api-center' : `/admin/${key}`;
-                  const active = sectionMatches(path, key);
-                  const Icon = icons[key] || Package;
-                  return <Link href={href} key={key} onClick={closeMobile} className={`${styles.navLink} ${active ? styles.active : ''}`} aria-current={active ? 'page' : undefined} title={!sidebarExpanded ? label : undefined}><Icon size={18} strokeWidth={active ? 2.3 : 1.8} /><span>{label}</span><ChevronLeft size={14} className={styles.linkArrow} /></Link>;
-                })}
-              </section>
-            );
+          {groups.map(group => {
+            const containsCurrentPage = group.items.some(([key]) => key === section);
+            const collapsed = !query.trim() && (collapsedGroups[group.title] ?? !containsCurrentPage);
+            const Icon = icons[group.icon] ?? Search;
+            const direct = group.icon === 'dashboard';
+            return <section className={styles.navGroup} key={group.title}>
+              {direct ? <Link href={sectionHref('dashboard')} title={group.title} onClick={closeMobile}
+                className={`${styles.groupTitle} ${containsCurrentPage ? styles.active : ''}`} aria-current={containsCurrentPage ? 'page' : undefined}>
+                <Icon size={18} aria-hidden="true" /><span>{group.title}</span>
+              </Link> : <>
+                {!query.trim() && <button className={`${styles.groupTitle} ${containsCurrentPage ? styles.active : ''}`} title={group.title} type="button" onClick={() => toggleGroup(group.title, collapsed)} aria-expanded={!collapsed && (sidebarExpanded || mobileOpen)}>
+                  <Icon size={18} aria-hidden="true" /><span>{group.title}</span><ChevronDown size={15} className={`${styles.groupArrow} ${collapsed ? styles.chevronCollapsed : ''}`} />
+                </button>}
+                {!collapsed && <div className={styles.navChildren}>{group.items.map(([key, label]) => {
+                  const active = section === key;
+                  return <Link href={sectionHref(key)} key={key} onClick={closeMobile} className={`${styles.navLink} ${active ? styles.active : ''}`} aria-current={active ? 'page' : undefined}>{label}</Link>;
+                })}</div>}
+              </>}
+            </section>;
           })}
         </nav>
+
+        <div className={styles.sidebarTools}>
+          <div className={styles.sidebarSearch}>
+            <Search size={16} aria-hidden="true" />
+            <input value={query} onChange={event => setQuery(event.target.value)} placeholder="جست‌وجوی بخش‌ها" aria-label="جست‌وجوی منوی مدیریت" />
+            {query && <button type="button" onClick={() => setQuery('')} aria-label="پاک کردن جست‌وجو"><X size={14} /></button>}
+          </div>
+          <Link href={process.env.NEXT_PUBLIC_STORE_URL || 'https://carnix.ir'} target="_blank" rel="noreferrer" className={styles.storeLink}>مشاهده فروشگاه <ChevronLeft size={15} /></Link>
+        </div>
 
         <div className={styles.accountCard}>
           <div className={styles.avatar}>{initials}</div>
@@ -319,16 +328,10 @@ function AdminShellFrame({ children }: { children: React.ReactNode }) {
 
       <main className={styles.main}>
         <header className={styles.topbar}>
-          <div className={styles.topbarStart}>
-            <button ref={mobileMenuButtonRef} className={`${styles.iconButton} ${styles.mobileMenu}`} aria-controls="admin-sidebar" aria-expanded={mobileOpen} onClick={() => setMobileOpen(true)} aria-label="باز کردن منوی کناری"><Menu size={20} /></button>
-            <button className={`${styles.iconButton} ${styles.desktopToggle}`} aria-controls="admin-sidebar" aria-expanded={sidebarExpanded} onClick={() => setSidebarExpanded((value) => { const next = !value; window.localStorage.setItem('carnix-admin-sidebar', next ? 'expanded' : 'collapsed'); return next; })} aria-label={sidebarExpanded ? 'جمع کردن منو' : 'باز کردن منو'} title={sidebarExpanded ? 'جمع کردن منو' : 'باز کردن منو'}>{sidebarExpanded ? <PanelLeftClose size={19} /> : <PanelLeftOpen size={19} />}</button>
-            <div className={styles.breadcrumb}><span>مدیریت Carnix</span><ChevronLeft size={14} /><strong>{currentLabel}</strong></div>
-          </div>
-          <div className={styles.topbarEnd}>
-            <button className={styles.commandTrigger} type="button" onClick={() => setCommandOpen(true)} aria-label="جست‌وجوی سریع بخش‌ها" aria-keyshortcuts="Control+K"><Search size={15} /><span>رفتن به بخش…</span><kbd>Ctrl K</kbd></button>
-            <Link href={process.env.NEXT_PUBLIC_STORE_URL || 'https://carnix.ir'} target="_blank" rel="noreferrer" className={styles.storeLink}>مشاهده فروشگاه <ChevronLeft size={15} /></Link>
-            <div className={styles.topAvatar}>{initials}</div>
-          </div>
+          <button ref={mobileMenuButtonRef} className={styles.mobileMenu} type="button" aria-controls="admin-sidebar" aria-expanded={mobileOpen} onClick={() => setMobileOpen(value => !value)}>
+            <Menu size={22} aria-hidden="true" /><span>{currentLabel}</span>
+          </button>
+          <Brand />
         </header>
         <div id="admin-main" className={`${styles.content} admin-v3-content`}>{children}</div>
       </main>

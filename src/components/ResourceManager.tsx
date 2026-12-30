@@ -37,6 +37,9 @@ import { ProductFeaturesEditor } from "./ProductFeaturesEditor";
 import { ProductReferenceField } from "./ProductReferenceField";
 import { CatalogDropdown, type DropdownOption } from "./CatalogDropdown";
 
+import { ProductListControls, productColumns, type ProductColumn } from "./ProductListControls";
+import catalogStyles from "./ProductListControls.module.css";
+
 type AnyRecord = Record<string, any>;
 type FileMap = Record<string, File | undefined>;
 type PreviewMap = Record<string, string | undefined>;
@@ -1877,6 +1880,7 @@ function ImageLibrary({
 
 function ProductCatalogTable({
   rows,
+  columns,
   categories,
   categoryLoading,
   categoryError,
@@ -1889,6 +1893,7 @@ function ProductCatalogTable({
   onDelete,
 }: {
   rows: AnyRecord[];
+  columns: ProductColumn[];
   categories: CategoryOption[];
   categoryLoading: boolean;
   categoryError: string;
@@ -1907,20 +1912,20 @@ function ProductCatalogTable({
         <thead>
           <tr>
             <th>محصول</th>
-            <th>دسته‌بندی</th>
-            <th>برند</th>
-            <th>خودروهای سازگار</th>
-            <th>قیمت پایه</th>
-            <th>موجودی</th>
-            <th>وضعیت</th>
+            <th hidden={!columns.includes("category")}>دسته‌بندی</th>
+            <th hidden={!columns.includes("brand")}>برند</th>
+            <th hidden={!columns.includes("vehicles")}>خودروهای سازگار</th>
+            <th hidden={!columns.includes("price")}>قیمت پایه</th>
+            <th hidden={!columns.includes("stock")}>موجودی</th>
+            <th hidden={!columns.includes("status")}>وضعیت</th>
             <th>عملیات</th>
           </tr>
         </thead>
         <tbody>
           {rows.map((row) => (
             <Fragment key={row.productId}>
-            <tr>
-              <td>
+            <tr className={catalogStyles.productRow}>
+              <td className={catalogStyles.identity}>
                 <button
                   className="catalog-product"
                   onClick={() => onDetails(row)}
@@ -1934,13 +1939,13 @@ function ProductCatalogTable({
                   </span>
                 </button>
               </td>
-              <td>
+              <td hidden={!columns.includes("category")} data-label="دسته‌بندی">
                 <span className="catalog-category">
                   {row.categoryName || "بدون دسته"}
                 </span>
               </td>
-              <td>{row.brandName || "—"}</td>
-              <td>
+              <td hidden={!columns.includes("brand")} data-label="برند">{row.brandName || "—"}</td>
+              <td hidden={!columns.includes("vehicles")} data-label="خودروهای سازگار">
                 <div className="catalog-vehicles">
                   {Array.isArray(row.vehicleModels) &&
                   row.vehicleModels.length ? (
@@ -1958,13 +1963,13 @@ function ProductCatalogTable({
                   )}
                 </div>
               </td>
-              <td>
+              <td hidden={!columns.includes("price")} data-label="قیمت پایه">
                 <div className="catalog-price">
                   <b>{Number(row.basePrice || 0).toLocaleString("fa-IR")}</b>
                   <small>ریال</small>
                 </div>
               </td>
-              <td>
+              <td hidden={!columns.includes("stock")} data-label="موجودی">
                 <span
                   className={
                     Number(row.totalStock) > 0
@@ -1975,8 +1980,8 @@ function ProductCatalogTable({
                   {Number(row.totalStock || 0).toLocaleString("fa-IR")}
                 </span>
               </td>
-              <td>{format(row.isActive, "boolean")}</td>
-              <td>
+              <td hidden={!columns.includes("status")} data-label="وضعیت">{format(row.isActive, "boolean")}</td>
+              <td className={catalogStyles.actions}>
                 <div className="catalog-actions">
                   <button
                     onClick={() => setQuickEditId((current) => current === Number(row.productId) ? null : Number(row.productId))}
@@ -2013,7 +2018,7 @@ function ProductCatalogTable({
             </tr>
             {quickEditId === Number(row.productId) && (
               <tr className="catalog-inline-edit-row">
-                <td colSpan={8}>
+                <td colSpan={columns.length + 2}>
                   <InlineProductQuickEditor
                     row={row}
                     categories={categories}
@@ -2136,10 +2141,12 @@ function InlineProductQuickEditor({
   </section>;
 }
 
-function format(value: any, render?: string) {
+function format(value: any, render?: string, imageAlt = "تصویر رکورد") {
   if (render === "feature-type") return featureTypeName(value);
   if (render === "large-image")
     return <ProductThumbnail key={String(value ?? "")} value={value} />;
+  if (render === "image" && (value === null || value === undefined || value === ""))
+    return <AdminImage src="" alt={imageAlt} fallbackLabel="تصویر ثبت نشده" />;
   if (value === null || value === undefined || value === "") return "—";
   if (render === "boolean")
     return value ? (
@@ -2167,7 +2174,7 @@ function format(value: any, render?: string) {
       <AdminImage
         className="thumb"
         src={resolveImageUrl(value)}
-        alt="تصویر رکورد"
+        alt={imageAlt}
         fallbackLabel="تصویر بارگذاری نشد"
       />
     );
@@ -2215,7 +2222,18 @@ function ResourceDetailsPanel({
           .map((field) => (
             <section key={field.key}>
               <small>{field.label}</small>
-              <div>{format(norm(record, field.key), field.render)}</div>
+              <div>
+                {format(
+                  norm(record, field.key),
+                  field.render,
+                  String(
+                    norm(record, "name") ??
+                      norm(record, "productName") ??
+                      norm(record, "title") ??
+                      field.label,
+                  ),
+                )}
+              </div>
             </section>
           ))}
       </div>
@@ -2629,8 +2647,11 @@ export function ResourceManager({ config }: { config: ResourceConfig }) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [query, setQuery] = useState("");
+  const isProduct = config.key === "products";
+  const [catalogColumns, setCatalogColumns] = useState<ProductColumn[]>(() => productColumns.map(([key]) => key));
   const searchInputRef = useRef<HTMLInputElement>(null);
   const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(() => Number(config.list.defaultQuery?.pageSize || 25));
   const [productFilters, setProductFilters] = useState({
     brandId: "",
     categoryId: "",
@@ -2654,6 +2675,7 @@ export function ResourceManager({ config }: { config: ResourceConfig }) {
     useState<ProductEditorTab>("details");
   const [editing, setEditing] = useState<AnyRecord | null>(null);
   const [form, setForm] = useState<AnyRecord>(() => initial(config.fields));
+  const [formValidationError, setFormValidationError] = useState("");
   const [files, setFiles] = useState<FileMap>({});
   const [previews, setPreviews] = useState<PreviewMap>({});
   const [vehicleMakeLoading, setVehicleMakeLoading] = useState(false);
@@ -2731,27 +2753,26 @@ export function ResourceManager({ config }: { config: ResourceConfig }) {
       setError("");
       try {
         const params: AnyRecord = { ...(config.list.defaultQuery || {}) };
-        if ("page" in params) params.page = requestPage;
+        if ("page" in params) {
+          params.page = requestPage;
+          params.pageSize = pageSize;
+        }
         let searchPath =
           query.trim() && config.key === "products"
             ? "api/Product/search"
             : query.trim() && config.key === "categories"
               ? "api/Category/search"
               : config.list.path;
-        if (config.key === "products" && !query.trim()) {
-          searchPath = "api/Product/filtered";
+        if (config.key === "products") {
+          searchPath = "api/Product/admin-catalog";
           params.sortBy = productFilters.sortBy;
-          params.includeInactive = true;
-          if (productFilters.brandId)
-            params.brandId = Number(productFilters.brandId);
-          if (productFilters.categoryId)
-            params.categoryId = Number(productFilters.categoryId);
-          if (productFilters.stock)
-            params.inStock = productFilters.stock === "available";
+          params.catalogView = productFilters.stock || "all";
+          if (productFilters.brandId) params.brandId = Number(productFilters.brandId);
+          if (productFilters.categoryId) params.categoryId = Number(productFilters.categoryId);
         }
         if (
           query.trim() &&
-          (searchPath !== config.list.path ||
+          (config.key === "products" || searchPath !== config.list.path ||
             config.list.path.startsWith("api/admin/catalog-settings/"))
         )
           params.keyword = query.trim();
@@ -2768,7 +2789,7 @@ export function ResourceManager({ config }: { config: ResourceConfig }) {
         if (!signal?.aborted) setLoading(false);
       }
     },
-    [config, requestPage, query, productFilters],
+    [config, requestPage, pageSize, query, productFilters],
   );
 
   useEffect(() => {
@@ -2804,6 +2825,7 @@ export function ResourceManager({ config }: { config: ResourceConfig }) {
     setSelected(null);
     setEditing(null);
     setPage(1);
+    setPageSize(Number(config.list.defaultQuery?.pageSize || 25));
     setQuery("");
     setProductFilters({
       brandId: "",
@@ -3101,6 +3123,7 @@ export function ResourceManager({ config }: { config: ResourceConfig }) {
     formBaselineRef.current = "";
   };
   const openCreate = () => {
+    setFormValidationError("");
     editRequestId.current++;
     setBusy(false);
     setEditing(null);
@@ -3127,6 +3150,7 @@ export function ResourceManager({ config }: { config: ResourceConfig }) {
     setModal(true);
   };
   const openEdit = async (row: AnyRecord) => {
+    setFormValidationError("");
     const requestId = ++editRequestId.current;
     setBusy(true);
     try {
@@ -3452,21 +3476,26 @@ export function ResourceManager({ config }: { config: ResourceConfig }) {
   };
 
   const save = async () => {
+    setFormValidationError("");
+    const rejectForm = (message: string) => {
+      setFormValidationError(message);
+      show(message, "error");
+    };
     if (config.readOnly) return;
     if (config.key === "users" && !editing) {
       if (String(form.password ?? "").length < 6) {
-        show("رمز عبور کاربر جدید باید حداقل ۶ کاراکتر باشد.", "error");
+        rejectForm("رمز عبور کاربر جدید باید حداقل ۶ کاراکتر باشد.");
         return;
       }
       if (form.password !== form.confirmPassword) {
-        show("رمز عبور و تکرار آن یکسان نیستند.", "error");
+        rejectForm("رمز عبور و تکرار آن یکسان نیستند.");
         return;
       }
       if (
         !String(form.name ?? "").trim() ||
         !String(form.family ?? "").trim()
       ) {
-        show("نام و نام خانوادگی کاربر الزامی است.", "error");
+        rejectForm("نام و نام خانوادگی کاربر الزامی است.");
         return;
       }
     }
@@ -3484,7 +3513,7 @@ export function ResourceManager({ config }: { config: ResourceConfig }) {
           String(value).trim() === "" ||
           (field.key.endsWith("Id") && Number(value) <= 0))
       ) {
-        show(`${field.label} الزامی است`, "error");
+        rejectForm(`${field.label} الزامی است`);
         return;
       }
       if (
@@ -3494,7 +3523,7 @@ export function ResourceManager({ config }: { config: ResourceConfig }) {
         (!Number.isFinite(Number(value)) ||
           (config.key === "products" && Number(value) < 0))
       ) {
-        show(`مقدار ${field.label} نامعتبر است`, "error");
+        rejectForm(`مقدار ${field.label} نامعتبر است`);
         return;
       }
       if (field.type === "url" && String(value ?? "").trim()) {
@@ -3504,7 +3533,7 @@ export function ResourceManager({ config }: { config: ResourceConfig }) {
             throw new Error("unsupported protocol");
           }
         } catch {
-          show(`آدرس ${field.label} باید با http:// یا https:// شروع شود.`, "error");
+          rejectForm(`آدرس ${field.label} باید با http:// یا https:// شروع شود.`);
           return;
         }
       }
@@ -3512,7 +3541,7 @@ export function ResourceManager({ config }: { config: ResourceConfig }) {
         try {
           JSON.parse(String(value));
         } catch {
-          show(`${field.label} باید JSON معتبر باشد.`, "error");
+          rejectForm(`${field.label} باید JSON معتبر باشد.`);
           return;
         }
       }
@@ -3833,50 +3862,17 @@ export function ResourceManager({ config }: { config: ResourceConfig }) {
               Number(norm(b, "displayOrder") ?? 0),
       );
     }
-    if (config.key === "products" && query.trim()) {
-      if (productFilters.brandId)
-        result = result.filter(
-          (row) =>
-            Number(norm(row, "brandId")) === Number(productFilters.brandId),
-        );
-      if (productFilters.categoryId)
-        result = result.filter(
-          (row) =>
-            Number(norm(row, "categoryId")) ===
-            Number(productFilters.categoryId),
-        );
-      if (productFilters.stock)
-        result = result.filter(
-          (row) =>
-            Number(norm(row, "totalStock")) > 0 ===
-            (productFilters.stock === "available"),
-        );
-      result = [...result].sort((a, b) =>
-        productFilters.sortBy === "cheapest"
-          ? Number(norm(a, "basePrice")) - Number(norm(b, "basePrice"))
-          : productFilters.sortBy === "expensive"
-            ? Number(norm(b, "basePrice")) - Number(norm(a, "basePrice"))
-            : productFilters.sortBy === "name"
-              ? String(norm(a, "productName") ?? "").localeCompare(
-                  String(norm(b, "productName") ?? ""),
-                  "fa",
-                )
-              : Number(norm(b, "productId")) - Number(norm(a, "productId")),
-      );
-    }
     return result;
   }, [
     rows,
     query,
     serverSearch,
     config.key,
-    productFilters,
     categories,
     categoryBrowsePath,
     categoryFilters,
   ]);
   const categoryLocal = config.key === "categories" && !query.trim();
-  const pageSize = Number(config.list.defaultQuery?.pageSize || 50);
   const pagedRows =
     serverPaged && !categoryLocal
       ? filteredRows
@@ -3892,7 +3888,7 @@ export function ResourceManager({ config }: { config: ResourceConfig }) {
         }))
       : pagedRows;
   const visibleTotal =
-    categoryLocal || !serverPaged || (config.key === "products" && query.trim())
+    categoryLocal || !serverPaged
       ? filteredRows.length
       : total;
   const categoryParent = categories.find(
@@ -3906,6 +3902,11 @@ export function ResourceManager({ config }: { config: ResourceConfig }) {
       ? Number(total) > page * pageSize ||
         (Number(total) === rows.length && rows.length === pageSize)
       : filteredRows.length > page * pageSize;
+  useEffect(() => {
+    if (serverPaged && !categoryLocal && !loading && !error && page > 1 && rows.length === 0) {
+      setPage((current) => Math.max(1, current - 1));
+    }
+  }, [serverPaged, categoryLocal, loading, error, page, rows.length]);
   const hasActiveFilters = Boolean(
     query.trim() ||
       (config.key === "products" &&
@@ -4297,8 +4298,28 @@ export function ResourceManager({ config }: { config: ResourceConfig }) {
       keys: ["displayOrder", "isActive", "isFeatured", "imageUrl"],
     },
   ];
+  const productPageCount = Math.max(1, Math.ceil(Number(total) / pageSize));
+  const productPages = [...new Set([1, page - 1, page, page + 1, productPageCount])]
+    .filter(number => number >= 1 && number <= productPageCount).sort((a, b) => a - b);
+  const firstProductRow = (page - 1) * pageSize + 1;
+  const lastProductRow = firstProductRow + visibleRows.length - 1;
+
   return (
     <>
+    <div className={isProduct ? catalogStyles.surface : undefined}>
+      {isProduct ? <ProductListControls
+        filters={productFilters}
+        onFilters={next => { setPage(1); setProductFilters(next); }}
+        categories={orderedCategoryOptions(categories)}
+        brands={brands.map(brand => ({ value: String(brand.id), label: brand.name }))}
+        counts={raw?.data?.catalogCounts ?? raw?.catalogCounts}
+        columns={catalogColumns}
+        onColumns={setCatalogColumns}
+        query={query}
+        onQuery={next => { setPage(1); setQuery(next); }}
+        searchRef={searchInputRef}
+        onCreate={openCreate}
+      /> : <>
       <div className="page-head">
         <div>
           <div className="eyebrow">{config.group}</div>
@@ -4311,60 +4332,6 @@ export function ResourceManager({ config }: { config: ResourceConfig }) {
           </button>
         )}
       </div>
-      {config.key === "products" && (
-        <div className="catalog-summary" aria-label="خلاصه محصولات">
-          <article>
-            <span className="catalog-stat-icon">
-              <Box />
-            </span>
-            <div>
-              <small>تعداد محصولات</small>
-              <strong>{Number(total).toLocaleString("fa-IR")}</strong>
-            </div>
-          </article>
-          <article>
-            <span className="catalog-stat-icon">
-              <CircleCheck />
-            </span>
-            <div>
-              <small>محصولات فعال در این صفحه</small>
-              <strong>
-                {visibleRows
-                  .filter((row) => row.isActive)
-                  .length.toLocaleString("fa-IR")}
-              </strong>
-            </div>
-          </article>
-          <article>
-            <span className="catalog-stat-icon">
-              <TriangleAlert />
-            </span>
-            <div>
-              <small>کم‌موجودی در این صفحه</small>
-              <strong>
-                {visibleRows
-                  .filter((row) => Number(row.totalStock || 0) <= 5)
-                  .length.toLocaleString("fa-IR")}
-              </strong>
-            </div>
-          </article>
-          <article>
-            <span className="catalog-stat-icon">
-              <FileImage />
-            </span>
-            <div>
-              <small>بدون تصویر در این صفحه</small>
-              <strong>
-                {visibleRows
-                  .filter(
-                    (row) => !row.imageUrl || /no-image/.test(row.imageUrl),
-                  )
-                  .length.toLocaleString("fa-IR")}
-              </strong>
-            </div>
-          </article>
-        </div>
-      )}
       <div
         className={`toolbar ${config.key === "products" || config.key === "categories" ? "products-toolbar" : ""}`}
       >
@@ -4420,72 +4387,6 @@ export function ResourceManager({ config }: { config: ResourceConfig }) {
             />
           </>
         )}
-        {config.key === "products" && (
-          <>
-            <CatalogDropdown
-              value={productFilters.categoryId}
-              options={[
-                { value: "", label: "همه دسته‌ها" },
-                ...orderedCategoryOptions(categories),
-              ]}
-              placeholder="همه دسته‌ها"
-              searchable
-              onChange={(value) => {
-                setPage(1);
-                setProductFilters((current) => ({
-                  ...current,
-                  categoryId: value,
-                }));
-              }}
-            />
-            <CatalogDropdown
-              value={productFilters.brandId}
-              options={[
-                { value: "", label: "همه برندها" },
-                ...brands.map((brand) => ({
-                  value: String(brand.id),
-                  label: brand.name,
-                })),
-              ]}
-              placeholder="همه برندها"
-              searchable
-              onChange={(value) => {
-                setPage(1);
-                setProductFilters((current) => ({
-                  ...current,
-                  brandId: value,
-                }));
-              }}
-            />
-            <CatalogDropdown
-              value={productFilters.stock}
-              options={[
-                { value: "", label: "همه وضعیت‌های موجودی" },
-                { value: "available", label: "موجود" },
-                { value: "empty", label: "ناموجود" },
-              ]}
-              placeholder="همه وضعیت‌های موجودی"
-              onChange={(value) => {
-                setPage(1);
-                setProductFilters((current) => ({ ...current, stock: value }));
-              }}
-            />
-            <CatalogDropdown
-              value={productFilters.sortBy}
-              options={[
-                { value: "newest", label: "جدیدترین" },
-                { value: "cheapest", label: "ارزان‌ترین" },
-                { value: "expensive", label: "گران‌ترین" },
-                { value: "name", label: "نام محصول" },
-              ]}
-              placeholder="جدیدترین"
-              onChange={(value) => {
-                setPage(1);
-                setProductFilters((current) => ({ ...current, sortBy: value }));
-              }}
-            />
-          </>
-        )}
         <button type="button" onClick={() => void load()} className="ghost">
           ↻ بروزرسانی
         </button>
@@ -4503,6 +4404,7 @@ export function ResourceManager({ config }: { config: ResourceConfig }) {
           {config.key === "categories" ? "دسته" : "رکورد"}
         </div>
       </div>
+      </>}
       {config.key === "categories" && (
         <nav className="category-breadcrumb" aria-label="مسیر دسته‌بندی">
           <button
@@ -4539,6 +4441,15 @@ export function ResourceManager({ config }: { config: ResourceConfig }) {
           )}
         </nav>
       )}
+      {isProduct && <div className={catalogStyles.listInfo}>
+        <span aria-live="polite">{!loading && !error && (visibleRows.length
+          ? `${firstProductRow.toLocaleString("fa-IR")} تا ${lastProductRow.toLocaleString("fa-IR")} از ${Number(visibleTotal).toLocaleString("fa-IR")} ردیف`
+          : "۰ ردیف")}</span>
+        <label>ردیف در صفحه <select aria-label="تعداد ردیف در هر صفحه" value={pageSize}
+          onChange={event => { setPage(1); setPageSize(Number(event.target.value)); }}>
+          {[10, 25, 50, 100].map(size => <option key={size} value={size}>{size.toLocaleString("fa-IR")}</option>)}
+        </select></label>
+      </div>}
       <div className="card table-card">
         {error ? (
           <div className="error-state">
@@ -4616,6 +4527,7 @@ export function ResourceManager({ config }: { config: ResourceConfig }) {
         ) : config.key === "products" ? (
           <ProductCatalogTable
             rows={visibleRows}
+            columns={catalogColumns}
             categories={categories}
             categoryLoading={categoryLoading}
             categoryError={categoryError}
@@ -4714,7 +4626,16 @@ export function ResourceManager({ config }: { config: ResourceConfig }) {
                               "—"
                             )
                           ) : (
-                            format(norm(row, column.key), column.render)
+                            format(
+                              norm(row, column.key),
+                              column.render,
+                              String(
+                                norm(row, "name") ??
+                                  norm(row, "productName") ??
+                                  norm(row, "title") ??
+                                  column.label,
+                              ),
+                            )
                           )}
                         </td>
                       ))}
@@ -4754,8 +4675,23 @@ export function ResourceManager({ config }: { config: ResourceConfig }) {
           </div>
         )}
       </div>
-      {((serverPaged && !categoryLocal) || filteredRows.length > pageSize) && (
+      {!isProduct && ((serverPaged && !categoryLocal) || filteredRows.length > pageSize) && (
         <div className="pagination">
+          <label className="pagination-size">
+            <span>ردیف در صفحه</span>
+            <select
+              aria-label="تعداد ردیف در هر صفحه"
+              value={pageSize}
+              onChange={(event) => {
+                setPage(1);
+                setPageSize(Number(event.target.value));
+              }}
+            >
+              {[25, 50, 100].map((size) => (
+                <option key={size} value={size}>{size.toLocaleString("fa-IR")}</option>
+              ))}
+            </select>
+          </label>
           <button
             type="button"
             disabled={page <= 1}
@@ -4773,6 +4709,16 @@ export function ResourceManager({ config }: { config: ResourceConfig }) {
           </button>
         </div>
       )}
+      {isProduct && productPageCount > 1 && <nav className={catalogStyles.pages} aria-label="صفحه‌بندی قطعات">
+        <button type="button" disabled={page === 1 || loading} onClick={() => setPage(page - 1)}>قبلی</button>
+        {productPages.map((number, index) => <Fragment key={number}>
+          {index > 0 && number - productPages[index - 1] > 1 && <span aria-hidden="true">…</span>}
+          <button type="button" disabled={loading} aria-current={page === number ? "page" : undefined}
+            aria-label={"صفحه " + number.toLocaleString("fa-IR")} onClick={() => setPage(number)}>{number.toLocaleString("fa-IR")}</button>
+        </Fragment>)}
+        <button type="button" disabled={page >= productPageCount || loading} onClick={() => setPage(page + 1)}>بعدی</button>
+      </nav>}
+    </div>
       {modal && (
         <div
           className="modal-layer"
@@ -4823,7 +4769,19 @@ export function ResourceManager({ config }: { config: ResourceConfig }) {
                 ×
               </button>
             </header>
-            <div className="resource-modal-body" inert={busy || undefined}>
+            <div
+              className="resource-modal-body"
+              inert={busy || undefined}
+              onChangeCapture={() => {
+                if (formValidationError) setFormValidationError("");
+              }}
+            >
+              {formValidationError && (
+                <div className="resource-validation-alert" role="alert">
+                  <TriangleAlert size={18} aria-hidden="true" />
+                  <span>{formValidationError}</span>
+                </div>
+              )}
               {config.key === "products" && editing && (
                 <ProductEditorNavigation
                   active={activeProductTab}
