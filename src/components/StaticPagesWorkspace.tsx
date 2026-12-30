@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { api } from '@/lib/api';
 import { useToast } from './Toast';
 import { useConfirm } from './ConfirmProvider';
+import { useAdminUnsavedChanges } from './AdminUnsavedChanges';
 import styles from './StaticPagesWorkspace.module.css';
 
 type Section = { title: string; body: string };
@@ -32,6 +33,14 @@ export function StaticPagesWorkspace() {
   const [error, setError] = useState('');
   const requestSequence = useRef(0);
   const dirty = useMemo(() => JSON.stringify(draft) !== JSON.stringify(saved), [draft, saved]);
+  useAdminUnsavedChanges('static-pages', loaded && dirty, 'صفحه‌های ثابت');
+
+  useEffect(() => {
+    if (!dirty) return;
+    const warn = (event: BeforeUnloadEvent) => { event.preventDefault(); event.returnValue = ''; };
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, [dirty]);
 
   const load = useCallback(async (targetSlug: string) => {
     const request = ++requestSequence.current;

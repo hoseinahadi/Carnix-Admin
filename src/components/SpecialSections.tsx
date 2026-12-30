@@ -5,6 +5,7 @@ import { AlertTriangle, CheckCircle2, MessageCircle, RotateCcw, Search, Send, Sh
 import { api, unwrapList } from '@/lib/api';
 import { useToast } from './Toast';
 import { useConfirm } from './ConfirmProvider';
+import { useAdminUnsavedChanges } from './AdminUnsavedChanges';
 import { ProductReferenceField } from './ProductReferenceField';
 
 type Action = { projectActionId: number; actionName: string; httpMethod: string; route: string; description?: string; isSensitive?: boolean; isAccess: boolean };
@@ -31,6 +32,7 @@ export function Permissions() {
   const [busy, setBusy] = useState(false);
   const [query, setQuery] = useState('');
   const [dirty, setDirty] = useState(false);
+  useAdminUnsavedChanges('permissions-editor', dirty, 'ویرایش دسترسی‌ها');
   const loadSequence = useRef(0);
 
   const loadRoles = useCallback(async () => {

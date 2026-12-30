@@ -5,6 +5,7 @@ import { Plus, Trash2 } from 'lucide-react';
 import { api, unwrapData } from '@/lib/api';
 import { useToast } from './Toast';
 import { useConfirm } from './ConfirmProvider';
+import { useAdminUnsavedChanges } from './AdminUnsavedChanges';
 import styles from './SiteSettingsWorkspace.module.css';
 
 type Settings = Record<string, string>;
@@ -108,6 +109,14 @@ export function SiteSettingsWorkspace() {
   useEffect(() => { void load(); }, [load]);
 
   const dirty = Object.keys(values).some(key => values[key] !== original[key]);
+  useAdminUnsavedChanges('site-settings', loaded && dirty, 'تنظیمات سایت');
+
+  useEffect(() => {
+    if (!dirty) return;
+    const warn = (event: BeforeUnloadEvent) => { event.preventDefault(); event.returnValue = ''; };
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, [dirty]);
   const save = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (saving || !dirty) return;

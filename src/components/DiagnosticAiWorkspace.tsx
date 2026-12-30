@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { api } from '@/lib/api';
+import { useAdminUnsavedChanges } from './AdminUnsavedChanges';
 import formStyles from './DiagnosticAiWorkspace.module.css';
 import styles from './SupplierPricesWorkspace.module.css';
 
@@ -71,6 +72,7 @@ export function DiagnosticAiWorkspace() {
     settings.prompt !== savedSettings.prompt || settings.providerName !== savedSettings.providerName ||
     settings.providerEndpoint !== savedSettings.providerEndpoint || apiKey.length > 0 || clearApiKey
   );
+  useAdminUnsavedChanges('diagnostic-ai', dirty, 'تنظیمات هوش مصنوعی عیب‌یابی');
 
   async function loadSettings() {
     if (settingsRequestInFlight.current) return;

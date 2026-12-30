@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { api, unwrapList } from '@/lib/api';
 import { useToast } from './Toast';
 import { useConfirm } from './ConfirmProvider';
+import { useAdminUnsavedChanges } from './AdminUnsavedChanges';
 import styles from './FaqsWorkspace.module.css';
 
 type Faq = Record<string, unknown>;
@@ -32,6 +33,7 @@ export function FaqsWorkspace() {
   const [error, setError] = useState('');
   const [formError, setFormError] = useState('');
   const dirty = useMemo(() => JSON.stringify(draft) !== JSON.stringify(savedDraft), [draft, savedDraft]);
+  useAdminUnsavedChanges('faqs-editor', dirty, 'ویرایش پرسش متداول');
 
   const load = useCallback(async () => {
     setLoading(true);

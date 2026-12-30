@@ -32,6 +32,7 @@ import { API_BASE, api, fillPath, unwrapData, unwrapList } from "@/lib/api";
 import { AdminImage } from "./AdminImage";
 import { useToast } from "./Toast";
 import { useConfirm } from "./ConfirmProvider";
+import { useAdminUnsavedChanges } from "./AdminUnsavedChanges";
 import { ProductFeaturesEditor } from "./ProductFeaturesEditor";
 import { ProductReferenceField } from "./ProductReferenceField";
 import { CatalogDropdown, type DropdownOption } from "./CatalogDropdown";
@@ -2720,6 +2721,7 @@ export function ResourceManager({ config }: { config: ResourceConfig }) {
     modal &&
     Boolean(formBaselineRef.current) &&
     currentEditorSignature !== formBaselineRef.current;
+  useAdminUnsavedChanges(`resource-${config.key}`, Boolean(hasUnsavedChanges), `فرم ${config.title}`);
 
   const serverPaged = config.list.defaultQuery?.page !== undefined;
   const requestPage = serverPaged ? page : 1;

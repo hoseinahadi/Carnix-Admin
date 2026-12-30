@@ -37,6 +37,7 @@ import {
 } from 'lucide-react';
 import { navGroups, resources } from '@/lib/resources';
 import { useAuth } from './AuthProvider';
+import { AdminUnsavedChangesProvider, useAdminNavigationConfirmation } from './AdminUnsavedChanges';
 import styles from './AdminShell.module.scss';
 
 const icons: Record<string, LucideIcon> = {
@@ -109,8 +110,13 @@ const sectionMatches = (path: string, key: string) => {
 type NavGroup = (typeof navGroups)[number];
 
 export function AdminShell({ children }: { children: React.ReactNode }) {
+  return <AdminUnsavedChangesProvider><AdminShellFrame>{children}</AdminShellFrame></AdminUnsavedChangesProvider>;
+}
+
+function AdminShellFrame({ children }: { children: React.ReactNode }) {
   const path = usePathname();
   const router = useRouter();
+  const confirmNavigation = useAdminNavigationConfirmation();
   const { user, logout } = useAuth();
   const [sidebarExpanded, setSidebarExpanded] = useState(true);
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -214,10 +220,29 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
     }
   };
 
-  const goToSection = (key: string) => {
+  const goToSection = async (key: string) => {
     const href = key === 'dashboard' ? '/admin/dashboard' : key === 'api-center' ? '/admin/api-center' : `/admin/${key}`;
+    if (!(await confirmNavigation())) return;
     setCommandOpen(false);
+    setMobileOpen(false);
     router.push(href);
+  };
+
+  const handleInternalAnchorClick = (event: React.MouseEvent<HTMLDivElement>) => {
+    if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    const target = event.target instanceof Element ? event.target.closest('a[href]') : null;
+    if (!(target instanceof HTMLAnchorElement) || target.target && target.target !== '_self' || target.hasAttribute('download')) return;
+    let destination: URL;
+    try { destination = new URL(target.href, window.location.href); } catch { return; }
+    if (destination.origin !== window.location.origin) return;
+    if (destination.pathname === window.location.pathname && destination.search === window.location.search && destination.hash === window.location.hash) return;
+    event.preventDefault();
+    void confirmNavigation().then(allowed => {
+      if (!allowed) return;
+      setCommandOpen(false);
+      setMobileOpen(false);
+      router.push(`${destination.pathname}${destination.search}${destination.hash}`);
+    });
   };
 
   const groups = useMemo(() => {
@@ -245,7 +270,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
   const displayName = user?.name || user?.firstName || user?.userName || 'مدیر سیستم';
 
   return (
-    <div className={`${styles.shell} ${sidebarExpanded ? styles.expanded : styles.collapsed}`}>
+    <div className={`${styles.shell} ${sidebarExpanded ? styles.expanded : styles.collapsed}`} onClickCapture={handleInternalAnchorClick}>
       <a href="#admin-main" className={styles.skipLink}>پرش به محتوای اصلی</a>
       {mobileOpen && <button className={styles.overlay} aria-label="بستن منوی کناری" onClick={closeMobile} />}
 

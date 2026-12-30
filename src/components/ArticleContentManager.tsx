@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { api, API_BASE, unwrapList } from '@/lib/api';
 import { useToast } from './Toast';
 import { useConfirm } from './ConfirmProvider';
+import { useAdminUnsavedChanges } from './AdminUnsavedChanges';
 import { ArticlePublishingGuide } from './ArticlePublishingGuide';
 import {CatalogDropdown} from './CatalogDropdown';
 import { AdminImage } from './AdminImage';
@@ -133,6 +134,7 @@ export function ArticleContentManager() {
   const updateForm = (key: keyof EditorForm, value: string) =>
     setForm(current => ({ ...current, [key]: value }));
   const isDirty = JSON.stringify(form) !== JSON.stringify(savedForm) || coverFile !== null;
+  useAdminUnsavedChanges('article-editor', editorOpen && isDirty, 'فرم مقاله');
   useEffect(() => {
     if (!editorOpen || (!isDirty && !saving && !uploadingCover)) return;
     const warn = (event: BeforeUnloadEvent) => { event.preventDefault(); event.returnValue = ''; };
