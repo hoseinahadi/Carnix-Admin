@@ -74,6 +74,9 @@ const icons: Record<string, LucideIcon> = {
   'site-settings': Settings2,
   'contact-requests': MessageSquareText,
   reviews: CircleHelp,
+  faqs: CircleHelp,
+  'site-pages': FileText,
+  carrierAssignments: Truck,
   vehiclesMakes: CarFront,
   vehiclesModels: CarFront,
   'api-center': Activity,
@@ -90,6 +93,13 @@ const workspaceSections: Record<string, string[]> = {
   roles: ['roles', 'permissions'],
   contents: ['contents', 'reviews', 'site-pages', 'faqs'],
 };
+
+const customCommands = [
+  { key: 'productTools', label: 'ابزار محصول', group: 'کاتالوگ' },
+  { key: 'carrierAssignments', label: 'پیگیری پیک', group: 'فروش، ارسال و پشتیبانی' },
+  { key: 'site-pages', label: 'صفحه‌های ثابت', group: 'محتوا و سایت' },
+  { key: 'faqs', label: 'پرسش‌های متداول', group: 'محتوا و سایت' },
+] as const;
 
 const sectionMatches = (path: string, key: string) => {
   const section = path.split('/').filter(Boolean)[1];
@@ -121,7 +131,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
     const secondary = Object.values(resources)
       .filter(resource => !known.has(resource.key))
       .map(resource => ({ key: resource.key, label: resource.title, group: resource.group || 'ابزارهای مرتبط' }));
-    return [...primary, ...secondary];
+    return [...primary, ...secondary, ...customCommands];
   }, []);
   const commandResults = useMemo(() => {
     const needle = commandQuery.trim().toLocaleLowerCase('fa');
@@ -221,13 +231,14 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
 
   const currentLabel = useMemo(() => {
     const section = path.split('/').filter(Boolean)[1];
-    if (section && resources[section] && !navGroups.some(group => group.items.some(([key]) => key === section))) return resources[section].title;
+    const directMatch = commandItems.find(item => item.key === section);
+    if (directMatch) return directMatch.label;
     for (const group of navGroups as readonly NavGroup[]) {
       const item = group.items.find(([key]) => sectionMatches(path, key));
       if (item) return item[1];
     }
     return 'داشبورد مدیریتی';
-  }, [path]);
+  }, [commandItems, path]);
 
   const closeMobile = () => setMobileOpen(false);
   const initials = String(user?.name || user?.firstName || user?.userName || 'مدیر').trim().slice(0, 1);
