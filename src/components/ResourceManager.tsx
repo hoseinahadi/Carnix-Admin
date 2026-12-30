@@ -738,37 +738,61 @@ function CategoryProductsManager({
   const [search, setSearch] = useState("");
   const [brandFilter, setBrandFilter] = useState("");
   const [stockFilter, setStockFilter] = useState("");
+  const [resultPage, setResultPage] = useState(1);
+  const [resultPages, setResultPages] = useState(1);
   const [selectedIds, setSelectedIds] = useState<number[]>([]);
   const [loading, setLoading] = useState(true);
+  const [currentLoading, setCurrentLoading] = useState(true);
+  const [currentError, setCurrentError] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [brandOptions, setBrandOptions] = useState<BrandOption[]>([]);
+  const [brandOptionsError, setBrandOptionsError] = useState("");
   const loadCurrent = useCallback(async () => {
-    const response = await api("api/Product/filtered", {
-      query: {
-        categoryId,
-        includeInactive: true,
-        page: 1,
-        pageSize: 50,
-        sortBy: "newest",
-      },
-    });
-    setCurrentProducts(unwrapList(response));
+    setCurrentLoading(true);
+    setCurrentError("");
+    try {
+      const response = await api("api/Product/filtered", {
+        query: {
+          categoryId,
+          includeInactive: true,
+          page: 1,
+          pageSize: 50,
+          sortBy: "newest",
+        },
+      });
+      setCurrentProducts(unwrapList(response));
+    } catch (cause) {
+      const message = cause instanceof Error
+        ? cause.message
+        : "دریافت محصول‌های فعلی دسته ناموفق بود.";
+      setCurrentError(message);
+      throw cause;
+    } finally {
+      setCurrentLoading(false);
+    }
   }, [categoryId]);
-  useEffect(() => {
-    api("api/brands/get-all")
-      .then((response) =>
-        setBrandOptions(
-          unwrapList(response)
-            .map((item: AnyRecord) => ({
-              id: Number(norm(item, "brandId") ?? norm(item, "id")),
-              name: String(norm(item, "name") ?? ""),
-            }))
-            .filter((item: BrandOption) => item.id > 0),
-        ),
-      )
-      .catch(() => undefined);
+  const loadBrandOptions = useCallback(async () => {
+    setBrandOptionsError("");
+    try {
+      const response = await api("api/brands/get-all");
+      setBrandOptions(
+        unwrapList(response)
+          .map((item: AnyRecord) => ({
+            id: Number(norm(item, "brandId") ?? norm(item, "id")),
+            name: String(norm(item, "name") ?? ""),
+          }))
+          .filter((item: BrandOption) => item.id > 0),
+      );
+    } catch (cause) {
+      setBrandOptionsError(cause instanceof Error
+        ? cause.message
+        : "دریافت فهرست برندها ناموفق بود.");
+    }
   }, []);
+  useEffect(() => {
+    void loadBrandOptions();
+  }, [loadBrandOptions]);
   useEffect(() => {
     let active = true;
     setLoading(true);
@@ -777,12 +801,15 @@ function CategoryProductsManager({
       () => {
         const request = search.trim()
           ? api("api/Product/search", {
-              query: { keyword: search.trim(), page: 1, pageSize: 30 },
+              query: { keyword: search.trim(), page: resultPage, pageSize: 30 },
             })
-          : api("api/Product/GetAll", { query: { page: 1, pageSize: 30 } });
+          : api("api/Product/GetAll", { query: { page: resultPage, pageSize: 30 } });
         request
           .then((response) => {
-            if (active) setProducts(unwrapList(response));
+            if (active) {
+              setProducts(unwrapList(response));
+              setResultPages(responsePageCount(response, 30));
+            }
           })
           .catch((cause) => {
             if (active) {
@@ -804,9 +831,9 @@ function CategoryProductsManager({
       active = false;
       window.clearTimeout(timer);
     };
-  }, [search]);
+  }, [search, resultPage]);
   useEffect(() => {
-    loadCurrent().catch(() => setCurrentProducts([]));
+    void loadCurrent().catch(() => undefined);
   }, [loadCurrent]);
   const currentIds = new Set(
     currentProducts.map((product) =>
@@ -834,7 +861,7 @@ function CategoryProductsManager({
         : current.filter((item) => item !== id),
     );
   const assign = async () => {
-    if (!selectedIds.length) return;
+    if (!selectedIds.length || currentLoading) return;
     setBusy(true);
     try {
       await api("api/Product/category/" + categoryId + "/assign-products", {
@@ -848,7 +875,11 @@ function CategoryProductsManager({
           "» منتقل شد.",
       );
       setSelectedIds([]);
-      await loadCurrent();
+      try {
+        await loadCurrent();
+      } catch {
+        show("انتقال انجام شد؛ اما بازخوانی فهرست دسته ناموفق بود. از دکمهٔ بازخوانی استفاده کنید.", "error");
+      }
     } catch (cause) {
       show(
         cause instanceof Error ? cause.message : "انتقال محصولات ناموفق بود.",
@@ -881,12 +912,16 @@ function CategoryProductsManager({
           <button
             type="button"
             className="ghost"
-            onClick={() => void loadCurrent()}
+            disabled={currentLoading}
+            onClick={() => void loadCurrent().catch(() => undefined)}
           >
-            بازخوانی
+            {currentLoading ? "در حال بازخوانی…" : "بازخوانی"}
           </button>
         </div>
-        {currentProducts.length ? (
+        {currentError && <p className="category-load-error" role="alert">دریافت فهرست محصول‌های فعلی ناموفق بود: {currentError}</p>}
+        {currentLoading ? (
+          <p role="status">در حال دریافت فهرست محصول‌های این دسته…</p>
+        ) : currentError ? null : currentProducts.length ? (
           <div className="category-current-chips">
             {currentProducts.slice(0, 8).map((product) => (
               <span key={idOfProduct(product)}>{titleOf(product)}</span>
@@ -916,7 +951,7 @@ function CategoryProductsManager({
           <Search size={17} />
           <input
             value={search}
-            onChange={(event) => setSearch(event.target.value)}
+            onChange={(event) => { setSearch(event.target.value); setResultPage(1); }}
             placeholder="نام محصول یا کد محصول را جست‌وجو کنید"
           />
         </label>
@@ -932,7 +967,7 @@ function CategoryProductsManager({
             ]}
             placeholder="همه برندها"
             searchable
-            onChange={setBrandFilter}
+            onChange={(value) => { setBrandFilter(value); setResultPage(1); }}
           />
           <CatalogDropdown
             value={stockFilter}
@@ -942,9 +977,10 @@ function CategoryProductsManager({
               { value: "empty", label: "ناموجود" },
             ]}
             placeholder="همه وضعیت‌های موجودی"
-            onChange={setStockFilter}
+            onChange={(value) => { setStockFilter(value); setResultPage(1); }}
           />
         </div>
+        {brandOptionsError && <p className="category-load-error" role="alert">فهرست برندها بارگذاری نشد: {brandOptionsError} <button type="button" className="ghost" onClick={() => void loadBrandOptions()}>تلاش دوباره</button></p>}
         <div className="category-product-results">
           {loading ? (
             <div className="category-product-empty">
@@ -970,15 +1006,7 @@ function CategoryProductsManager({
                   />
                   <span className="category-product-thumb">
                     {image ? (
-                      <img
-                        loading="lazy"
-                        decoding="async"
-                        src={image}
-                        alt=""
-                        onError={(event) => {
-                          event.currentTarget.style.display = "none";
-                        }}
-                      />
+                      <AdminImage src={image} alt="" />
                     ) : (
                       <FileImage size={21} />
                     )}
@@ -1004,6 +1032,7 @@ function CategoryProductsManager({
             </div>
           )}
         </div>
+        {resultPages > 1 && !loading && !error && <nav className="pagination" aria-label="صفحه‌بندی محصولات قابل افزودن"><button type="button" disabled={resultPage <= 1} onClick={() => setResultPage(page => page - 1)}>قبلی</button><span>صفحهٔ {resultPage.toLocaleString("fa-IR")} از {resultPages.toLocaleString("fa-IR")}</span><button type="button" disabled={resultPage >= resultPages} onClick={() => setResultPage(page => page + 1)}>بعدی</button></nav>}
         <div className="category-product-footer">
           <small>
             تغییر دسته‌بندی، محصول را از دستهٔ فعلی به «{categoryName}» منتقل
@@ -1012,7 +1041,7 @@ function CategoryProductsManager({
           <button
             type="button"
             className="primary"
-            disabled={busy || !selectedIds.length}
+            disabled={busy || currentLoading || !selectedIds.length}
             onClick={() => void assign()}
           >
             {busy ? "در حال انتقال..." : "انتقال محصول‌های انتخاب‌شده"}
