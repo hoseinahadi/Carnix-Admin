@@ -1,36 +1,80 @@
 .workspace {
+  margin: 0 0 18px;
+  overflow: hidden;
+  border: 1px solid #e7e0ef;
+  border-radius: 14px;
+  background: rgba(255,255,255,.82);
+  box-shadow: 0 8px 24px rgba(66,45,92,.035);
+}
+
+.summary {
   display: flex;
   align-items: center;
-  gap: 8px;
-  margin: 0 0 22px;
-  padding: 8px;
+  gap: 9px;
+  min-height: 46px;
+  padding: 0 13px;
+  cursor: pointer;
+  list-style: none;
+}
+
+.summary::-webkit-details-marker { display: none; }
+.summary::before {
+  content: '';
+  width: 7px;
+  height: 7px;
+  border-left: 1.5px solid currentColor;
+  border-bottom: 1.5px solid currentColor;
+  transform: rotate(45deg);
+  transition: transform .18s ease;
+}
+.workspace[open] .summary::before { transform: rotate(-45deg); }
+.summary:hover { background: #faf8fc; }
+.summary:focus-visible { outline: 2px solid #7356bd; outline-offset: -3px; }
+
+.links {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 0 10px 10px;
   overflow-x: auto;
-  border: 1px solid #e7e0ef;
-  border-radius: 16px;
-  background: rgba(255,255,255,.82);
-  box-shadow: 0 10px 30px rgba(66,45,92,.04);
   scrollbar-width: thin;
 }
 
 .label {
   flex: 0 0 auto;
-  padding: 0 10px;
-  color: #978aa5;
-  font-size: 11px;
-  font-weight: 700;
+  color: #786a89;
+  font-size: 12px;
+  font-weight: 750;
+  white-space: nowrap;
+}
+
+.current {
+  color: #9a8da7;
+  font-size: 12px;
+}
+
+.count {
+  margin-inline-start: auto;
+  padding: 3px 8px;
+  border-radius: 999px;
+  color: #76648d;
+  background: #f2edf7;
+  font-size: 10px;
   white-space: nowrap;
 }
 
 .item {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 7px;
-  min-height: 44px;
-  padding: 8px 12px;
-  border: 1px solid transparent;
+  min-height: 40px;
+  padding: 7px 11px;
+  border: 1px solid #eee8f3;
   border-radius: 10px;
   color: #776a86;
-  font-size: 13px;
+  background: #fff;
+  font-size: 12px;
   font-weight: 650;
   white-space: nowrap;
   transition: background .18s ease, border-color .18s ease, color .18s ease;
@@ -41,15 +85,11 @@
 .item svg { flex: 0 0 auto; }
 
 @media (max-width: 640px) {
-  .workspace { margin-inline: -2px; border-radius: 13px; }
-  .label { display: none; }
-  .item { min-height: 44px; }
+  .workspace { margin-inline: -2px; border-radius: 12px; }
+  .links { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .item { justify-content: flex-start; min-width: 0; white-space: normal; }
 }
 
-.item:focus-visible {
-  outline: 2px solid #7356bd;
-  outline-offset: -2px;
-}
 @media (prefers-reduced-motion: reduce) {
-  .item { transition: none; }
+  .summary::before, .item { transition: none; }
 }
