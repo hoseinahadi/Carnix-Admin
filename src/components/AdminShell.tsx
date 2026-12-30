@@ -27,6 +27,7 @@ import {
   Settings2,
   ShieldCheck,
   ShoppingCart,
+  Sparkles,
   Tag,
   Truck,
   Users,
@@ -78,6 +79,7 @@ const icons: Record<string, LucideIcon> = {
   'api-center': Activity,
   'isaco-sync': CircleDollarSign,
   'supplier-prices': CircleDollarSign,
+  'diagnostic-ai': Sparkles,
 };
 
 const workspaceSections: Record<string, string[]> = {

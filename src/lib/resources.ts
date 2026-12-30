@@ -48,6 +48,6 @@ export const navGroups = [
  {title:'انبار',items:[['inventory','مرکز انبار']]},
  {title:'کاربران و دسترسی',items:[['users','کاربران'],['roles','نقش و دسترسی']]},
  {title:'محتوا و سایت',items:[['contents','محتوا و تعامل'],['site-settings','تنظیمات سایت'],['contact-requests','درخواست‌های تماس']]},
- {title:'خودرو',items:[['vehiclesMakes','خودروسازها'],['vehiclesModels','مدل‌های خودرو'],['diagnostic-ai','هوش مصنوعی عیب‌یابی']]},
- {title:'تنظیمات',items:[['shippingMethods','روش‌های ارسال'],['paymentMethods','روش‌های پرداخت'],['api-center','ابزارهای سیستم']]}
+ {title:'خودرو',items:[['vehiclesMakes','خودروسازها'],['vehiclesModels','مدل‌های خودرو']]},
+ {title:'تنظیمات و ابزارها',items:[['diagnostic-ai','هوش مصنوعی عیب‌یابی'],['shippingMethods','روش‌های ارسال'],['paymentMethods','روش‌های پرداخت'],['api-center','ابزارهای سیستم']]}
  ] as const;
