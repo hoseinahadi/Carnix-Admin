@@ -209,6 +209,15 @@ body:has(.modal-layer),body:has(.drawer-layer){overflow:hidden}.admin-v3-content
 }
 .article-library-cover[hidden] { display: none; }
 .article-library h2 { margin: 14px 0 10px; }
+.article-cover-preview {
+  display: block;
+  width: 160px;
+  height: 100px;
+  border-radius: 10px;
+  object-fit: cover;
+  background: #f3eff7;
+}
+.admin-fallback-image.article-cover-preview { width: 160px; height: 100px; }
 .admin-fallback-image {
   display: grid;
   place-items: center;
