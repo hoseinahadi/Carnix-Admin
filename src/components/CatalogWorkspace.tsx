@@ -19,7 +19,7 @@ const items = [
 export function CatalogWorkspace({ section }: { section: CatalogSection }) {
   const [brandView, setBrandView] = useState<'manage' | 'assign'>('manage');
   return <>
-    {section !== "products" && <nav className="catalog-workspace-nav" aria-label="مرکز کاتالوگ">
+    {section !== "products" && section !== "categories" && <nav className="catalog-workspace-nav" aria-label="مرکز کاتالوگ">
       <div><span><Boxes aria-hidden="true"/></span><section><b>کاتالوگ</b><small>بخش‌های اصلی</small></section></div>
       <div className="catalog-workspace-links">{items.map(({ key, label, hint, icon: Icon }) => <Link key={key} href={`/admin/${key}`} className={section === key ? 'active' : ''} aria-current={section === key ? 'page' : undefined}><Icon/><span><b>{label}</b><small>{hint}</small></span></Link>)}</div>
     </nav>}

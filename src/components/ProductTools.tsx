@@ -1,5 +1,6 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { ProductReferenceField } from "./ProductReferenceField";
 import { CatalogDropdown } from "./CatalogDropdown";
 import { api, unwrapData, unwrapList } from "@/lib/api";
@@ -16,6 +17,8 @@ const tabs: [Tab, string][] = [
 ];
 export function ProductTools() {
   const [tab, setTab] = useState<Tab>("seo");
+  const requestedId = Number(useSearchParams().get("productId"));
+  const initialProductId = Number.isSafeInteger(requestedId) && requestedId > 0 ? requestedId : 0;
   return (
     <>
       <div className="page-head">
@@ -47,15 +50,15 @@ export function ProductTools() {
         ))}
       </div>
       {tab === "seo" ? (
-        <Seo />
+        <Seo key={initialProductId} initialProductId={initialProductId} />
       ) : tab === "attributes" ? (
         <Attributes />
       ) : tab === "tags" ? (
-        <Tags />
+        <Tags key={initialProductId} initialProductId={initialProductId} />
       ) : tab === "similarity" ? (
-        <Similarity />
+        <Similarity key={initialProductId} initialProductId={initialProductId} />
       ) : (
-        <Upload />
+        <Upload key={initialProductId} initialProductId={initialProductId} />
       )}
     </>
   );
@@ -71,13 +74,13 @@ const emptySeo = {
   h1Tag: "",
   h2Tag: "",
 };
-function Seo() {
+function Seo({ initialProductId }: { initialProductId: number }) {
   const { show } = useToast();
-  const [id, setId] = useState(0),
+  const [id, setId] = useState(initialProductId),
     [exists, setExists] = useState(false),
     [ready, setReady] = useState(false),
     [busy, setBusy] = useState(false),
-    [form, setForm] = useState(emptySeo);
+    [form, setForm] = useState({ ...emptySeo, productId: initialProductId });
   const request = useRef(0);
   const selectProduct = (value: number | null) => {
     request.current++;
@@ -475,12 +478,12 @@ function Attributes() {
     </div>
   );
 }
-function Tags() {
+function Tags({ initialProductId }: { initialProductId: number }) {
   const { confirm } = useConfirm();
   const tagSource = useToolOptions("api/tags/get-all");
   const tags = tagSource.rows;
   const { show } = useToast();
-  const [product, setProduct] = useState(""),
+  const [product, setProduct] = useState(initialProductId ? String(initialProductId) : ""),
     [tag, setTag] = useState(""),
     [rows, setRows] = useState<any[]>([]);
   const load = async () => {
@@ -566,10 +569,10 @@ function Tags() {
     </div>
   );
 }
-function Similarity() {
+function Similarity({ initialProductId }: { initialProductId: number }) {
   const { confirm } = useConfirm();
   const { show } = useToast();
-  const [product, setProduct] = useState(""),
+  const [product, setProduct] = useState(initialProductId ? String(initialProductId) : ""),
     [to, setTo] = useState(""),
     [score, setScore] = useState("1"),
     [metric, setMetric] = useState("manual"),
@@ -677,7 +680,7 @@ function Similarity() {
     </div>
   );
 }
-function Upload() {
+function Upload({ initialProductId }: { initialProductId: number }) {
   const skuSource = useToolOptions("api/admin/product-skus/get-all");
   const skus = skuSource.rows;
   const { show } = useToast();
@@ -690,7 +693,7 @@ function Upload() {
   const [file, setFile] = useState<File | null>(null),
     [f, setF] = useState<any>({
       mediaType: "Image",
-      productId: "",
+      productId: initialProductId ? String(initialProductId) : "",
       skuId: "",
       caption: "",
       altText: "",

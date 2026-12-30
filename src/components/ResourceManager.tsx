@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Users,
@@ -20,12 +21,7 @@ import {
   Upload,
   X,
   PackageOpen,
-  Images,
   SlidersHorizontal,
-  AlignLeft,
-  CarFront,
-  ArrowLeft,
-  ArrowRight,
 } from "lucide-react";
 import type { FieldDef, ResourceConfig } from "@/lib/types";
 import { API_BASE, api, fillPath, unwrapData, unwrapList } from "@/lib/api";
@@ -39,6 +35,10 @@ import { CatalogDropdown, type DropdownOption } from "./CatalogDropdown";
 
 import { ProductListControls, productColumns, type ProductColumn } from "./ProductListControls";
 import catalogStyles from "./ProductListControls.module.css";
+import editorStyles from "./ProductEditor.module.css";
+import { CategoryCatalogControls, CategoryCatalogTable, type CategorySort, type CategoryStatus } from "./CategoryCatalog";
+import categoryStyles from "./CategoryCatalog.module.css";
+import { ProductEditorGallery, type GalleryImage } from "./ProductEditorGallery";
 
 type AnyRecord = Record<string, any>;
 type FileMap = Record<string, File | undefined>;
@@ -76,103 +76,29 @@ function editorStateSignature(
   });
 }
 
-function ProductEditorNavigation({
-  active,
-  imageCount,
-  vehicleCount,
-  detailsComplete,
-  descriptionComplete,
-  onChange,
-}: {
+const productEditorTabs = [
+  ["details", "اطلاعات اصلی"],
+  ["images", "گالری تصاویر"],
+  ["features", "ویژگی‌ها"],
+  ["description", "توضیحات"],
+  ["vehicles", "خودروهای سازگار"],
+] as const;
+
+function ProductEditorNavigation({ active, saved, onChange }: {
   active: ProductEditorTab;
-  imageCount: number;
-  vehicleCount: number;
-  detailsComplete: boolean;
-  descriptionComplete: boolean;
+  saved: boolean;
   onChange: (tab: ProductEditorTab) => void;
 }) {
-  const tabs: Array<{
-    id: ProductEditorTab;
-    label: string;
-    hint: string;
-    icon: React.ReactNode;
-    count?: number;
-    complete?: boolean;
-  }> = [
-    {
-      id: "details",
-      label: "اطلاعات اصلی",
-      hint: "نام، دسته، قیمت و انتشار",
-      icon: <PackageOpen size={20} />,
-      complete: detailsComplete,
-    },
-    {
-      id: "images",
-      label: "گالری تصاویر",
-      hint: "افزودن، حذف و تصویر اصلی",
-      icon: <Images size={20} />,
-      count: imageCount,
-      complete: imageCount > 0,
-    },
-    {
-      id: "features",
-      label: "ویژگی‌ها",
-      hint: "مشخصات فنی و مقادیر",
-      icon: <SlidersHorizontal size={20} />,
-    },
-    {
-      id: "description",
-      label: "توضیحات",
-      hint: "متن کوتاه و شرح کامل",
-      icon: <AlignLeft size={20} />,
-      complete: descriptionComplete,
-    },
-    {
-      id: "vehicles",
-      label: "خودروهای سازگار",
-      hint: "مدل‌های مناسب این قطعه",
-      icon: <CarFront size={20} />,
-      count: vehicleCount,
-      complete: vehicleCount > 0,
-    },
-  ];
-  return (
-    <nav
-      className="product-edit-tabs product-editor-navigation"
-      aria-label="بخش‌های ویرایش محصول"
-    >
-      {tabs.map((tab) => (
-        <button
-          key={tab.id}
-          type="button"
-          aria-pressed={active === tab.id}
-          className={active === tab.id ? "active" : ""}
-          onClick={() => onChange(tab.id)}
-        >
-          <span className="product-editor-tab-icon" aria-hidden="true">
-            {tab.icon}
-          </span>
-          <span className="product-editor-tab-copy">
-            <b>{tab.label}</b>
-            <small>{tab.hint}</small>
-          </span>
-          {typeof tab.count === "number" && (
-            <span className="product-editor-tab-count">
-              {tab.count.toLocaleString("fa-IR")}
-            </span>
-          )}
-          {tab.complete && (
-            <CircleCheck
-              className="product-editor-tab-complete"
-              size={16}
-              aria-label="تکمیل شده"
-            />
-          )}
-        </button>
-      ))}
-    </nav>
-  );
+  return <nav className={editorStyles.tabs} aria-label="بخش‌های ویرایش قطعه">
+    {productEditorTabs.map(([key, title]) => {
+      const unavailable = !saved && (key === "images" || key === "features");
+      return <button type="button" key={key} aria-pressed={active === key} disabled={unavailable}
+        title={unavailable ? "ابتدا اطلاعات اصلی قطعه را ذخیره کنید" : undefined}
+        onClick={() => onChange(key)}>{title}</button>;
+    })}
+  </nav>;
 }
+
 
 function norm(obj: AnyRecord | null | undefined, key: string) {
   if (!obj) return undefined;
@@ -295,6 +221,9 @@ function ProductDetailsPanel({ product }: { product: AnyRecord }) {
       ]
     : [];
   const inventoryRows = Array.isArray(inventory) ? inventory : [];
+  const physicalStock = inventoryRows.reduce((sum, item) =>
+    sum + Number(norm(item, "quantity") ?? norm(item, "physicalQuantity") ?? 0), 0);
+  const reservedStock = inventoryRows.reduce((sum, item) => sum + Number(norm(item, "reservedQuantity") ?? 0), 0);
   const totalAvailable = inventoryRows.reduce(
     (sum: number, item: AnyRecord) => {
       const quantity = Number(
@@ -401,11 +330,15 @@ function ProductDetailsPanel({ product }: { product: AnyRecord }) {
           <dl>
             <div>
               <dt>قیمت پایه</dt>
-              <dd>{displayBase}</dd>
+              <dd>{money("basePrice", "ریال")}</dd>
             </div>
             <div>
               <dt>قیمت فروش</dt>
               <dd>{displaySale}</dd>
+            </div>
+            <div>
+              <dt>موجودی کل / رزرو</dt>
+              <dd>{norm(product, "inventoryError") ? "دریافت نشد" : `${physicalStock.toLocaleString("fa-IR")} / ${reservedStock.toLocaleString("fa-IR")}`}</dd>
             </div>
             <div>
               <dt>موجودی قابل فروش در انبارها</dt>
@@ -1279,119 +1212,22 @@ function ProductVehicleModelPicker({
   );
 }
 
-function ProductImageGalleryManager({
-  images,
-  loading,
-  error,
-  busy,
-  onSetMain,
-  onDelete,
-  onRetry,
-}: {
-  images: AnyRecord[];
-  loading: boolean;
-  error: string;
-  busy: boolean;
-  onSetMain: (image: AnyRecord) => void;
-  onDelete: (image: AnyRecord) => void;
-  onRetry: () => void;
-}) {
-  return (
-    <section className="product-image-manager form-section">
-      <div className="form-section-heading">
-        <div>
-          <b>گالری تصاویر محصول</b>
-          <span>
-            تصویر جدید به تصاویر قبلی اضافه می‌شود؛ تصویر اصلی را از همین‌جا
-            انتخاب کنید.
-          </span>
-        </div>
-        <button
-          type="button"
-          className="ghost"
-          onClick={onRetry}
-          disabled={loading || busy}
-          aria-label="بازخوانی تصاویر"
-        >
-          <RefreshCw size={15} />
-        </button>
-      </div>
-      {error && (
-        <div className="feature-error">
-          {error}
-          <button type="button" onClick={onRetry}>
-            تلاش دوباره
-          </button>
-        </div>
-      )}
-      {loading ? (
-        <div className="loading detail-loading">
-          <i />
-          <span>در حال دریافت گالری...</span>
-        </div>
-      ) : images.length ? (
-        <div className="product-image-manager-grid">
-          {images.map((image, index) => {
-            const isMain = Boolean(
-              norm(image, "isMain") ?? norm(image, "isPrimary"),
-            );
-            const imageId =
-              norm(image, "productImageId") ?? norm(image, "imageId") ?? index;
-            return (
-              <article key={String(imageId)}>
-                <div className="product-image-manager-preview">
-                  <img
-                    loading="lazy"
-                    decoding="async"
-                    src={resolveImageUrl(norm(image, "imageUrl"))}
-                    alt={String(
-                      norm(image, "altText") ??
-                        norm(image, "title") ??
-                        "تصویر محصول",
-                    )}
-                    onError={(event) => {
-                      event.currentTarget.style.display = "none";
-                    }}
-                  />
-                  {isMain && <span>تصویر اصلی</span>}
-                </div>
-                <small title={String(norm(image, "title") ?? "")}>
-                  {String(
-                    norm(image, "title") ||
-                      `تصویر ${(index + 1).toLocaleString("fa-IR")}`,
-                  )}
-                </small>
-                <div className="product-image-manager-actions">
-                  <button
-                    type="button"
-                    className={isMain ? "is-main" : ""}
-                    disabled={busy || isMain}
-                    onClick={() => onSetMain(image)}
-                  >
-                    {isMain ? "اصلی" : "انتخاب به‌عنوان اصلی"}
-                  </button>
-                  <button
-                    type="button"
-                    className="danger-link"
-                    disabled={busy}
-                    onClick={() => onDelete(image)}
-                  >
-                    حذف
-                  </button>
-                </div>
-              </article>
-            );
-          })}
-        </div>
-      ) : (
-        <p className="feature-muted">
-          هنوز تصویری برای این محصول ثبت نشده است. با انتخاب تصویر جدید، اولین
-          تصویر به‌عنوان تصویر اصلی ثبت می‌شود.
-        </p>
-      )}
-    </section>
-  );
+const galleryImageId = (image: AnyRecord) => Number(norm(image, "productImageId") ?? norm(image, "imageId"));
+function toGalleryImages(images: AnyRecord[]): GalleryImage[] {
+  return images.flatMap(image => {
+    const id = galleryImageId(image);
+    const url = String(norm(image, "imageUrl") ?? "");
+    if (!Number.isSafeInteger(id) || id <= 0 || !url) return [];
+    return [{
+      id, url, src: resolveImageUrl(url),
+      title: String(norm(image, "title") ?? ""),
+      altText: String(norm(image, "altText") ?? ""),
+      isMain: Boolean(norm(image, "isMain") ?? norm(image, "isPrimary")),
+      order: Number(norm(image, "displayOrder") ?? 0),
+    }];
+  });
 }
+
 
 function recordId(value: any, key: string) {
   const candidates = [
@@ -1768,73 +1604,9 @@ function DiscountCampaignCards({
   );
 }
 
-function CategoryCollection({
-  rows,
-  categories,
-  onBrowse,
-  onEdit,
-  onDetails,
-  onDelete,
-}: {
-  rows: AnyRecord[];
-  categories: CategoryOption[];
-  onBrowse: (id: number) => void;
-  onEdit: (row: AnyRecord) => void;
-  onDetails: (row: AnyRecord) => void;
-  onDelete: (row: AnyRecord) => void;
-}) {
-  return (
-    <div className="category-collection">
-      {rows.map((row) => {
-        const id = Number(row.categoryId);
-        const children = categories.filter(
-          (category) => category.parentId === id,
-        ).length;
-        return (
-          <article key={id}>
-            <button
-              className="category-collection-main"
-              onClick={() => onBrowse(id)}
-            >
-              <span className="category-collection-icon">
-                <FolderTree size={26} />
-              </span>
-              <strong>{row.name}</strong>
-              <small>
-                {children
-                  ? `${children.toLocaleString("fa-IR")} زیر‌دسته`
-                  : "مشاهده این دسته"}
-              </small>
-              <ChevronDown size={17} />
-            </button>
-            <div className="category-collection-meta">
-              <span className={`badge ${row.isActive ? "ok" : "muted"}`}>
-                {row.isActive ? "فعال" : "غیرفعال"}
-              </span>
-              <small>
-                ترتیب {Number(row.displayOrder || 0).toLocaleString("fa-IR")} ·
-                شناسه {id.toLocaleString("fa-IR")}
-              </small>
-            </div>
-            <div className="category-collection-actions">
-              <button onClick={() => onEdit(row)}>
-                <Pencil size={15} /> ویرایش
-              </button>
-              <button onClick={() => onDetails(row)}>
-                <Eye size={15} /> جزئیات
-              </button>
-              <button
-                onClick={() => onDelete(row)}
-                aria-label={`حذف دسته ${row.name}`}
-              >
-                <Trash2 size={15} />
-              </button>
-            </div>
-          </article>
-        );
-      })}
-    </div>
-  );
+function normalizeCategorySearch(value: string) {
+  return value.trim().toLocaleLowerCase("fa").replace(/[يى]/g, "ی").replace(/ك/g, "ک")
+    .replace(/[۰-۹٠-٩]/g, digit => String(digit.charCodeAt(0) - (digit >= "۰" ? 0x6f0 : 0x660)));
 }
 
 function ImageLibrary({
@@ -2648,10 +2420,12 @@ export function ResourceManager({ config }: { config: ResourceConfig }) {
   const [error, setError] = useState("");
   const [query, setQuery] = useState("");
   const isProduct = config.key === "products";
+  const isCategory = config.key === "categories";
+  const isCatalogList = isProduct || isCategory;
   const [catalogColumns, setCatalogColumns] = useState<ProductColumn[]>(() => productColumns.map(([key]) => key));
   const searchInputRef = useRef<HTMLInputElement>(null);
   const [page, setPage] = useState(1);
-  const [pageSize, setPageSize] = useState(() => Number(config.list.defaultQuery?.pageSize || 25));
+  const [pageSize, setPageSize] = useState(() => isCategory ? 10 : Number(config.list.defaultQuery?.pageSize || 25));
   const [productFilters, setProductFilters] = useState({
     brandId: "",
     categoryId: "",
@@ -2659,10 +2433,7 @@ export function ResourceManager({ config }: { config: ResourceConfig }) {
     sortBy: "newest",
   });
   const [categoryBrowsePath, setCategoryBrowsePath] = useState<number[]>([]);
-  const [categoryFilters, setCategoryFilters] = useState({
-    active: "",
-    sortBy: "order",
-  });
+  const [categoryFilters, setCategoryFilters] = useState<{ active: CategoryStatus; sortBy: CategorySort }>({ active: "", sortBy: "order" });
   const [vehicleModelOptions, setVehicleModelOptions] = useState<
     VehicleModelOption[]
   >([]);
@@ -2728,10 +2499,7 @@ export function ResourceManager({ config }: { config: ResourceConfig }) {
   const [productImages, setProductImages] = useState<AnyRecord[]>([]);
   const [imagesLoading, setImagesLoading] = useState(false);
   const [imagesError, setImagesError] = useState("");
-  const [pendingUploadedImage, setPendingUploadedImage] = useState<{
-    file: File;
-    url: string;
-  } | null>(null);
+  const [galleryDirty, setGalleryDirty] = useState(false);
   const formBaselineRef = useRef("");
   const editRequestId = useRef(0);
   useEffect(() => () => { editRequestId.current++; }, []);
@@ -2741,14 +2509,28 @@ export function ResourceManager({ config }: { config: ResourceConfig }) {
   );
   const hasUnsavedChanges =
     modal &&
-    Boolean(formBaselineRef.current) &&
-    currentEditorSignature !== formBaselineRef.current;
+    (galleryDirty || (Boolean(formBaselineRef.current) && currentEditorSignature !== formBaselineRef.current));
   useAdminUnsavedChanges(`resource-${config.key}`, Boolean(hasUnsavedChanges), `فرم ${config.title}`);
 
+  const loadCategories = useCallback(async () => {
+    setCategoryLoading(true);
+    setCategoryError("");
+    try {
+      const response = await api("api/Category/options", { query: isCategory ? { includeProductCounts: true } : undefined });
+      setCategories(flattenCategories(unwrapList(response)));
+    } catch (cause) {
+      setCategoryError(
+        cause instanceof Error ? cause.message : "خطا در دریافت دسته‌بندی‌ها",
+      );
+    } finally {
+      setCategoryLoading(false);
+    }
+  }, [isCategory]);
   const serverPaged = config.list.defaultQuery?.page !== undefined;
   const requestPage = serverPaged ? page : 1;
   const load = useCallback(
     async (signal?: AbortSignal) => {
+      if (isCategory) { await loadCategories(); return; }
       setLoading(true);
       setError("");
       try {
@@ -2789,10 +2571,11 @@ export function ResourceManager({ config }: { config: ResourceConfig }) {
         if (!signal?.aborted) setLoading(false);
       }
     },
-    [config, requestPage, pageSize, query, productFilters],
+    [config, isCategory, loadCategories, requestPage, pageSize, query, productFilters],
   );
 
   useEffect(() => {
+    if (isCategory) return;
     const controller = new AbortController();
     const timer = setTimeout(
       () => void load(controller.signal),
@@ -2802,7 +2585,7 @@ export function ResourceManager({ config }: { config: ResourceConfig }) {
       clearTimeout(timer);
       controller.abort();
     };
-  }, [load, query]);
+  }, [isCategory, load, query]);
   useEffect(() => {
     setPage(1);
   }, [query]);
@@ -2825,7 +2608,7 @@ export function ResourceManager({ config }: { config: ResourceConfig }) {
     setSelected(null);
     setEditing(null);
     setPage(1);
-    setPageSize(Number(config.list.defaultQuery?.pageSize || 25));
+    setPageSize(isCategory ? 10 : Number(config.list.defaultQuery?.pageSize || 25));
     setQuery("");
     setProductFilters({
       brandId: "",
@@ -2886,20 +2669,6 @@ export function ResourceManager({ config }: { config: ResourceConfig }) {
       if (previousFocus?.isConnected) previousFocus.focus();
     };
   }, [modal, Boolean(selected)]);
-  const loadCategories = useCallback(async () => {
-    setCategoryLoading(true);
-    setCategoryError("");
-    try {
-      const response = await api("api/Category/options");
-      setCategories(flattenCategories(unwrapList(response)));
-    } catch (cause) {
-      setCategoryError(
-        cause instanceof Error ? cause.message : "خطا در دریافت دسته‌بندی‌ها",
-      );
-    } finally {
-      setCategoryLoading(false);
-    }
-  }, []);
   const loadBrands = useCallback(async () => {
     setBrandLoading(true);
     setBrandError("");
@@ -3108,7 +2877,7 @@ export function ResourceManager({ config }: { config: ResourceConfig }) {
     });
     setFiles({});
     setPreviews({});
-    setPendingUploadedImage(null);
+    setGalleryDirty(false);
   };
   const closeModal = async (force = false) => {
     if (busy && !force) return;
@@ -3132,6 +2901,7 @@ export function ResourceManager({ config }: { config: ResourceConfig }) {
     const nextForm = {
       ...initial(config.fields),
       ...(config.key === "users" ? { roleName: "User" } : {}),
+      ...(isCategory ? { parentCategoryId: categoryBrowsePath.at(-1) ?? "", displayOrder: 0 } : {}),
       ...(config.key === "images"
         ? { imageType: "Gallery", displayOrder: 1 }
         : {}),
@@ -3355,8 +3125,6 @@ export function ResourceManager({ config }: { config: ResourceConfig }) {
     }
   };
   const onFileChange = (key: string, file?: File) => {
-    if (key === "imageUrl" && pendingUploadedImage?.file !== file)
-      setPendingUploadedImage(null);
     if (file) {
       const extension = file.name.split(".").pop()?.toLowerCase();
       const supportedTypes = [
@@ -3475,7 +3243,8 @@ export function ResourceManager({ config }: { config: ResourceConfig }) {
     }
   };
 
-  const save = async () => {
+  const save = async (keepProductOpen = true) => {
+    if (busy) return;
     setFormValidationError("");
     const rejectForm = (message: string) => {
       setFormValidationError(message);
@@ -3630,89 +3399,22 @@ export function ResourceManager({ config }: { config: ResourceConfig }) {
         const roleId = Number(form.roleName);
         if (roleId > 0) await api("api/Permissions/AssignRolesToUser", { method: "POST", body: { userId: Number(idOf(editing)), roleIds: [roleId] } });
       }
-      const imageFile = files.imageUrl;
-      let imageError = "";
-      let imageAdded = false;
-      if (config.key === "products" && imageFile) {
-        const productId =
-          recordId(response, config.idKey) ?? idOf(editing || {});
-        if (!productId)
-          throw new Error(
-            "محصول ذخیره شد اما شناسه آن برای آپلود تصویر دریافت نشد.",
-          );
-        try {
-          const mediaUrl =
-            pendingUploadedImage?.file === imageFile
-              ? pendingUploadedImage.url
-              : await uploadProductImage(imageFile, productId);
-          if (!pendingUploadedImage || pendingUploadedImage.file !== imageFile)
-            setPendingUploadedImage({ file: imageFile, url: mediaUrl });
-          // Re-read before deciding primary/order so an earlier gallery-load failure
-          // can never cause a new image to replace the existing primary image.
-          const existingImages = await fetchProductImages(productId);
-          setProductImages(existingImages);
-          setImagesError("");
-          const isFirstImage = existingImages.length === 0;
-          await api("api/product-images/create", {
-            method: "POST",
-            body: {
-              productId: Number(productId),
-              imageUrl: mediaUrl,
-              title: imageFile.name,
-              altText: imageFile.name,
-              isMain: isFirstImage,
-              displayOrder: existingImages.length,
-              imageType: isFirstImage ? "Main" : "Gallery",
-            },
-          });
-          imageAdded = true;
-          setPendingUploadedImage(null);
-          onFileChange("imageUrl", undefined);
-          try {
-            await refreshProductImages(productId);
-          } catch {
-            imageError =
-              "تصویر ثبت شد، اما تازه‌سازی گالری ناموفق بود؛ دکمهٔ تلاش دوباره را در گالری بزنید.";
+      show(editing ? config.singular + " ویرایش شد." : config.singular + " ایجاد شد.");
+      if (isProduct) {
+        const createdId = !editing ? Number(recordId(response, config.idKey)) : 0;
+        if ((!keepProductOpen && !galleryDirty) || (!editing && !createdId)) {
+          void closeModal(true);
+        } else {
+          const savedForm = createdId ? { ...form, productId: createdId } : form;
+          if (createdId) {
+            setEditing({ ...body, productId: createdId });
+            setForm(savedForm);
           }
-        } catch (cause) {
-          imageError =
-            cause instanceof Error ? cause.message : "ثبت تصویر ناموفق بود.";
+          formBaselineRef.current = editorStateSignature(savedForm, vehicleModelIds, {});
         }
+      } else {
+        void closeModal(true);
       }
-      show(
-        imageError
-          ? `محصول ذخیره شد: ${imageError}`
-          : imageAdded
-            ? "محصول ذخیره شد و تصویر جدید به گالری اضافه شد."
-            : editing
-              ? `${config.singular} ویرایش شد.`
-              : `${config.singular} ایجاد شد.`,
-        imageError ? "error" : undefined,
-      );
-      if (config.key === "products" && !editing) {
-        const createdId = Number(recordId(response, config.idKey));
-        if (createdId > 0) {
-          setEditing({ ...body, productId: createdId });
-          const savedForm = { ...form, productId: createdId };
-          setForm(savedForm);
-          formBaselineRef.current = editorStateSignature(
-            savedForm,
-            vehicleModelIds,
-            {},
-          );
-        } else closeModal(true);
-      } else if (
-        !imageError &&
-        !imageAdded &&
-        !(config.key === "products" && editing)
-      )
-        closeModal(true);
-      else
-        formBaselineRef.current = editorStateSignature(
-          form,
-          vehicleModelIds,
-          {},
-        );
       await load();
     } catch (cause) {
       show(
@@ -3803,76 +3505,49 @@ export function ResourceManager({ config }: { config: ResourceConfig }) {
       rows.length,
     [raw, rows],
   );
-  const serverSearch =
-    query.trim() && (config.key === "products" || config.key === "categories");
-  const filteredRows = useMemo(() => {
-    let result =
-      config.key === "categories" && !query.trim()
-        ? categories
-            .filter(
-              (category) =>
-                category.parentId === (categoryBrowsePath.at(-1) ?? null),
-            )
-            .map((category) => {
-              const fromPage = rows.find(
-                (row) =>
-                  Number(norm(row, "categoryId") ?? norm(row, "id")) ===
-                  category.id,
-              );
-              const parent = categories.find(
-                (item) => item.id === category.parentId,
-              );
-              return {
-                ...(category.record || {}),
-                ...(fromPage || {}),
-                categoryId: category.id,
-                name: category.name,
-                parentCategoryId: category.parentId,
-                parentCategoryName: parent?.name ?? null,
-              };
-            })
-        : serverSearch || !query.trim()
-          ? rows
-          : rows.filter((row) =>
-              Object.values(row).some(
-                (value) =>
-                  value != null &&
-                  typeof value !== "object" &&
-                  String(value)
-                    .toLocaleLowerCase()
-                    .includes(query.trim().toLocaleLowerCase()),
-              ),
-            );
-    if (config.key === "categories") {
-      if (categoryFilters.active)
-        result = result.filter(
-          (row) =>
-            Boolean(norm(row, "isActive")) ===
-            (categoryFilters.active === "active"),
-        );
-      result = [...result].sort((a, b) =>
-        categoryFilters.sortBy === "name"
-          ? String(norm(a, "name") ?? "").localeCompare(
-              String(norm(b, "name") ?? ""),
-              "fa",
-            )
-          : categoryFilters.sortBy === "newest"
-            ? Number(norm(b, "categoryId")) - Number(norm(a, "categoryId"))
-            : Number(norm(a, "displayOrder") ?? 0) -
-              Number(norm(b, "displayOrder") ?? 0),
-      );
+  const childCounts = useMemo(() => {
+    const counts = new Map<number, number>();
+    for (const category of categories) {
+      if (category.parentId !== null) counts.set(category.parentId, (counts.get(category.parentId) ?? 0) + 1);
     }
-    return result;
-  }, [
-    rows,
-    query,
-    serverSearch,
-    config.key,
-    categories,
-    categoryBrowsePath,
-    categoryFilters,
-  ]);
-  const categoryLocal = config.key === "categories" && !query.trim();
+    return counts;
+  }, [categories]);
+  const categoryRows = useMemo(() => {
+    if (!isCategory) return [];
+    const key = normalizeCategorySearch(query);
+    const parentId = categoryBrowsePath.at(-1) ?? null;
+    const parents = new Map(categories.map(item => [item.id, item.parentId]));
+    return categories.filter(category => {
+      if (!key) return category.parentId === parentId;
+      if (!normalizeCategorySearch(category.name).includes(key) && String(category.id) !== key) return false;
+      if (parentId === null) return true;
+      const seen = new Set<number>();
+      let candidate = category.parentId;
+      while (candidate !== null && !seen.has(candidate)) {
+        if (candidate === parentId) return true;
+        seen.add(candidate);
+        candidate = parents.get(candidate) ?? null;
+      }
+      return false;
+    }).map(category => ({ ...category.record, categoryId: category.id, name: category.name } as AnyRecord));
+  }, [isCategory, query, categories, categoryBrowsePath]);
+  const activeCategoryCount = categoryRows.filter(row => Boolean(norm(row, "isActive"))).length;
+  const categoryCounts = { "": categoryRows.length, active: activeCategoryCount, inactive: categoryRows.length - activeCategoryCount };
+  const filteredRows = useMemo(() => {
+    if (isCategory) {
+      const result = categoryRows.filter(row => !categoryFilters.active ||
+        Boolean(norm(row, "isActive")) === (categoryFilters.active === "active"));
+      return result.sort((a, b) => categoryFilters.sortBy === "name"
+        ? String(a.name).localeCompare(String(b.name), "fa")
+        : categoryFilters.sortBy === "newest" ? Number(b.categoryId) - Number(a.categoryId)
+        : Number(norm(a, "displayOrder") ?? 0) - Number(norm(b, "displayOrder") ?? 0) || Number(a.categoryId) - Number(b.categoryId));
+    }
+    if (isProduct || !query.trim()) return rows;
+    const term = query.trim().toLocaleLowerCase();
+    return rows.filter(row => Object.values(row).some(value => value != null && typeof value !== "object" &&
+      String(value).toLocaleLowerCase().includes(term)));
+  }, [rows, query, isProduct, isCategory, categoryRows, categoryFilters]);
+  const categoryLocal = isCategory;
   const pagedRows =
     serverPaged && !categoryLocal
       ? filteredRows
@@ -3891,12 +3566,29 @@ export function ResourceManager({ config }: { config: ResourceConfig }) {
     categoryLocal || !serverPaged
       ? filteredRows.length
       : total;
-  const categoryParent = categories.find(
-    (category) => category.id === categoryBrowsePath.at(-1),
-  );
   const categoryBreadcrumb = categoryBrowsePath
     .map((id) => categories.find((category) => category.id === id))
     .filter((item): item is CategoryOption => Boolean(item));
+  const browseCategory = (id: number | string) => {
+    const path: number[] = [];
+    let item = categories.find(category => category.id === Number(id));
+    while (item && !path.includes(item.id)) {
+      path.unshift(item.id);
+      if (item.parentId === null) break;
+      item = categories.find(category => category.id === item?.parentId);
+    }
+    setCategoryBrowsePath(path);
+    setQuery("");
+    setPage(1);
+  };
+  const listLoading = isCategory ? categoryLoading : loading;
+  const listError = isCategory ? categoryError : error;
+  useEffect(() => {
+    if (isCategory && !categoryLoading && !categoryError) {
+      const last = Math.max(1, Math.ceil(filteredRows.length / pageSize));
+      if (page > last) setPage(last);
+    }
+  }, [isCategory, categoryLoading, categoryError, filteredRows.length, page, pageSize]);
   const hasNext =
     serverPaged && !categoryLocal
       ? Number(total) > page * pageSize ||
@@ -4266,39 +3958,9 @@ export function ResourceManager({ config }: { config: ResourceConfig }) {
         return ["valueString", "valueNumeric", "valueBoolean", "optionId"].includes(field.key) && field.key !== allowedKey;
       })()),
   );
-  const productFieldGroups = [
-    {
-      id: "identity",
-      title: "شناسه و نام محصول",
-      hint: "نام روشن و کد یکتای کالا",
-      keys: ["productName", "productCode"],
-    },
-    {
-      id: "taxonomy",
-      title: "دسته‌بندی و برند",
-      hint: "جایگاه محصول در فروشگاه",
-      keys: ["categoryId", "brandId"],
-    },
-    {
-      id: "commerce",
-      title: "قیمت و مشخصات",
-      hint: "قیمت به ریال؛ موجودی از بخش انبار مدیریت می‌شود",
-      keys: ["basePrice", "weight", "maxPurchaseQuantity", "supplierId"],
-    },
-    {
-      id: "content",
-      title: "توضیحات محصول",
-      hint: "معرفی کوتاه و توضیحات کامل برای خریدار",
-      keys: ["shortDescription", "fullDescription"],
-    },
-    {
-      id: "publishing",
-      title: "تنظیمات نمایش",
-      hint: "وضعیت انتشار و ترتیب نمایش در فروشگاه",
-      keys: ["displayOrder", "isActive", "isFeatured", "imageUrl"],
-    },
-  ];
-  const productPageCount = Math.max(1, Math.ceil(Number(total) / pageSize));
+  const productBasicFields = ["productName", "productCode", "categoryId", "brandId", "basePrice",
+    "maxPurchaseQuantity", "supplierId", "weight", "displayOrder"];
+  const productPageCount = Math.max(1, Math.ceil(Number(visibleTotal) / pageSize));
   const productPages = [...new Set([1, page - 1, page, page + 1, productPageCount])]
     .filter(number => number >= 1 && number <= productPageCount).sort((a, b) => a - b);
   const firstProductRow = (page - 1) * pageSize + 1;
@@ -4306,7 +3968,7 @@ export function ResourceManager({ config }: { config: ResourceConfig }) {
 
   return (
     <>
-    <div className={isProduct ? catalogStyles.surface : undefined}>
+    <div className={isCatalogList ? catalogStyles.surface : undefined}>
       {isProduct ? <ProductListControls
         filters={productFilters}
         onFilters={next => { setPage(1); setProductFilters(next); }}
@@ -4319,7 +3981,21 @@ export function ResourceManager({ config }: { config: ResourceConfig }) {
         onQuery={next => { setPage(1); setQuery(next); }}
         searchRef={searchInputRef}
         onCreate={openCreate}
+      /> : isCategory ? <CategoryCatalogControls
+        query={query}
+        onQuery={next => { setPage(1); setQuery(next); }}
+        searchRef={searchInputRef}
+        status={categoryFilters.active}
+        counts={categoryLoading || categoryError ? null : categoryCounts}
+        onStatus={active => { setPage(1); setCategoryFilters(current => ({ ...current, active })); }}
+        sort={categoryFilters.sortBy}
+        onSort={sortBy => { setPage(1); setCategoryFilters(current => ({ ...current, sortBy })); }}
+        parent={categoryBrowsePath.at(-1)?.toString() ?? ""}
+        options={orderedCategoryOptions(categories)}
+        onParent={browseCategory}
+        onCreate={openCreate}
       /> : <>
+
       <div className="page-head">
         <div>
           <div className="eyebrow">{config.group}</div>
@@ -4359,34 +4035,6 @@ export function ResourceManager({ config }: { config: ResourceConfig }) {
             </button>
           )}
         </div>
-        {config.key === "categories" && (
-          <>
-            <CatalogDropdown
-              value={categoryFilters.active}
-              options={[
-                { value: "", label: "همه وضعیت‌ها" },
-                { value: "active", label: "فعال" },
-                { value: "inactive", label: "غیرفعال" },
-              ]}
-              placeholder="همه وضعیت‌ها"
-              onChange={(value) =>
-                setCategoryFilters((current) => ({ ...current, active: value }))
-              }
-            />
-            <CatalogDropdown
-              value={categoryFilters.sortBy}
-              options={[
-                { value: "order", label: "ترتیب نمایش" },
-                { value: "name", label: "نام الفبایی" },
-                { value: "newest", label: "جدیدترین" },
-              ]}
-              placeholder="ترتیب نمایش"
-              onChange={(value) =>
-                setCategoryFilters((current) => ({ ...current, sortBy: value }))
-              }
-            />
-          </>
-        )}
         <button type="button" onClick={() => void load()} className="ghost">
           ↻ بروزرسانی
         </button>
@@ -4405,44 +4053,16 @@ export function ResourceManager({ config }: { config: ResourceConfig }) {
         </div>
       </div>
       </>}
-      {config.key === "categories" && (
-        <nav className="category-breadcrumb" aria-label="مسیر دسته‌بندی">
-          <button
-            type="button"
-            className={categoryBrowsePath.length ? "" : "active"}
-            onClick={() => {
-              setCategoryBrowsePath([]);
-              setQuery("");
-              setPage(1);
-            }}
-          >
-            دسته‌های اصلی
-          </button>
-          {categoryBreadcrumb.map((category, index) => (
-            <span key={category.id}>
-              <i>‹</i>
-              <button
-                type="button"
-                className={
-                  index === categoryBreadcrumb.length - 1 ? "active" : ""
-                }
-                onClick={() => {
-                  setCategoryBrowsePath(categoryBrowsePath.slice(0, index + 1));
-                  setQuery("");
-                  setPage(1);
-                }}
-              >
-                {category.name}
-              </button>
-            </span>
-          ))}
-          {categoryParent && (
-            <small>{visibleRows.length.toLocaleString("fa-IR")} زیر‌دسته</small>
-          )}
-        </nav>
-      )}
-      {isProduct && <div className={catalogStyles.listInfo}>
-        <span aria-live="polite">{!loading && !error && (visibleRows.length
+      {isCategory && <nav className={categoryStyles.crumbs} aria-label="مسیر دسته‌بندی">
+        <button type="button" aria-current={!categoryBrowsePath.length ? "location" : undefined} onClick={() => browseCategory("")}>ریشه</button>
+        {categoryBreadcrumb.map((category, index) => <Fragment key={category.id}>
+          <span aria-hidden="true">‹</span>
+          <button type="button" aria-current={index === categoryBreadcrumb.length - 1 ? "location" : undefined}
+            onClick={() => browseCategory(category.id)}>{category.name}</button>
+        </Fragment>)}
+      </nav>}
+      {isCatalogList && <div className={catalogStyles.listInfo}>
+        <span aria-live="polite">{!listLoading && !listError && (visibleRows.length
           ? `${firstProductRow.toLocaleString("fa-IR")} تا ${lastProductRow.toLocaleString("fa-IR")} از ${Number(visibleTotal).toLocaleString("fa-IR")} ردیف`
           : "۰ ردیف")}</span>
         <label>ردیف در صفحه <select aria-label="تعداد ردیف در هر صفحه" value={pageSize}
@@ -4451,15 +4071,15 @@ export function ResourceManager({ config }: { config: ResourceConfig }) {
         </select></label>
       </div>}
       <div className="card table-card">
-        {error ? (
+        {listError ? (
           <div className="error-state">
             <b>دریافت اطلاعات ناموفق بود</b>
-            <span>{error}</span>
+            <span>{listError}</span>
             <button type="button" onClick={() => void load()}>
               تلاش مجدد
             </button>
           </div>
-        ) : loading ? (
+        ) : listLoading ? (
           <div className="loading">
             <i />
             <span>در حال دریافت اطلاعات از بک‌اند...</span>
@@ -4504,18 +4124,18 @@ export function ResourceManager({ config }: { config: ResourceConfig }) {
             onDetails={(row) => void openDetails(row)}
             onDelete={(row) => void remove(row)}
           />
-        ) : config.key === "categories" ? (
-          <CategoryCollection
-            rows={visibleRows}
-            categories={categories}
-            onBrowse={(id) => {
-              setCategoryBrowsePath((current) => [...current, id]);
-              setQuery("");
-              setPage(1);
-            }}
-            onEdit={(row) => void openEdit(row)}
-            onDetails={(row) => void openDetails(row)}
-            onDelete={(row) => void remove(row)}
+        ) : isCategory ? (
+          <CategoryCatalogTable
+            rows={visibleRows.map(row => {
+              const id = Number(norm(row, "categoryId"));
+              const count = norm(row, "productCount");
+              return { id, name: String(norm(row, "name")), active: Boolean(norm(row, "isActive")),
+                children: childCounts.get(id) ?? 0, products: count == null ? null : Number(count) };
+            })}
+            onBrowse={browseCategory}
+            onEdit={id => { const row = visibleRows.find(item => Number(norm(item, "categoryId")) === id); if (row) void openEdit(row); }}
+            onDetails={id => { const row = visibleRows.find(item => Number(norm(item, "categoryId")) === id); if (row) void openDetails(row); }}
+            onDelete={id => { const row = visibleRows.find(item => Number(norm(item, "categoryId")) === id); if (row) void remove(row); }}
           />
         ) : config.key === "images" ? (
           <ImageLibrary
@@ -4675,7 +4295,7 @@ export function ResourceManager({ config }: { config: ResourceConfig }) {
           </div>
         )}
       </div>
-      {!isProduct && ((serverPaged && !categoryLocal) || filteredRows.length > pageSize) && (
+      {!isCatalogList && ((serverPaged && !categoryLocal) || filteredRows.length > pageSize) && (
         <div className="pagination">
           <label className="pagination-size">
             <span>ردیف در صفحه</span>
@@ -4709,14 +4329,14 @@ export function ResourceManager({ config }: { config: ResourceConfig }) {
           </button>
         </div>
       )}
-      {isProduct && productPageCount > 1 && <nav className={catalogStyles.pages} aria-label="صفحه‌بندی قطعات">
-        <button type="button" disabled={page === 1 || loading} onClick={() => setPage(page - 1)}>قبلی</button>
+      {isCatalogList && productPageCount > 1 && <nav className={catalogStyles.pages} aria-label={isCategory ? "صفحه‌بندی دسته‌بندی‌ها" : "صفحه‌بندی قطعات"}>
+        <button type="button" disabled={page === 1 || listLoading} onClick={() => setPage(page - 1)}>قبلی</button>
         {productPages.map((number, index) => <Fragment key={number}>
           {index > 0 && number - productPages[index - 1] > 1 && <span aria-hidden="true">…</span>}
-          <button type="button" disabled={loading} aria-current={page === number ? "page" : undefined}
+          <button type="button" disabled={listLoading} aria-current={page === number ? "page" : undefined}
             aria-label={"صفحه " + number.toLocaleString("fa-IR")} onClick={() => setPage(number)}>{number.toLocaleString("fa-IR")}</button>
         </Fragment>)}
-        <button type="button" disabled={page >= productPageCount || loading} onClick={() => setPage(page + 1)}>بعدی</button>
+        <button type="button" disabled={page >= productPageCount || listLoading} onClick={() => setPage(page + 1)}>بعدی</button>
       </nav>}
     </div>
       {modal && (
@@ -4727,47 +4347,20 @@ export function ResourceManager({ config }: { config: ResourceConfig }) {
         >
           <div
             ref={modalRef}
-            className={`modal resource-modal ${config.key === "products" ? "catalog-editor" : ""} ${config.key === "bundles" ? "bundle-editor" : ""}`}
+            className={`modal resource-modal ${isProduct ? "catalog-editor " + editorStyles.editor : ""} ${config.key === "bundles" ? "bundle-editor" : ""} ${isCategory ? categoryStyles.editor : ""}`}
             role="dialog"
             aria-modal="true"
             aria-labelledby="resource-modal-title"
             onMouseDown={(event) => event.stopPropagation()}
           >
             <header className="resource-modal-header">
-              <div className="modal-heading">
-                <span className="modal-heading-icon">
-                  <Upload size={18} />
-                </span>
-                <div>
-                  <b id="resource-modal-title">
-                    {editing
-                      ? `ویرایش ${config.singular}`
-                      : `ایجاد ${config.singular}`}
-                  </b>
-                  <span>
-                    {config.key === "products"
-                      ? editing
-                        ? "اطلاعات محصول را بخش‌به‌بخش مدیریت کنید؛ ذخیره، پنجره را باز نگه می‌دارد."
-                        : "اطلاعات پایه را ثبت کنید؛ پس از ذخیره، گالری و ویژگی‌ها فعال می‌شوند."
-                      : config.key === "users"
-                        ? editing
-                          ? "اطلاعات حساب، وضعیت و نقش کاربر را یک‌جا ویرایش کنید."
-                          : "نقش کاربر را از فهرست انتخاب کنید؛ رمز باید حداقل ۶ کاراکتر باشد."
-                        : config.key === "categories" && editing
-                          ? "اطلاعات دسته و محصولات مرتبط را جداگانه مدیریت کنید."
-                          : "فیلدهای ستاره‌دار الزامی هستند."}
-                  </span>
-                  {config.key === "products" && editing && (
-                    <div className="product-editor-heading-meta">
-                      <span>شناسه {String(idOf(editing) ?? "—")}</span>
-                      <span>{form.isActive ? "فعال" : "غیرفعال"}</span>
-                    </div>
-                  )}
-                </div>
-              </div>
-              <button type="button" onClick={() => closeModal()} aria-label="بستن" disabled={busy}>
-                ×
-              </button>
+              {isProduct ? <h2 id="resource-modal-title">{editing ? "ویرایش قطعه" : "افزودن قطعه"}</h2> :
+                <div className="modal-heading">
+                  <span className="modal-heading-icon"><Upload size={18} /></span>
+                  <div><b id="resource-modal-title">{isCategory ? (editing ? "ویرایش دسته‌بندی" : "افزودن دسته‌بندی") : editing ? "ویرایش " + config.singular : "ایجاد " + config.singular}</b>
+                    {!isCategory && <span>فیلدهای ستاره‌دار الزامی هستند.</span>}</div>
+                </div>}
+              <button type="button" onClick={() => void closeModal()} aria-label="بستن" disabled={busy}>×</button>
             </header>
             <div
               className="resource-modal-body"
@@ -4782,25 +4375,7 @@ export function ResourceManager({ config }: { config: ResourceConfig }) {
                   <span>{formValidationError}</span>
                 </div>
               )}
-              {config.key === "products" && editing && (
-                <ProductEditorNavigation
-                  active={activeProductTab}
-                  imageCount={productImages.length}
-                  vehicleCount={vehicleModelIds.length}
-                  detailsComplete={Boolean(
-                    String(form.productName || "").trim() &&
-                      String(form.productCode || "").trim() &&
-                      Number(form.categoryId) > 0 &&
-                      String(form.basePrice ?? "").trim() !== "" &&
-                      Number(form.basePrice) >= 0,
-                  )}
-                  descriptionComplete={Boolean(
-                    String(form.shortDescription || "").trim() &&
-                      String(form.fullDescription || "").trim(),
-                  )}
-                  onChange={setActiveProductTab}
-                />
-              )}
+              {isProduct && <ProductEditorNavigation active={activeProductTab} saved={Boolean(editing)} onChange={setActiveProductTab} />}
               {config.key === "categories" && editing && (
                 <nav
                   className="product-edit-tabs"
@@ -4858,124 +4433,35 @@ export function ResourceManager({ config }: { config: ResourceConfig }) {
                   می‌شود.
                 </p>
               )}
-              {(!editing || activeProductTab === "details") && (
+              {isProduct && activeProductTab === "details" && (
+                <div className={"form-grid " + editorStyles.basics}>
+                  {productBasicFields.map(key => {
+                    const field = editorFields.find(item => item.key === key);
+                    if (!field) return null;
+                    const label = key === "productName" ? "نام قطعه" : key === "productCode" ? "کد قطعه" : field.label;
+                    const placeholder = key === "productName" ? "مثلاً کارتل روغن موتور" : key === "productCode" ? "0012" : field.placeholder;
+                    return renderEditorField({ ...field, label, placeholder });
+                  })}
+                  <div className={editorStyles.switches}>
+                    {editorFields.filter(field => field.key === "isActive" || field.key === "isFeatured").map(renderEditorField)}
+                  </div>
+                </div>
+              )}
+              {isCategory && (!editing || activeProductTab === "details") && (
+                <div className={"form-grid " + categoryStyles.formFields}>
+                  {["name", "parentCategoryId", "imageUrl", "displayOrder", "isActive", "description"].map(key => {
+                    const field = editorFields.find(item => item.key === key);
+                    return field ? renderEditorField(field) : null;
+                  })}
+                </div>
+              )}
+              {!isProduct && !isCategory && (!editing || activeProductTab === "details") && (
                 <section className="form-section">
                   <div className="form-section-heading">
-                    <div>
-                      <b>اطلاعات اصلی</b>
-                      <span>فیلدهای ستاره‌دار الزامی هستند.</span>
-                    </div>
+                    <div><b>اطلاعات اصلی</b><span>فیلدهای ستاره‌دار الزامی هستند.</span></div>
                     <span className="required-hint">* الزامی</span>
                   </div>
-                  {config.key === "products" ? (
-                    <div className="product-editor-sections">
-                      {editing && (
-                        <div className="product-editor-preview">
-                          <ProductThumbnail
-                            key={
-                              productImages[0]?.imageUrl ||
-                              norm(editing, "imageUrl")
-                            }
-                            value={
-                              productImages[0]?.imageUrl ||
-                              norm(editing, "imageUrl")
-                            }
-                          />
-                          <div>
-                            <strong>{form.productName || "محصول"}</strong>
-                            <small>کد محصول: {form.productCode || "—"}</small>
-                            <div className="product-editor-preview-meta">
-                              <span className={form.isActive ? "badge ok" : "badge muted"}>{form.isActive ? "فعال در فروشگاه" : "غیرفعال"}</span>
-                              <span>{productImages.length.toLocaleString("fa-IR")} تصویر</span>
-                              <span>{vehicleModelIds.length.toLocaleString("fa-IR")} خودروی سازگار</span>
-                            </div>
-                          </div>
-                          <div className="product-editor-completion" aria-label="وضعیت تکمیل اطلاعات">
-                            <span>اطلاعات ضروری</span>
-                            <b>{[
-                              String(form.productName || "").trim(),
-                              String(form.productCode || "").trim(),
-                              Number(form.categoryId) > 0 ? form.categoryId : "",
-                              String(form.basePrice ?? "").trim(),
-                            ].filter(Boolean).length.toLocaleString("fa-IR")} از ۴</b>
-                          </div>
-                        </div>
-                      )}
-                      {productFieldGroups
-                        .filter(
-                          (group) =>
-                            !editing || group.title !== "توضیحات محصول",
-                        )
-                        .map((group) => (
-                          <section
-                            className={`product-editor-section product-editor-section-${group.id}`}
-                            key={group.title}
-                          >
-                            <header>
-                              <b>{group.title}</b>
-                              <small>{group.hint}</small>
-                            </header>
-                            <div className="form-grid">
-                              {editorFields
-                                .filter((field) =>
-                                  group.keys.includes(field.key),
-                                )
-                                .map(renderEditorField)}
-                            </div>
-                          </section>
-                        ))}
-                      {editing && (
-                        <section className="product-editor-section product-editor-section-quick-links">
-                          <header>
-                            <b>دسته، خودرو و تصویر</b>
-                            <small>
-                              این موارد را همین‌جا ویرایش کنید؛ با دکمهٔ ذخیرهٔ محصول ثبت می‌شوند.
-                            </small>
-                          </header>
-                          <ProductVehicleModelPicker
-                            options={vehicleModelOptions}
-                            selected={vehicleModelIds}
-                            loading={vehicleModelsLoading}
-                            onChange={setVehicleModelIds}
-                          />
-                          <div className="product-add-image product-inline-image">
-                            <div className="form-section-heading">
-                              <div>
-                                <b>افزودن تصویر</b>
-                                <span>
-                                  تصویر فعلی حفظ می‌شود؛ تصویر تازه به گالری اضافه خواهد شد.
-                                </span>
-                              </div>
-                            </div>
-                            <Field
-                              f={{
-                                key: "imageUrl",
-                                label: "انتخاب تصویر",
-                                type: "image",
-                              } as FieldDef}
-                              value=""
-                              preview={previews.imageUrl}
-                              file={files.imageUrl}
-                              onChange={() => undefined}
-                              onFileChange={(file) => onFileChange("imageUrl", file)}
-                            />
-                          </div>
-                        </section>
-                      )}
-                    </div>
-                  ) : (
-                    <div className="form-grid">
-                      {editorFields.map(renderEditorField)}
-                    </div>
-                  )}
-                  {config.key === "products" && !editing && (
-                    <ProductVehicleModelPicker
-                      options={vehicleModelOptions}
-                      selected={vehicleModelIds}
-                      loading={vehicleModelsLoading}
-                      onChange={setVehicleModelIds}
-                    />
-                  )}
+                  <div className="form-grid">{editorFields.map(renderEditorField)}</div>
                 </section>
               )}
               {config.key === "categories" &&
@@ -4991,81 +4477,49 @@ export function ResourceManager({ config }: { config: ResourceConfig }) {
                 activeProductTab === "bundleItems" && (
                   <BundleItemsManager bundleId={Number(idOf(editing))} />
                 )}
-              {config.key === "products" &&
-                editing &&
-                activeProductTab === "description" && (
-                  <section className="product-editor-section">
-                    <header>
-                      <b>توضیحات محصول</b>
-                      <small>
-                        متنی روشن درباره کاربرد و مشخصات کالا بنویسید.
-                      </small>
-                    </header>
-                    <div className="form-grid">
-                      {editorFields
-                        .filter((field) =>
-                          ["shortDescription", "fullDescription"].includes(
-                            field.key,
-                          ),
-                        )
-                        .map(renderEditorField)}
-                    </div>
-                  </section>
-                )}
-              {config.key === "products" &&
-                editing &&
-                activeProductTab === "vehicles" && (
-                  <ProductVehicleModelPicker
-                    options={vehicleModelOptions}
-                    selected={vehicleModelIds}
-                    loading={vehicleModelsLoading}
-                    onChange={setVehicleModelIds}
-                  />
-                )}
-              {config.key === "products" &&
-                editing &&
-                activeProductTab === "images" && (
+              {isProduct && activeProductTab === "description" && (
+                <section className={editorStyles.description}>
+                  <div className="form-grid">
+                    {editorFields.filter(field => ["shortDescription", "fullDescription"].includes(field.key)).map(renderEditorField)}
+                  </div>
+                  <details className={editorStyles.preview}>
+                    <summary>پیش‌نمایش</summary>
+                    {String(form.shortDescription ?? "").trim() && <p>{String(form.shortDescription)}</p>}
+                    {String(form.fullDescription ?? "").trim() && <p>{String(form.fullDescription)}</p>}
+                    {!String(form.shortDescription ?? "").trim() && !String(form.fullDescription ?? "").trim() && <p>هنوز توضیحی وارد نشده است.</p>}
+                  </details>
+                </section>
+              )}
+              {isProduct && activeProductTab === "vehicles" && (
+                <ProductVehicleModelPicker options={vehicleModelOptions} selected={vehicleModelIds}
+                  loading={vehicleModelsLoading} onChange={setVehicleModelIds} />
+              )}
+              {isProduct && editing && (
+                <div hidden={activeProductTab !== "images"}>
                   <div className="product-edit-tab-panel">
-                    <ProductImageGalleryManager
-                      images={productImages}
+                    <ProductEditorGallery
+                      key={String(idOf(editing))}
+                      productId={Number(idOf(editing))}
+                      images={toGalleryImages(productImages)}
                       loading={imagesLoading}
                       error={imagesError}
                       busy={busy}
-                      onSetMain={(image) => void setProductImageMain(image)}
-                      onDelete={(image) => void deleteProductImage(image)}
-                      onRetry={() =>
-                        void refreshProductImages(idOf(editing)).catch(
-                          () => undefined,
-                        )
-                      }
+                      onBusy={setBusy}
+                      onDirty={setGalleryDirty}
+                      readImages={async () => toGalleryImages(await refreshProductImages(idOf(editing)))}
+                      uploadImage={uploadProductImage}
+                      onSetMain={id => {
+                        const image = productImages.find(row => galleryImageId(row) === id);
+                        if (image) void setProductImageMain(image);
+                      }}
+                      onDelete={id => {
+                        const image = productImages.find(row => galleryImageId(row) === id);
+                        if (image) void deleteProductImage(image);
+                      }}
                     />
-                    <section className="form-section product-add-image">
-                      <div className="form-section-heading">
-                        <div>
-                          <b>افزودن تصویر به گالری</b>
-                          <span>
-                            این تصویر به تصاویر فعلی اضافه می‌شود و تصویرهای
-                            قبلی حفظ می‌شوند.
-                          </span>
-                        </div>
-                      </div>
-                      <Field
-                        f={
-                          {
-                            key: "imageUrl",
-                            label: "تصویر جدید",
-                            type: "image",
-                          } as FieldDef
-                        }
-                        value=""
-                        preview={previews.imageUrl}
-                        file={files.imageUrl}
-                        onChange={() => undefined}
-                        onFileChange={(file) => onFileChange("imageUrl", file)}
-                      />
-                    </section>
                   </div>
-                )}
+                </div>
+              )}
               {config.key === "products" &&
                 editing &&
                 activeProductTab === "features" && (
@@ -5074,57 +4528,28 @@ export function ResourceManager({ config }: { config: ResourceConfig }) {
                   </div>
                 )}
             </div>
-            <footer className={config.key === "products" ? "product-editor-footer" : ""}>
-              {hasUnsavedChanges && <div className="resource-unsaved-note"><TriangleAlert size={16}/><span>تغییرات هنوز ذخیره نشده‌اند</span></div>}
-              {editing && <div className="product-editor-footer-note"><CircleCheck size={17} /><span>{config.key === "products" ? "پس از ذخیره، همین پنجره باز می‌ماند تا ویرایش را ادامه دهید." : "برای ذخیره سریع از میانبر صفحه‌کلید استفاده کنید."}</span><kbd>Ctrl + S</kbd></div>}
-              {config.key === "products" && editing && (() => {
-                const steps: ProductEditorTab[] = ["details", "images", "features", "description", "vehicles"];
-                const currentIndex = Math.max(0, steps.indexOf(activeProductTab));
-                return (
-                  <div className="product-editor-step-actions" aria-label="جابجایی بین مراحل ویرایش محصول">
-                    <button
-                      type="button"
-                      className="ghost product-editor-step-button"
-                      disabled={currentIndex === 0}
-                      onClick={() => setActiveProductTab(steps[currentIndex - 1])}
-                    >
-                      <ArrowRight size={16} />
-                      مرحله قبل
-                    </button>
-                    <span>مرحله {(currentIndex + 1).toLocaleString("fa-IR")} از {steps.length.toLocaleString("fa-IR")}</span>
-                    <button
-                      type="button"
-                      className="ghost product-editor-step-button"
-                      disabled={currentIndex === steps.length - 1}
-                      onClick={() => setActiveProductTab(steps[currentIndex + 1])}
-                    >
-                      مرحله بعد
-                      <ArrowLeft size={16} />
-                    </button>
-                  </div>
-                );
-              })()}
-              <button type="button" className="ghost" disabled={busy} onClick={() => closeModal()}>
-                {hasUnsavedChanges ? "انصراف" : "بستن"}
-              </button>
+            {isProduct ? <footer className={editorStyles.footer}>
+              <div className={editorStyles.footerInfo}>
+                <span>{editing ? "شناسه " + Number(idOf(editing)).toLocaleString("fa-IR") : "برای فعال شدن گالری، ابتدا ذخیره کنید."}</span>
+                {hasUnsavedChanges && <span className={editorStyles.dirty}>تغییرات ذخیره نشده‌اند</span>}
+              </div>
+              <div className={editorStyles.footerActions}>
+                {editing && !busy ? <Link className="ghost" href={"/admin/productTools?productId=" + idOf(editing)}>ابزارهای محصول</Link>
+                  : <button type="button" className="ghost" disabled>ابزارهای محصول</button>}
+                <button type="button" className="ghost" aria-keyshortcuts="Control+S" disabled={busy} onClick={() => void save(true)}>ذخیره و ادامه ویرایش</button>
+                <button type="button" className="primary" disabled={busy} onClick={() => void save(false)}>
+                  {busy ? "در حال ذخیره…" : editing ? "ذخیره تغییرات" : "ثبت قطعه"}
+                </button>
+              </div>
+            </footer> : <footer>
+              {hasUnsavedChanges && <div className="resource-unsaved-note"><TriangleAlert size={16} /><span>تغییرات هنوز ذخیره نشده‌اند</span></div>}
+              <button type="button" className="ghost" disabled={busy} onClick={() => void closeModal()}>{hasUnsavedChanges ? "انصراف" : "بستن"}</button>
               {!(config.key === "bundles" && editing && activeProductTab === "bundleItems") && (
-                <button
-                  type="button"
-                  className="primary"
-                  disabled={busy}
-                  aria-keyshortcuts="Control+S"
-                  onClick={() => void save()}
-                >
-                  {busy
-                    ? "در حال ذخیره..."
-                    : config.key === "products" && editing
-                      ? "ذخیره و ادامه ویرایش"
-                      : editing
-                        ? "ذخیره تغییرات"
-                        : `ایجاد ${config.singular}`}
+                <button type="button" className="primary" disabled={busy} aria-keyshortcuts="Control+S" onClick={() => void save()}>
+                  {busy ? "در حال ذخیره…" : isCategory ? "ذخیره" : editing ? "ذخیره تغییرات" : "ایجاد " + config.singular}
                 </button>
               )}
-            </footer>
+            </footer>}
           </div>
         </div>
       )}
@@ -5136,7 +4561,7 @@ export function ResourceManager({ config }: { config: ResourceConfig }) {
         >
           <aside
             ref={drawerRef}
-            className={`drawer ${config.key === "products" ? "product-detail-drawer" : ""}`}
+            className={`drawer ${isProduct ? "product-detail-drawer " + editorStyles.drawer : ""}`}
             role="dialog"
             aria-modal="true"
             aria-labelledby="resource-drawer-title"
@@ -5145,16 +4570,14 @@ export function ResourceManager({ config }: { config: ResourceConfig }) {
             <header>
               <div>
                 <b id="resource-drawer-title">
-                  {config.key === "products"
-                    ? (norm(selected, "productName") ??
-                      norm(selected, "name") ??
-                      "جزئیات محصول")
+                  {isProduct
+                    ? "جزئیات قطعه"
                     : `جزئیات ${config.singular}`}
                 </b>
-                <span>شناسه: {String(idOf(selected) ?? "—")}</span>
+                {!isProduct && <span>شناسه: {String(idOf(selected) ?? "—")}</span>}
               </div>
               <div className="drawer-header-actions">
-                {!config.readOnly && config.update && (
+                {!isProduct && !config.readOnly && config.update && (
                   <button
                     type="button"
                     className="drawer-edit-action"
@@ -5174,7 +4597,7 @@ export function ResourceManager({ config }: { config: ResourceConfig }) {
                 </button>
               </div>
             </header>
-            {config.key === "products" ? (
+            {isProduct ? <>
               <div className="product-detail-drawer-body">
                 {detailLoading && (
                   <div className="loading detail-loading">
@@ -5201,7 +4624,15 @@ export function ResourceManager({ config }: { config: ResourceConfig }) {
                   product={selected}
                 />
               </div>
-            ) : config.key === "categories" ? (
+              <footer className={editorStyles.drawerFooter}>
+                <Link className="ghost" href={"/admin/productTools?productId=" + idOf(selected)}>ابزارهای محصول</Link>
+                <button type="button" className="primary" disabled={detailLoading} onClick={() => {
+                  const record = selected;
+                  closeDetails();
+                  void openEdit(record);
+                }}>ویرایش قطعه</button>
+              </footer>
+            </> : config.key === "categories" ? (
               <CategoryDetailsPanel
                 category={selected}
                 categories={categories}
