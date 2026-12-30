@@ -3483,6 +3483,25 @@ export function ResourceManager({ config }: { config: ResourceConfig }) {
         show(`مقدار ${field.label} نامعتبر است`, "error");
         return;
       }
+      if (field.type === "url" && String(value ?? "").trim()) {
+        try {
+          const parsed = new URL(String(value).trim());
+          if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
+            throw new Error("unsupported protocol");
+          }
+        } catch {
+          show(`آدرس ${field.label} باید با http:// یا https:// شروع شود.`, "error");
+          return;
+        }
+      }
+      if (field.type === "json" && String(value ?? "").trim()) {
+        try {
+          JSON.parse(String(value));
+        } catch {
+          show(`${field.label} باید JSON معتبر باشد.`, "error");
+          return;
+        }
+      }
     }
     setBusy(true);
     try {
