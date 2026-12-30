@@ -2692,6 +2692,7 @@ export function ResourceManager({ config }: { config: ResourceConfig }) {
   const [roles, setRoles] = useState<AnyRecord[]>([]);
   const [rolesLoading, setRolesLoading] = useState(false);
   const [busy, setBusy] = useState(false);
+  const deleteRequestsRef = useRef(new Set<string>());
   const [selected, setSelected] = useState<AnyRecord | null>(null);
   const [detailLoading, setDetailLoading] = useState(false);
   const detailRequestId = useRef(0);
@@ -3723,19 +3724,22 @@ export function ResourceManager({ config }: { config: ResourceConfig }) {
   });
 
   const remove = async (row: AnyRecord) => {
-    if (
-      !config.delete ||
-      !(await confirm({ title: `حذف ${config.singular}`, message: `حذف ${config.singular} با شناسه ${idOf(row)} انجام شود؟`, confirmLabel: `حذف ${config.singular}`, danger: true }))
-    )
-      return;
+    const id = idOf(row);
+    if (!config.delete || id === undefined || id === null || id === "") return;
+    const requestKey = `${config.key}:${String(id)}`;
+    if (deleteRequestsRef.current.has(requestKey)) return;
+    deleteRequestsRef.current.add(requestKey);
     try {
-      await api(fillPath(config.delete.path, { id: idOf(row) }), {
+      if (!(await confirm({ title: `حذف ${config.singular}`, message: `حذف ${config.singular} با شناسه ${id} انجام شود؟`, confirmLabel: `حذف ${config.singular}`, danger: true }))) return;
+      await api(fillPath(config.delete.path, { id }), {
         method: "DELETE",
       });
       show("حذف انجام شد.");
       await load();
     } catch (cause) {
       show(cause instanceof Error ? cause.message : "حذف ناموفق بود.", "error");
+    } finally {
+      deleteRequestsRef.current.delete(requestKey);
     }
   };
   const total = useMemo(
