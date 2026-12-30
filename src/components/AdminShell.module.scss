@@ -51,7 +51,7 @@
 :global(.admin-v3-content .page-head p) { font-size: 14px; }
 :global(.admin-v3-content th) { font-size: 13px; }
 :global(.admin-v3-content td) { font-size: 14px; }
-:global(.admin-v3-content small) { font-size: max(12px, 1em); }
+:global(.admin-v3-content small) { font-size: max(13px, 1em); }
 
 .collapsed .sidebar { width: var(--nav-mini-width); padding-inline: 10px; }
 .brandRow { display: flex; align-items: center; min-height: 52px; gap: 10px; }
@@ -318,7 +318,7 @@
 :global(.admin-v3-content .page-head p) { font-size: 14px; }
 :global(.admin-v3-content th) { font-size: 13px; }
 :global(.admin-v3-content td) { font-size: 14px; }
-:global(.admin-v3-content small) { font-size: max(12px, 1em); }
+:global(.admin-v3-content small) { font-size: max(13px, 1em); }
 
 /* Navigation keeps the current area open while making other groups easy to scan. */
 .groupTitle {

@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Boxes, ChevronLeft, ChevronDown, FolderTree, PackagePlus, Search, Sparkles, Tag } from 'lucide-react';
-import { api, unwrapData, unwrapList } from '@/lib/api';
+import { API_BASE, api, unwrapData, unwrapList } from '@/lib/api';
 import { useToast } from './Toast';
 import { useConfirm } from './ConfirmProvider';
 import styles from './CatalogWorkspaces.module.css';
@@ -10,6 +10,7 @@ import styles from './CatalogWorkspaces.module.css';
 type Row = Record<string, any>;
 type Category = { id:number; name:string; parentId:number|null; children:Category[]; raw:Row };
 const get=(o:Row|undefined,k:string)=>{if(!o)return undefined;const hit=Object.keys(o).find(x=>x.toLowerCase()===k.toLowerCase());return hit?o[hit]:undefined};
+const brandImage=(value:unknown)=>{const path=String(value??'').trim();return path?(path.startsWith('/')?`${API_BASE}${path}`:path):''};
 const productId=(p:Row)=>Number(get(p,'productId')??get(p,'id'));
 const productName=(p:Row)=>String(get(p,'productName')??get(p,'name')??`محصول ${productId(p)}`);
 const totalPages=(response:unknown,pageSize:number)=>{const data=unwrapData(response) as Row;const explicit=Number(get(data,'totalPages'));if(explicit>0)return explicit;const total=Number(get(data,'totalCount'));return total>0?Math.ceil(total/pageSize):1};
@@ -335,7 +336,7 @@ export function BrandsWorkspace() {
 
   return <div className={styles.brandWorkspace}>
     <div className="page-head"><div><div className="eyebrow">کاتالوگ</div><h1>برندها و محصولات</h1><p>نام یا کد محصول را جست‌وجو کنید و به برند دلخواه اختصاص دهید.</p></div></div>
-    {brandsLoading ? <div className="card loading" role="status"><i/><span>در حال دریافت برندها…</span></div> : brandsError ? <div className="card error-state" role="alert"><b>دریافت برندها ناموفق بود</b><span>{brandsError}</span><button type="button" className="ghost" onClick={() => void loadBrands()}>تلاش دوباره</button></div> : brands.length ? <div className="brand-grid">{brands.map((brand) => <article className="card brand-card" key={get(brand, 'brandId')}><div className="brand-avatar">{String(get(brand, 'name') ?? 'ب').slice(0, 1)}</div><div><h3>{get(brand, 'name')}</h3><p>{get(brand, 'countryOfOrigin') || 'کشور سازنده ثبت نشده'}</p></div><button type="button" className="primary" onClick={() => { setActive(brand); setKeyword(''); setProducts([]); setSearchError(''); setChosen(new Set()); setChosenRows(new Map()); setResultPage(1); setResultPages(1); }}>افزودن محصول</button></article>)}</div> : <div className="card empty"><b>برندی ثبت نشده است.</b></div>}
+    {brandsLoading ? <div className="card loading" role="status"><i/><span>در حال دریافت برندها…</span></div> : brandsError ? <div className="card error-state" role="alert"><b>دریافت برندها ناموفق بود</b><span>{brandsError}</span><button type="button" className="ghost" onClick={() => void loadBrands()}>تلاش دوباره</button></div> : brands.length ? <div className="brand-grid">{brands.map((brand) => { const name = String(get(brand, 'name') ?? 'برند'); const image = brandImage(get(brand, 'logoUrl')); return <article className="card brand-card" key={get(brand, 'brandId')}><div className="brand-avatar"><span aria-hidden="true">{name.slice(0, 1)}</span>{image && <img src={image} alt="" aria-hidden="true" onError={event => { event.currentTarget.hidden = true; }} />}</div><div><h3>{name}</h3><p>{get(brand, 'countryOfOrigin') || 'کشور سازنده ثبت نشده'}</p></div><button type="button" className="primary" onClick={() => { setActive(brand); setKeyword(''); setProducts([]); setSearchError(''); setChosen(new Set()); setChosenRows(new Map()); setResultPage(1); setResultPages(1); }}>افزودن محصول</button></article>; })}</div> : <div className="card empty"><b>برندی ثبت نشده است.</b></div>}
     {active && (
       <div className="modal-layer" onMouseDown={(event) => { if (event.target === event.currentTarget) closeEditor(); }}>
         <div ref={modalRef} className="modal assignment-modal" role="dialog" aria-modal="true" aria-labelledby="brand-assignment-title" onKeyDown={trapModalFocus} onMouseDown={(event) => event.stopPropagation()}>

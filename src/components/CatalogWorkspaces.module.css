@@ -99,7 +99,7 @@
 
 .brandWorkspace :global(.brand-card) {
   display: grid;
-  grid-template-columns: 44px minmax(0, 1fr);
+  grid-template-columns: 56px minmax(0, 1fr);
   align-items: center;
   gap: 12px;
   padding: 18px;
@@ -109,16 +109,27 @@
 }
 
 .brandWorkspace :global(.brand-avatar) {
+  position: relative;
   display: grid;
   place-items: center;
-  width: 44px;
-  height: 44px;
+  width: 56px;
+  height: 56px;
+  overflow: hidden;
   border: 1px solid #e2d7f2;
-  border-radius: 14px;
+  border-radius: 15px;
   color: #62468a;
   background: #f3edfc;
   font-size: 19px;
   font-weight: 800;
+}
+.brandWorkspace :global(.brand-avatar img) {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  padding: 5px;
+  background: #fff;
+  object-fit: contain;
 }
 
 .brandWorkspace :global(.brand-card h3) { margin: 0; color: #28223b; font-size: 15px; line-height: 1.7; }
