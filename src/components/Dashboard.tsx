@@ -5,6 +5,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Activity, ArrowLeft, CheckCircle2, FileText, Headphones, Package, RefreshCw, Send, ShoppingCart, Truck, Users, Warehouse, X } from 'lucide-react';
 import { api, unwrapData } from '@/lib/api';
 import { useToast } from './Toast';
+import { useConfirm } from './ConfirmProvider';
+import { useDialogFocus } from '@/hooks/useDialogFocus';
 
 type Json = Record<string, unknown> | unknown[] | null;
 type OperationsOverview = { orders: any[]; tickets: any[]; carriers: any[] };
@@ -55,6 +57,7 @@ const quickActions = [
 
 export function Dashboard() {
   const { show } = useToast();
+  const { confirm } = useConfirm();
   const [stats, setStats] = useState<Json>(null);
   const [trends, setTrends] = useState<Json>(null);
   const [error, setError] = useState('');
@@ -71,6 +74,18 @@ export function Dashboard() {
   const [ticketBusy, setTicketBusy] = useState(false);
   const loadSequence = useRef(0);
   const ticketSequence = useRef(0);
+  const closeTicket = async () => {
+    if (ticketBusy) return;
+    if (ticketReply.trim() && !(await confirm({
+      title: 'بستن پنجرهٔ تیکت',
+      message: 'پاسخی که نوشته‌اید هنوز ارسال نشده است. با بستن پنجره، متن پاسخ دور ریخته می‌شود.',
+      confirmLabel: 'بستن و دور ریختن پاسخ',
+      danger: true,
+    }))) return;
+    setSelectedTicket(null);
+    setTicketReply('');
+  };
+  const ticketDialogRef = useDialogFocus<HTMLElement>(Boolean(selectedTicket), () => { void closeTicket(); });
 
   const load = useCallback(async () => {
     const sequence = ++loadSequence.current;
@@ -158,6 +173,12 @@ export function Dashboard() {
 
   const changeTicketStatus = async (status: 'open' | 'answered' | 'closed') => {
     if (!selectedTicket || ticketBusy) return;
+    if (status === 'closed' && ticketReply.trim() && !(await confirm({
+      title: 'بستن تیکت',
+      message: 'پاسخی که نوشته‌اید هنوز ارسال نشده است. با بستن تیکت، متن پاسخ دور ریخته می‌شود.',
+      confirmLabel: 'بستن تیکت و دور ریختن پاسخ',
+      danger: true,
+    }))) return;
     setTicketBusy(true);
     try {
       await api(`api/admin/operations/tickets/${get(selectedTicket, 'customerTicketId')}/status`, { method: 'PATCH', body: { status } });
@@ -225,7 +246,7 @@ export function Dashboard() {
           </article>
         </section>
         <div className="dash-grid"><div className="card trend-card"><header><div><b>روند ۳۰ روزه</b><span>تغییرات فروش در ماه گذشته</span></div></header><Trend data={trends} /></div><div className="card api-health"><h3>وضعیت دریافت اطلاعات</h3><div><span>سرویس‌های داشبورد</span><b className={apiState === 'online' ? 'good' : apiState === 'partial' ? 'warning' : apiState === 'offline' ? 'bad' : ''}>{apiState === 'online' ? 'همه بخش‌ها دریافت شدند' : apiState === 'partial' ? 'دریافت بخشی از اطلاعات ناموفق بود' : apiState === 'offline' ? 'خطا در دریافت اطلاعات' : 'در حال بررسی'}</b></div><div><span>آخرین بروزرسانی</span><b>{updatedAt}</b></div></div></div>
-        {selectedTicket && <div className="drawer-layer" role="presentation" onMouseDown={() => setSelectedTicket(null)}><aside className="drawer ticket-drawer" role="dialog" aria-modal="true" aria-labelledby="admin-ticket-title" onMouseDown={event => event.stopPropagation()}><header><div><b id="admin-ticket-title">{get(selectedTicket, 'subject')}</b><span>تیکت #{get(selectedTicket, 'customerTicketId')} · کاربر {get(selectedTicket, 'userId')}</span></div><button type="button" aria-label="بستن" onClick={() => setSelectedTicket(null)}><X size={18} /></button></header><div className="ticket-drawer-content"><div className="ticket-toolbar"><select aria-label="وضعیت تیکت" value={get(selectedTicket, 'status')} disabled={ticketBusy} onChange={event => void changeTicketStatus(event.target.value as 'open' | 'answered' | 'closed')}><option value="open">باز</option><option value="answered">پاسخ داده‌شده</option><option value="closed">بسته</option></select></div><div className="ticket-conversation"><article data-support="false"><b>کاربر</b><time>{date(get(selectedTicket, 'createdAt'))}</time><p>{get(selectedTicket, 'message')}</p></article>{(get(selectedTicket, 'replies') || []).map((reply: any) => <article key={get(reply, 'customerTicketReplyId')} data-support={String(Boolean(get(reply, 'isFromSupport')))}><b>{get(reply, 'isFromSupport') ? 'پشتیبانی' : 'کاربر'}</b><time>{date(get(reply, 'createdAt'))}</time><p>{get(reply, 'body')}</p></article>)}</div>{get(selectedTicket, 'status') !== 'closed' && <div className="ticket-reply"><textarea rows={5} value={ticketReply} disabled={ticketBusy} onChange={event => setTicketReply(event.target.value)} placeholder="پاسخ پشتیبانی را بنویسید…"/><button className="primary" type="button" disabled={!ticketReply.trim() || ticketBusy} onClick={() => void sendTicketReply()}><Send size={16} />ارسال پاسخ</button></div>}</div></aside></div>}
+        {selectedTicket && <div className="drawer-layer" role="presentation" onMouseDown={() => { void closeTicket(); }}><aside ref={ticketDialogRef} tabIndex={-1} className="drawer ticket-drawer" role="dialog" aria-modal="true" aria-labelledby="admin-ticket-title" onMouseDown={event => event.stopPropagation()}><header><div><b id="admin-ticket-title">{get(selectedTicket, 'subject')}</b><span>تیکت #{get(selectedTicket, 'customerTicketId')} · کاربر {get(selectedTicket, 'userId')}</span></div><button type="button" aria-label="بستن" disabled={ticketBusy} onClick={() => { void closeTicket(); }}><X size={18} /></button></header><div className="ticket-drawer-content"><div className="ticket-toolbar"><select aria-label="وضعیت تیکت" value={get(selectedTicket, 'status')} disabled={ticketBusy} onChange={event => void changeTicketStatus(event.target.value as 'open' | 'answered' | 'closed')}><option value="open">باز</option><option value="answered">پاسخ داده‌شده</option><option value="closed">بسته</option></select></div><div className="ticket-conversation"><article data-support="false"><b>کاربر</b><time>{date(get(selectedTicket, 'createdAt'))}</time><p>{get(selectedTicket, 'message')}</p></article>{(get(selectedTicket, 'replies') || []).map((reply: any) => <article key={get(reply, 'customerTicketReplyId')} data-support={String(Boolean(get(reply, 'isFromSupport')))}><b>{get(reply, 'isFromSupport') ? 'پشتیبانی' : 'کاربر'}</b><time>{date(get(reply, 'createdAt'))}</time><p>{get(reply, 'body')}</p></article>)}</div>{get(selectedTicket, 'status') !== 'closed' && <div className="ticket-reply"><textarea rows={5} value={ticketReply} disabled={ticketBusy} onChange={event => setTicketReply(event.target.value)} placeholder="پاسخ پشتیبانی را بنویسید…"/><button className="primary" type="button" disabled={!ticketReply.trim() || ticketBusy} onClick={() => void sendTicketReply()}><Send size={16} />ارسال پاسخ</button></div>}</div></aside></div>}
       </>}
     </div>
   );
