@@ -4512,6 +4512,7 @@ export function ResourceManager({ config }: { config: ResourceConfig }) {
                       key={String(idOf(row) ?? index)}
                       onClick={() => void openDetails(row)}
                       onKeyDown={(event) => {
+                        if (event.target !== event.currentTarget) return;
                         if (event.key === "Enter" || event.key === " ") {
                           event.preventDefault();
                           void openDetails(row);
