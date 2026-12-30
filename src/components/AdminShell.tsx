@@ -132,6 +132,23 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
     const preference = window.localStorage.getItem('carnix-admin-sidebar');
     if (preference === 'collapsed') setSidebarExpanded(false);
     else if (preference === 'expanded') setSidebarExpanded(true);
+    try {
+      const savedGroups = window.localStorage.getItem('carnix-admin-nav-collapsed');
+      if (savedGroups) {
+        const parsed: unknown = JSON.parse(savedGroups);
+        if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+          setCollapsedGroups(
+            Object.fromEntries(
+              Object.entries(parsed).filter((entry): entry is [string, boolean] =>
+                typeof entry[1] === 'boolean',
+              ),
+            ),
+          );
+        }
+      }
+    } catch {
+      window.localStorage.removeItem('carnix-admin-nav-collapsed');
+    }
   }, []);
   useEffect(() => {
     const onShortcut = (event: KeyboardEvent) => {
@@ -243,7 +260,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
             const isCollapsed = !query && (collapsedGroups[group.title] ?? !containsCurrentPage);
             return (
               <section className={styles.navGroup} key={group.title}>
-                <button className={styles.groupTitle} onClick={() => { if (!sidebarExpanded && !mobileOpen) { setSidebarExpanded(true); window.localStorage.setItem('carnix-admin-sidebar', 'expanded'); } setCollapsedGroups((state) => ({ ...state, [group.title]: sidebarExpanded || mobileOpen ? !isCollapsed : false })); }} aria-expanded={!isCollapsed}>
+                <button className={styles.groupTitle} onClick={() => { if (!sidebarExpanded && !mobileOpen) { setSidebarExpanded(true); window.localStorage.setItem('carnix-admin-sidebar', 'expanded'); } setCollapsedGroups((state) => { const next = { ...state, [group.title]: sidebarExpanded || mobileOpen ? !isCollapsed : false }; window.localStorage.setItem('carnix-admin-nav-collapsed', JSON.stringify(next)); return next; }); }} aria-expanded={!isCollapsed}>
                   <span>{group.title}</span><ChevronDown size={14} className={isCollapsed ? styles.chevronCollapsed : ''} />
                 </button>
                 {!isCollapsed && group.items.map(([key, label]) => {
