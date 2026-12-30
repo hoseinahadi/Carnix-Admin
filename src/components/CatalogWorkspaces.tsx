@@ -2,16 +2,16 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Boxes, ChevronLeft, ChevronDown, FolderTree, PackagePlus, Search, Sparkles, Tag } from 'lucide-react';
-import { API_BASE, api, unwrapData, unwrapList } from '@/lib/api';
+import { api, unwrapData, unwrapList } from '@/lib/api';
 import { useToast } from './Toast';
 import { useConfirm } from './ConfirmProvider';
 import { useDialogFocus } from '@/hooks/useDialogFocus';
+import { useAdminUnsavedChanges } from './AdminUnsavedChanges';
 import styles from './CatalogWorkspaces.module.css';
 
 type Row = Record<string, any>;
 type Category = { id:number; name:string; parentId:number|null; children:Category[]; raw:Row };
 const get=(o:Row|undefined,k:string)=>{if(!o)return undefined;const hit=Object.keys(o).find(x=>x.toLowerCase()===k.toLowerCase());return hit?o[hit]:undefined};
-const brandImage=(value:unknown)=>{const path=String(value??'').trim();return path?(path.startsWith('/')?`${API_BASE}${path}`:path):''};
 const productId=(p:Row)=>Number(get(p,'productId')??get(p,'id'));
 const productName=(p:Row)=>String(get(p,'productName')??get(p,'name')??`محصول ${productId(p)}`);
 const totalPages=(response:unknown,pageSize:number)=>{const data=unwrapData(response) as Row;const explicit=Number(get(data,'totalPages'));if(explicit>0)return explicit;const total=Number(get(data,'totalCount'));return total>0?Math.ceil(total/pageSize):1};
@@ -195,13 +195,9 @@ export function BundlesWorkspace() {
     </div>}
   </div>;
 }
-export function BrandsWorkspace() {
+export function BrandAssignment({ brand, onClose }: { brand: { brandId: number; name: string }; onClose: () => void }) {
   const { show } = useToast();
   const { confirm } = useConfirm();
-  const [brands, setBrands] = useState<Row[]>([]);
-  const [brandsLoading, setBrandsLoading] = useState(true);
-  const [brandsError, setBrandsError] = useState("");
-  const [active, setActive] = useState<Row | null>(null);
   const [products, setProducts] = useState<Row[]>([]);
   const [chosen, setChosen] = useState<Set<number>>(new Set());
   const [chosenRows, setChosenRows] = useState<Map<number, Row>>(new Map());
@@ -214,30 +210,12 @@ export function BrandsWorkspace() {
   const searchInputRef = useRef<HTMLInputElement>(null);
   const searchRequest = useRef(0);
   const searchController = useRef<AbortController | null>(null);
-  const brandDialogRef = useDialogFocus<HTMLDivElement>(Boolean(active), () => { void closeEditor(); });
-
-  const loadBrands = useCallback(async () => {
-    setBrandsLoading(true);
-    setBrandsError("");
-    try {
-      setBrands(unwrapList(await api("api/brands/get-all")));
-    } catch (error) {
-      setBrandsError(error instanceof Error ? error.message : "دریافت برندها ناموفق بود.");
-    } finally {
-      setBrandsLoading(false);
-    }
-  }, []);
-  useEffect(() => { void loadBrands(); }, [loadBrands]);
-
+  const brandDialogRef = useDialogFocus<HTMLDivElement>(true, () => { void closeEditor(); });
+  useAdminUnsavedChanges("brand-assignment", chosen.size > 0, "تخصیص قطعات به برند");
   useEffect(() => {
-    if (!active) return;
-    const previous = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     const frame = window.requestAnimationFrame(() => searchInputRef.current?.focus());
-    return () => {
-      window.cancelAnimationFrame(frame);
-      previous?.focus();
-    };
-  }, [active]);
+    return () => { window.cancelAnimationFrame(frame); searchController.current?.abort(); };
+  }, []);
 
   const search = async (pageToLoad = resultPage) => {
     const term = keyword.trim();
@@ -254,7 +232,7 @@ export function BrandsWorkspace() {
         signal: controller.signal,
       });
       if (request !== searchRequest.current || controller.signal.aborted) return;
-      const brandId = Number(get(active ?? {}, "brandId"));
+      const brandId = brand.brandId;
       setProducts(unwrapList(result).filter((product) => Number(get(product, "brandId")) !== brandId));
       setResultPages(totalPages(result, 50));
     } catch (error) {
@@ -271,11 +249,7 @@ export function BrandsWorkspace() {
     if (chosen.size && !(await confirm({ title: 'انتخاب ذخیره‌نشده', message: `${chosen.size.toLocaleString("fa-IR")} انتخاب ذخیره نشده است. پنجره بسته شود؟`, confirmLabel: 'بستن بدون ذخیره', danger: true }))) return;
     searchController.current?.abort();
     searchRequest.current++;
-    setActive(null);
-    setProducts([]);
-    setChosen(new Set());
-    setChosenRows(new Map());
-    setSearchError("");
+    onClose();
   };
 
   const select = (next: Set<number>) => {
@@ -292,8 +266,8 @@ export function BrandsWorkspace() {
   };
 
   const save = async () => {
-    if (!active) return;
-    const brandId = Number(get(active, 'brandId'));
+    if (busy) return;
+    const brandId = brand.brandId;
     const targets = Array.from(chosenRows.values()).filter((product) => Number(get(product, 'brandId')) !== brandId);
     if (!targets.length) { show('محصول جدیدی برای اختصاص به برند انتخاب نشده است.', 'error'); return; }
     setBusy(true);
@@ -304,31 +278,31 @@ export function BrandsWorkspace() {
       show(`${Number(result.assignedCount ?? targets.length).toLocaleString('fa-IR')} محصول به‌صورت یک‌جا به برند اختصاص یافت.`);
       searchController.current?.abort();
       searchRequest.current++;
-      setActive(null); setProducts([]); setChosen(new Set()); setChosenRows(new Map());
+      onClose();
     } catch (error: any) { show(error.message, 'error'); }
     finally { setBusy(false); }
   };
 
   return <div className={styles.brandWorkspace}>
-    <div className="page-head"><div><div className="eyebrow">کاتالوگ</div><h1>برندها و محصولات</h1><p>نام یا کد محصول را جست‌وجو کنید و به برند دلخواه اختصاص دهید.</p></div></div>
-    {brandsLoading ? <div className="card loading" role="status"><i/><span>در حال دریافت برندها…</span></div> : brandsError ? <div className="card error-state" role="alert"><b>دریافت برندها ناموفق بود</b><span>{brandsError}</span><button type="button" className="ghost" onClick={() => void loadBrands()}>تلاش دوباره</button></div> : brands.length ? <div className="brand-grid">{brands.map((brand) => { const name = String(get(brand, 'name') ?? 'برند'); const image = brandImage(get(brand, 'logoUrl')); return <article className="card brand-card" key={get(brand, 'brandId')}><div className="brand-avatar"><span aria-hidden="true">{name.slice(0, 1)}</span>{image && <img src={image} alt="" aria-hidden="true" onError={event => { event.currentTarget.hidden = true; }} />}</div><div><h3>{name}</h3><p>{get(brand, 'countryOfOrigin') || 'کشور سازنده ثبت نشده'}</p></div><button type="button" className="primary" onClick={() => { setActive(brand); setKeyword(''); setProducts([]); setSearchError(''); setChosen(new Set()); setChosenRows(new Map()); setResultPage(1); setResultPages(1); }}>افزودن محصول</button></article>; })}</div> : <div className="card empty"><b>برندی ثبت نشده است.</b></div>}
-    {active && (
       <div className="modal-layer" onMouseDown={(event) => { if (event.target === event.currentTarget) closeEditor(); }}>
         <div ref={brandDialogRef} tabIndex={-1} className="modal assignment-modal" role="dialog" aria-modal="true" aria-labelledby="brand-assignment-title" onMouseDown={(event) => event.stopPropagation()}>
           <header>
-            <div><b id="brand-assignment-title">افزودن محصول به برند {get(active, "name")}</b><span>نام یا کد کالا را جست‌وجو کنید. نتیجه‌ها از کل کاتالوگ دریافت می‌شوند.</span></div>
+            <div><b id="brand-assignment-title">افزودن محصول به برند {brand.name}</b><span>نام یا کد کالا را جست‌وجو کنید. نتیجه‌ها از کل کاتالوگ دریافت می‌شوند.</span></div>
             <button type="button" aria-label="بستن پنجره" onClick={closeEditor} disabled={busy}>×</button>
           </header>
           <div className="entity-search">
             <Search size={16} />
-            <input ref={searchInputRef} value={keyword} onChange={(event) => {
+            <input ref={searchInputRef} disabled={busy} value={keyword} onChange={(event) => {
+              searchController.current?.abort();
+              searchRequest.current++;
+              setSearching(false);
               setKeyword(event.target.value);
               setProducts([]);
               setSearchError("");
               setResultPage(1);
               setResultPages(1);
             }} onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); void search(1); } }} placeholder="نام یا کد محصول" aria-label="جست‌وجوی محصول برای برند" />
-            <button type="button" className="ghost" disabled={searching || !keyword.trim()} onClick={() => void search(1)}>{searching ? "در حال جست‌وجو..." : "جست‌وجو"}</button>
+            <button type="button" className="ghost" disabled={busy || searching || !keyword.trim()} onClick={() => void search(1)}>{searching ? "در حال جست‌وجو..." : "جست‌وجو"}</button>
           </div>
           {searching ? <div className="loading" role="status"><i/><span>در حال جست‌وجوی محصولات…</span></div> : searchError ? <div className="error-state" role="alert"><span>{searchError}</span><button type="button" className="ghost" onClick={() => void search(1)}>تلاش دوباره</button></div> : products.length ? <Picker rows={products} selected={chosen} setSelected={select} placeholder="فیلتر در نتایج..." /> : <div className="empty small">{keyword.trim() ? "در این صفحه محصول قابل‌افزودنی پیدا نشد." : "نام یا کد محصول را وارد کنید."}</div>}
           {!searching && !searchError && resultPages > 1 && (
@@ -345,6 +319,5 @@ export function BrandsWorkspace() {
           </footer>
         </div>
       </div>
-    )}
   </div>;
 }

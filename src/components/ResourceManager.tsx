@@ -1484,50 +1484,6 @@ function BrandLogo({ brand }: { brand: AnyRecord }) {
     </span>
   );
 }
-function BrandCollection({
-  rows,
-  onEdit,
-  onDetails,
-  onDelete,
-}: {
-  rows: AnyRecord[];
-  onEdit: (row: AnyRecord) => void;
-  onDetails: (row: AnyRecord) => void;
-  onDelete: (row: AnyRecord) => void;
-}) {
-  return (
-    <div className="brand-library">
-      {rows.map((row) => (
-        <article key={row.brandId}>
-          <header>
-            <BrandLogo brand={row} />
-            {format(row.isActive, "boolean")}
-          </header>
-          <h3>{row.name}</h3>
-          <p>{row.countryOfOrigin || "کشور سازنده ثبت نشده"}</p>
-          <small>
-            ترتیب نمایش: {Number(row.displayOrder || 0).toLocaleString("fa-IR")}
-          </small>
-          <footer>
-            <button onClick={() => onEdit(row)}>
-              <Pencil size={15} /> ویرایش
-            </button>
-            <button onClick={() => onDetails(row)}>
-              <Eye size={15} /> جزئیات
-            </button>
-            <button
-              onClick={() => onDelete(row)}
-              aria-label={`حذف برند ${row.name}`}
-            >
-              <Trash2 size={15} /> حذف
-            </button>
-          </footer>
-        </article>
-      ))}
-    </div>
-  );
-}
-
 function DiscountCampaignCards({
   rows,
   onEdit,
@@ -2411,7 +2367,7 @@ async function fetchProductImages(productId: string | number) {
   return productImageList({ images: unwrapList(unwrapData(response)) });
 }
 
-export function ResourceManager({ config }: { config: ResourceConfig }) {
+export function ResourceManager({ config, onAssignBrand }: { config: ResourceConfig; onAssignBrand?: (brand: { brandId: number; name: string }) => void }) {
   const { show } = useToast();
   const { confirm } = useConfirm();
   const [rows, setRows] = useState<AnyRecord[]>([]);
@@ -2421,11 +2377,17 @@ export function ResourceManager({ config }: { config: ResourceConfig }) {
   const [query, setQuery] = useState("");
   const isProduct = config.key === "products";
   const isCategory = config.key === "categories";
-  const isCatalogList = isProduct || isCategory;
+  const isBrand = config.key === "brands";
+  const isFeature = config.key === "features";
+  const isCategoryFeature = config.key === "categoryFeatures";
+  const isFeatureList = isFeature || isCategoryFeature;
+  const isReferenceList = isCategory || isBrand || isFeatureList;
+  const isCatalogList = isProduct || isReferenceList;
+  const [referenceFilter, setReferenceFilter] = useState("");
   const [catalogColumns, setCatalogColumns] = useState<ProductColumn[]>(() => productColumns.map(([key]) => key));
   const searchInputRef = useRef<HTMLInputElement>(null);
   const [page, setPage] = useState(1);
-  const [pageSize, setPageSize] = useState(() => isCategory ? 10 : Number(config.list.defaultQuery?.pageSize || 25));
+  const [pageSize, setPageSize] = useState(() => isReferenceList ? 10 : Number(config.list.defaultQuery?.pageSize || 25));
   const [productFilters, setProductFilters] = useState({
     brandId: "",
     categoryId: "",
@@ -2526,11 +2488,38 @@ export function ResourceManager({ config }: { config: ResourceConfig }) {
       setCategoryLoading(false);
     }
   }, [isCategory]);
+  const loadReferenceCatalog = useCallback(async (signal?: AbortSignal) => {
+    setLoading(true);
+    setError("");
+    try {
+      const pageSize = 500;
+      const path = isCategoryFeature ? "api/CategoryFeature/summary" : config.list.path;
+      const response = await api(path, { query: isBrand ? { page: 1, pageSize } : undefined, signal });
+      const entries = unwrapList(response);
+      const pages = isBrand ? responsePageCount(response, pageSize) : 1;
+      for (let page = 2; page <= pages; page++) {
+        const next = await api(path, { query: { page, pageSize }, signal });
+        entries.push(...unwrapList(next));
+      }
+      if (!signal?.aborted) setRows(entries);
+    } catch (cause) {
+      if (!signal?.aborted) setError(cause instanceof Error ? cause.message : "دریافت فهرست ناموفق بود.");
+    } finally {
+      if (!signal?.aborted) setLoading(false);
+    }
+  }, [config.list.path, isBrand, isCategoryFeature]);
+  useEffect(() => {
+    if (!isBrand && !isFeatureList) return;
+    const controller = new AbortController();
+    void loadReferenceCatalog(controller.signal);
+    return () => controller.abort();
+  }, [isBrand, isFeatureList, loadReferenceCatalog]);
   const serverPaged = config.list.defaultQuery?.page !== undefined;
   const requestPage = serverPaged ? page : 1;
   const load = useCallback(
     async (signal?: AbortSignal) => {
       if (isCategory) { await loadCategories(); return; }
+      if (isBrand || isFeatureList) { await loadReferenceCatalog(signal); return; }
       setLoading(true);
       setError("");
       try {
@@ -2571,11 +2560,11 @@ export function ResourceManager({ config }: { config: ResourceConfig }) {
         if (!signal?.aborted) setLoading(false);
       }
     },
-    [config, isCategory, loadCategories, requestPage, pageSize, query, productFilters],
+    [config, isCategory, isBrand, isFeatureList, loadCategories, loadReferenceCatalog, requestPage, pageSize, query, productFilters],
   );
 
   useEffect(() => {
-    if (isCategory) return;
+    if (isReferenceList) return;
     const controller = new AbortController();
     const timer = setTimeout(
       () => void load(controller.signal),
@@ -2585,7 +2574,7 @@ export function ResourceManager({ config }: { config: ResourceConfig }) {
       clearTimeout(timer);
       controller.abort();
     };
-  }, [isCategory, load, query]);
+  }, [isReferenceList, load, query]);
   useEffect(() => {
     setPage(1);
   }, [query]);
@@ -2608,7 +2597,7 @@ export function ResourceManager({ config }: { config: ResourceConfig }) {
     setSelected(null);
     setEditing(null);
     setPage(1);
-    setPageSize(isCategory ? 10 : Number(config.list.defaultQuery?.pageSize || 25));
+    setPageSize(isReferenceList ? 10 : Number(config.list.defaultQuery?.pageSize || 25));
     setQuery("");
     setProductFilters({
       brandId: "",
@@ -2618,6 +2607,7 @@ export function ResourceManager({ config }: { config: ResourceConfig }) {
     });
     setCategoryBrowsePath([]);
     setCategoryFilters({ active: "", sortBy: "order" });
+    setReferenceFilter("");
     setForm(initial(config.fields));
     setProductImages([]);
     setImagesError("");
@@ -2902,6 +2892,7 @@ export function ResourceManager({ config }: { config: ResourceConfig }) {
       ...initial(config.fields),
       ...(config.key === "users" ? { roleName: "User" } : {}),
       ...(isCategory ? { parentCategoryId: categoryBrowsePath.at(-1) ?? "", displayOrder: 0 } : {}),
+      ...(isFeature ? { dataType: "Text" } : {}),
       ...(config.key === "images"
         ? { imageType: "Gallery", displayOrder: 1 }
         : {}),
@@ -3321,6 +3312,12 @@ export function ResourceManager({ config }: { config: ResourceConfig }) {
       if (!endpoint) throw new Error("عملیات برای این بخش تعریف نشده است.");
       const path = fillPath(endpoint.path, { id: idOf(editing || {}) });
       const body: AnyRecord = { ...form };
+      if (isFeature) {
+        delete body.optionNamesInput;
+        if (!editing && ["Select", "MultiSelect"].includes(String(form.dataType))) {
+          body.optionNames = [...new Set(String(form.optionNamesInput ?? "").split(/[,،]/).map(name => name.trim()).filter(Boolean))];
+        }
+      }
       if (config.key === "products")
         body.vehicleModels = vehicleModelIds.map((id) => {
           const option = vehicleModelOptions.find((item) => item.id === id);
@@ -3531,23 +3528,40 @@ export function ResourceManager({ config }: { config: ResourceConfig }) {
       return false;
     }).map(category => ({ ...category.record, categoryId: category.id, name: category.name } as AnyRecord));
   }, [isCategory, query, categories, categoryBrowsePath]);
-  const activeCategoryCount = categoryRows.filter(row => Boolean(norm(row, "isActive"))).length;
-  const categoryCounts = { "": categoryRows.length, active: activeCategoryCount, inactive: categoryRows.length - activeCategoryCount };
+  const brandCountries = useMemo(() => isBrand ? [...new Set(rows.flatMap(row => {
+    const country = String(norm(row, "countryOfOrigin") ?? "").trim();
+    return country ? [country] : [];
+  }))].sort((a, b) => a.localeCompare(b, "fa")) : [], [isBrand, rows]);
+  const referenceRows = useMemo(() => {
+    if (isCategory) return categoryRows;
+    if (!isReferenceList) return [];
+    const term = normalizeCategorySearch(query);
+    return rows.filter(row => {
+      const name = String(norm(row, isCategoryFeature ? "featureName" : "name") ?? "");
+      const filterKey = isBrand ? "countryOfOrigin" : isCategoryFeature ? "categoryId" : "dataType";
+      if (referenceFilter && String(norm(row, filterKey) ?? "").trim() !== referenceFilter) return false;
+      return !term || normalizeCategorySearch(name).includes(term) || String(norm(row, config.idKey)) === term;
+    });
+  }, [isCategory, isReferenceList, categoryRows, rows, query, referenceFilter, isBrand, isCategoryFeature, config.idKey]);
+  const activeReferenceCount = referenceRows.filter(row => Boolean(norm(row, "isActive"))).length;
+  const referenceCounts = { "": referenceRows.length, active: activeReferenceCount, inactive: referenceRows.length - activeReferenceCount };
   const filteredRows = useMemo(() => {
-    if (isCategory) {
-      const result = categoryRows.filter(row => !categoryFilters.active ||
+    if (isReferenceList) {
+      const result = referenceRows.filter(row => !categoryFilters.active ||
         Boolean(norm(row, "isActive")) === (categoryFilters.active === "active"));
+      const nameKey = isCategoryFeature ? "featureName" : "name";
+      const id = (row: AnyRecord) => Number(norm(row, config.idKey));
       return result.sort((a, b) => categoryFilters.sortBy === "name"
-        ? String(a.name).localeCompare(String(b.name), "fa")
-        : categoryFilters.sortBy === "newest" ? Number(b.categoryId) - Number(a.categoryId)
-        : Number(norm(a, "displayOrder") ?? 0) - Number(norm(b, "displayOrder") ?? 0) || Number(a.categoryId) - Number(b.categoryId));
+        ? String(norm(a, nameKey) ?? "").localeCompare(String(norm(b, nameKey) ?? ""), "fa")
+        : categoryFilters.sortBy === "newest" ? id(b) - id(a)
+        : Number(norm(a, "displayOrder") ?? 0) - Number(norm(b, "displayOrder") ?? 0) || id(a) - id(b));
     }
     if (isProduct || !query.trim()) return rows;
     const term = query.trim().toLocaleLowerCase();
     return rows.filter(row => Object.values(row).some(value => value != null && typeof value !== "object" &&
       String(value).toLocaleLowerCase().includes(term)));
-  }, [rows, query, isProduct, isCategory, categoryRows, categoryFilters]);
-  const categoryLocal = isCategory;
+  }, [rows, query, isProduct, isReferenceList, isCategoryFeature, config.idKey, referenceRows, categoryFilters]);
+  const categoryLocal = isReferenceList;
   const pagedRows =
     serverPaged && !categoryLocal
       ? filteredRows
@@ -3584,11 +3598,11 @@ export function ResourceManager({ config }: { config: ResourceConfig }) {
   const listLoading = isCategory ? categoryLoading : loading;
   const listError = isCategory ? categoryError : error;
   useEffect(() => {
-    if (isCategory && !categoryLoading && !categoryError) {
+    if (isReferenceList && !listLoading && !listError) {
       const last = Math.max(1, Math.ceil(filteredRows.length / pageSize));
       if (page > last) setPage(last);
     }
-  }, [isCategory, categoryLoading, categoryError, filteredRows.length, page, pageSize]);
+  }, [isReferenceList, listLoading, listError, filteredRows.length, page, pageSize]);
   const hasNext =
     serverPaged && !categoryLocal
       ? Number(total) > page * pageSize ||
@@ -3960,9 +3974,11 @@ export function ResourceManager({ config }: { config: ResourceConfig }) {
   );
   const productBasicFields = ["productName", "productCode", "categoryId", "brandId", "basePrice",
     "maxPurchaseQuantity", "supplierId", "weight", "displayOrder"];
+  const editorSingular = isCategoryFeature ? "ویژگی دسته" : config.singular;
   const productPageCount = Math.max(1, Math.ceil(Number(visibleTotal) / pageSize));
   const productPages = [...new Set([1, page - 1, page, page + 1, productPageCount])]
     .filter(number => number >= 1 && number <= productPageCount).sort((a, b) => a - b);
+  const rowForId = (id: number) => visibleRows.find(row => Number(idOf(row)) === id);
   const firstProductRow = (page - 1) * pageSize + 1;
   const lastProductRow = firstProductRow + visibleRows.length - 1;
 
@@ -3986,13 +4002,29 @@ export function ResourceManager({ config }: { config: ResourceConfig }) {
         onQuery={next => { setPage(1); setQuery(next); }}
         searchRef={searchInputRef}
         status={categoryFilters.active}
-        counts={categoryLoading || categoryError ? null : categoryCounts}
+        counts={categoryLoading || categoryError ? null : referenceCounts}
         onStatus={active => { setPage(1); setCategoryFilters(current => ({ ...current, active })); }}
         sort={categoryFilters.sortBy}
         onSort={sortBy => { setPage(1); setCategoryFilters(current => ({ ...current, sortBy })); }}
-        parent={categoryBrowsePath.at(-1)?.toString() ?? ""}
+        filterValue={categoryBrowsePath.at(-1)?.toString() ?? ""}
         options={orderedCategoryOptions(categories)}
-        onParent={browseCategory}
+        onFilter={browseCategory}
+        onCreate={openCreate}
+      /> : (isBrand || isFeatureList) ? <CategoryCatalogControls
+        variant={isBrand ? "brand" : isCategoryFeature ? "category-feature" : "feature"}
+        query={query}
+        onQuery={next => { setPage(1); setQuery(next); }}
+        searchRef={searchInputRef}
+        status={categoryFilters.active}
+        counts={loading || error ? null : referenceCounts}
+        onStatus={active => { setPage(1); setCategoryFilters(current => ({ ...current, active })); }}
+        sort={categoryFilters.sortBy}
+        onSort={sortBy => { setPage(1); setCategoryFilters(current => ({ ...current, sortBy })); }}
+        filterValue={referenceFilter}
+        options={isBrand ? brandCountries.map(country => ({ value: country, label: country }))
+          : isCategoryFeature ? orderedCategoryOptions(categories)
+          : ["Text", "Number", "Boolean", "Select", "MultiSelect"].map(value => ({ value, label: featureTypeName(value) }))}
+        onFilter={country => { setPage(1); setReferenceFilter(country); }}
         onCreate={openCreate}
       /> : <>
 
@@ -4093,16 +4125,23 @@ export function ResourceManager({ config }: { config: ResourceConfig }) {
                 : "پاسخ API خالی است یا فیلتر فعلی نتیجه‌ای ندارد."}
             </span>
           </div>
-        ) : ["features", "categoryFeatures", "featureOptions"].includes(
-            config.key,
-          ) ? (
-          <FeatureReferenceCards
-            rows={visibleRows}
-            kind={config.key}
-            onEdit={(row) => void openEdit(row)}
-            onDetails={(row) => void openDetails(row)}
-            onDelete={(row) => void remove(row)}
+        ) : isFeatureList ? (
+          <CategoryCatalogTable variant={isCategoryFeature ? "category-feature" : "feature"}
+            rows={visibleRows.map(row => ({
+              id: Number(norm(row, config.idKey)), name: String(norm(row, isCategoryFeature ? "featureName" : "name") ?? "—"),
+              active: Boolean(norm(row, "isActive")),
+              summary: isCategoryFeature
+                ? [norm(row, "parentCategoryName"), norm(row, "categoryName")].filter(Boolean).join(" / ") || "—"
+                : [featureTypeName(norm(row, "dataType")), norm(row, "unit")].filter(value => value && value !== "-").join(" · "),
+              icon: <span className={categoryStyles.icon}><Tag size={18} aria-hidden="true" /></span>,
+            }))}
+            onEdit={id => { const row = rowForId(id); if (row) void openEdit(row); }}
+            onDetails={id => { const row = rowForId(id); if (row) void openDetails(row); }}
+            onDelete={id => { const row = rowForId(id); if (row) void remove(row); }}
           />
+        ) : config.key === "featureOptions" ? (
+          <FeatureReferenceCards rows={visibleRows} kind={config.key}
+            onEdit={row => void openEdit(row)} onDetails={row => void openDetails(row)} onDelete={row => void remove(row)} />
         ) : config.key === "users" ? (
           <UserAccountsTable
             rows={visibleRows}
@@ -4110,12 +4149,20 @@ export function ResourceManager({ config }: { config: ResourceConfig }) {
             onDetails={(row) => void openDetails(row)}
             onDelete={(row) => void remove(row)}
           />
-        ) : config.key === "brands" ? (
-          <BrandCollection
-            rows={visibleRows}
-            onEdit={(row) => void openEdit(row)}
-            onDetails={(row) => void openDetails(row)}
-            onDelete={(row) => void remove(row)}
+        ) : isBrand ? (
+          <CategoryCatalogTable variant="brand"
+            rows={visibleRows.map(row => ({
+              id: Number(norm(row, "brandId")), name: String(norm(row, "name")),
+              active: Boolean(norm(row, "isActive")), summary: String(norm(row, "countryOfOrigin") || "—"),
+              icon: <BrandLogo key={String(norm(row, "logoUrl") ?? "")} brand={row} />,
+            }))}
+            onEdit={id => { const row = rowForId(id); if (row) void openEdit(row); }}
+            onDetails={id => { const row = rowForId(id); if (row) void openDetails(row); }}
+            onDelete={id => { const row = rowForId(id); if (row) void remove(row); }}
+            onAssign={onAssignBrand ? id => {
+              const row = rowForId(id);
+              if (row) onAssignBrand({ brandId: id, name: String(norm(row, "name")) });
+            } : undefined}
           />
         ) : config.key === "productDiscounts" ? (
           <DiscountCampaignCards
@@ -4129,8 +4176,9 @@ export function ResourceManager({ config }: { config: ResourceConfig }) {
             rows={visibleRows.map(row => {
               const id = Number(norm(row, "categoryId"));
               const count = norm(row, "productCount");
-              return { id, name: String(norm(row, "name")), active: Boolean(norm(row, "isActive")),
-                children: childCounts.get(id) ?? 0, products: count == null ? null : Number(count) };
+              const children = childCounts.get(id) ?? 0;
+              return { id, name: String(norm(row, "name")), active: Boolean(norm(row, "isActive")), hasChildren: children > 0,
+                summary: children.toLocaleString("fa-IR") + " زیرگروه" + (count == null ? "" : " · " + Number(count).toLocaleString("fa-IR") + " قطعه") };
             })}
             onBrowse={browseCategory}
             onEdit={id => { const row = visibleRows.find(item => Number(norm(item, "categoryId")) === id); if (row) void openEdit(row); }}
@@ -4329,7 +4377,7 @@ export function ResourceManager({ config }: { config: ResourceConfig }) {
           </button>
         </div>
       )}
-      {isCatalogList && productPageCount > 1 && <nav className={catalogStyles.pages} aria-label={isCategory ? "صفحه‌بندی دسته‌بندی‌ها" : "صفحه‌بندی قطعات"}>
+      {isCatalogList && productPageCount > 1 && <nav className={catalogStyles.pages} aria-label={"صفحه‌بندی " + config.title}>
         <button type="button" disabled={page === 1 || listLoading} onClick={() => setPage(page - 1)}>قبلی</button>
         {productPages.map((number, index) => <Fragment key={number}>
           {index > 0 && number - productPages[index - 1] > 1 && <span aria-hidden="true">…</span>}
@@ -4347,7 +4395,7 @@ export function ResourceManager({ config }: { config: ResourceConfig }) {
         >
           <div
             ref={modalRef}
-            className={`modal resource-modal ${isProduct ? "catalog-editor " + editorStyles.editor : ""} ${config.key === "bundles" ? "bundle-editor" : ""} ${isCategory ? categoryStyles.editor : ""}`}
+            className={`modal resource-modal ${isProduct ? "catalog-editor " + editorStyles.editor : ""} ${config.key === "bundles" ? "bundle-editor" : ""} ${isReferenceList ? categoryStyles.editor : ""}`}
             role="dialog"
             aria-modal="true"
             aria-labelledby="resource-modal-title"
@@ -4357,8 +4405,8 @@ export function ResourceManager({ config }: { config: ResourceConfig }) {
               {isProduct ? <h2 id="resource-modal-title">{editing ? "ویرایش قطعه" : "افزودن قطعه"}</h2> :
                 <div className="modal-heading">
                   <span className="modal-heading-icon"><Upload size={18} /></span>
-                  <div><b id="resource-modal-title">{isCategory ? (editing ? "ویرایش دسته‌بندی" : "افزودن دسته‌بندی") : editing ? "ویرایش " + config.singular : "ایجاد " + config.singular}</b>
-                    {!isCategory && <span>فیلدهای ستاره‌دار الزامی هستند.</span>}</div>
+                  <div><b id="resource-modal-title">{isReferenceList ? (editing ? "ویرایش " : "افزودن ") + editorSingular : editing ? "ویرایش " + config.singular : "ایجاد " + config.singular}</b>
+                    {!isReferenceList && <span>فیلدهای ستاره‌دار الزامی هستند.</span>}</div>
                 </div>}
               <button type="button" onClick={() => void closeModal()} aria-label="بستن" disabled={busy}>×</button>
             </header>
@@ -4447,15 +4495,21 @@ export function ResourceManager({ config }: { config: ResourceConfig }) {
                   </div>
                 </div>
               )}
-              {isCategory && (!editing || activeProductTab === "details") && (
+              {isReferenceList && (!editing || activeProductTab === "details") && (
                 <div className={"form-grid " + categoryStyles.formFields}>
-                  {["name", "parentCategoryId", "imageUrl", "displayOrder", "isActive", "description"].map(key => {
+                  {(isCategory ? ["name", "parentCategoryId", "imageUrl", "displayOrder", "isActive", "description"]
+                    : isBrand ? ["name", "countryOfOrigin", "websiteUrl", "logoUrl", "displayOrder", "isActive", "description"]
+                    : isCategoryFeature ? ["categoryId", "featureId", "isMandatory", "isFilterable", "displayOrder", "isActive"]
+                    : ["name", "dataType", "unit", "optionNamesInput", "isMandatory", "isFilterable", "displayOrder", "isActive", "description"]).map(key => {
+                    if (key === "optionNamesInput") return !editing && ["Select", "MultiSelect"].includes(String(form.dataType)) &&
+                      <label key={key}><span>گزینه‌ها با ویرگول</span><input value={String(form.optionNamesInput ?? "")}
+                        placeholder="مثلاً جلو، عقب" onChange={event => setForm(current => ({ ...current, optionNamesInput: event.target.value }))} /></label>;
                     const field = editorFields.find(item => item.key === key);
-                    return field ? renderEditorField(field) : null;
+                    return field ? renderEditorField(isBrand && key === "logoUrl" ? { ...field, label: "تصویر" } : field) : null;
                   })}
                 </div>
               )}
-              {!isProduct && !isCategory && (!editing || activeProductTab === "details") && (
+              {!isProduct && !isReferenceList && (!editing || activeProductTab === "details") && (
                 <section className="form-section">
                   <div className="form-section-heading">
                     <div><b>اطلاعات اصلی</b><span>فیلدهای ستاره‌دار الزامی هستند.</span></div>
@@ -4546,7 +4600,7 @@ export function ResourceManager({ config }: { config: ResourceConfig }) {
               <button type="button" className="ghost" disabled={busy} onClick={() => void closeModal()}>{hasUnsavedChanges ? "انصراف" : "بستن"}</button>
               {!(config.key === "bundles" && editing && activeProductTab === "bundleItems") && (
                 <button type="button" className="primary" disabled={busy} aria-keyshortcuts="Control+S" onClick={() => void save()}>
-                  {busy ? "در حال ذخیره…" : isCategory ? "ذخیره" : editing ? "ذخیره تغییرات" : "ایجاد " + config.singular}
+                  {busy ? "در حال ذخیره…" : isReferenceList ? "ذخیره" : editing ? "ذخیره تغییرات" : "ایجاد " + config.singular}
                 </button>
               )}
             </footer>}

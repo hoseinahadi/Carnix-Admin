@@ -1,6 +1,9 @@
 .crumbs { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; padding: 0 20px; color: var(--muted); }
 .crumbs button { min-height: 36px; border: 0; border-radius: 6px; background: transparent; color: var(--accent); padding-inline: 5px; }
 .crumbs button[aria-current='location'] { color: var(--ink); font-weight: 700; }
+.localTabs { display: flex; gap: 6px; margin-block-end: 12px; }
+.localTabs a { display: inline-flex; align-items: center; min-height: 40px; padding: 6px 12px; border-radius: 8px; color: var(--muted); }
+.localTabs a[aria-current='page'] { background: var(--selected); color: var(--accent); font-weight: 700; }
 .table { width: 100%; }
 .table th, .table td { padding: 8px 16px; border-bottom: 1px solid var(--line); text-align: start; }
 .table th { background: #f7f9fc; }
@@ -12,6 +15,9 @@
 .open b, .open small { display: block; overflow-wrap: anywhere; }
 .open small, .count { color: var(--muted); }
 .icon { display: grid; width: 38px; height: 38px; flex: 0 0 38px; place-items: center; border-radius: 8px; background: var(--selected); color: var(--accent); }
+.open :global(.brand-library-logo) { width: 38px; height: 38px; flex: 0 0 38px; padding: 3px; border-radius: 8px; }
+.open :global(.brand-library-logo img) { width: 100%; height: 100%; object-fit: contain; }
+.open :global(.brand-library-logo svg) { width: 18px; height: 18px; }
 .status { display: inline-flex; padding: 2px 8px; border-radius: 8px; background: #f0f3f8; color: var(--muted); white-space: nowrap; }
 .status[data-active='true'] { background: #e8f7ef; color: var(--ok); }
 .rowActions > div { display: flex; justify-content: end; gap: 4px; }

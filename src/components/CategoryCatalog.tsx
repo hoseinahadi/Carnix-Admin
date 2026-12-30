@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { ArrowDownUp, ChevronLeft, Eye, Filter, FolderTree, Pencil, Plus, Search, Trash2, X } from 'lucide-react';
+import { ArrowDownUp, ChevronLeft, Eye, Filter, FolderTree, PackagePlus, Pencil, Plus, Search, Trash2, X } from 'lucide-react';
 import { useDialogFocus } from '@/hooks/useDialogFocus';
 import { CatalogDropdown, type DropdownOption } from './CatalogDropdown';
 import catalog from './ProductListControls.module.css';
@@ -19,24 +19,31 @@ type Props = {
   onStatus: (value: CategoryStatus) => void;
   sort: CategorySort;
   onSort: (value: CategorySort) => void;
-  parent: string;
+  variant?: 'category' | 'brand' | 'feature' | 'category-feature';
+  filterValue: string;
   options: DropdownOption[];
-  onParent: (id: string) => void;
+  onFilter: (value: string) => void;
   onCreate: () => void;
 };
 
 const sorts: Array<[CategorySort, string]> = [['order', 'ترتیب نمایش'], ['name', 'نام الفبایی'], ['newest', 'جدیدترین']];
 
-export function CategoryCatalogControls({ query, onQuery, searchRef, status, counts, onStatus, sort, onSort, parent, options, onParent, onCreate }: Props) {
+export function CategoryCatalogControls({ query, onQuery, searchRef, status, counts, onStatus, sort, onSort, variant = 'category', filterValue, options, onFilter, onCreate }: Props) {
   const [dialog, setDialog] = useState<'filter' | 'sort' | null>(null);
-  const [draftParent, setDraftParent] = useState(parent);
+  const [draftFilter, setDraftFilter] = useState(filterValue);
   const [draftSort, setDraftSort] = useState(sort);
   const close = () => setDialog(null);
   const dialogRef = useDialogFocus<HTMLFormElement>(Boolean(dialog), close);
+  const messages = {
+    brand: { title: 'برندها', add: 'افزودن برند', label: 'کشور سازنده', placeholder: 'همه کشورها' },
+    category: { title: 'دسته‌بندی‌ها', add: 'افزودن دسته‌بندی', label: 'نمایش زیرگروه‌های', placeholder: 'ریشه' },
+    feature: { title: 'ویژگی‌ها', add: 'افزودن ویژگی', label: 'نوع داده', placeholder: 'همه نوع‌ها' },
+    'category-feature': { title: 'ویژگی‌های دسته', add: 'افزودن ویژگی دسته', label: 'دسته‌بندی', placeholder: 'همه دسته‌ها' },
+  }[variant];
 
   return <>
-    <h1 className={catalog.srOnly}>دسته‌بندی‌ها</h1>
-    <div className={catalog.views} role="group" aria-label="وضعیت دسته‌بندی‌ها">
+    <h1 className={catalog.srOnly}>{messages.title}</h1>
+    <div className={catalog.views} role="group" aria-label={'وضعیت ' + messages.title}>
       {statuses.map(([value, name]) => <button key={value} type="button" aria-pressed={status === value} onClick={() => onStatus(value)}>
         {name}{counts && <b>{counts[value].toLocaleString('fa-IR')}</b>}
       </button>)}
@@ -48,18 +55,18 @@ export function CategoryCatalogControls({ query, onQuery, searchRef, status, cou
         {query ? <button type="button" aria-label="پاک کردن جست‌وجو" onClick={() => onQuery('')}><X size={15} /></button> : <kbd aria-hidden="true">/</kbd>}
       </div>
       <div className={catalog.tools}>
-        <button type="button" aria-label="فیلترها" title="فیلترها" data-active={Boolean(parent)} onClick={() => { setDraftParent(parent); setDialog('filter'); }}><Filter size={17} /></button>
+        <button type="button" aria-label="فیلترها" title="فیلترها" data-active={Boolean(filterValue)} onClick={() => { setDraftFilter(filterValue); setDialog('filter'); }}><Filter size={17} /></button>
         <button type="button" aria-label="مرتب‌سازی" title="مرتب‌سازی" data-active={sort !== 'order'} onClick={() => { setDraftSort(sort); setDialog('sort'); }}><ArrowDownUp size={17} /></button>
-        <button type="button" className={catalog.add} onClick={onCreate}><Plus size={18} aria-hidden="true" /> افزودن دسته‌بندی</button>
+        <button type="button" className={catalog.add} onClick={onCreate}><Plus size={18} aria-hidden="true" />{messages.add}</button>
       </div>
     </div>
     {dialog && <div className={catalog.backdrop} onClick={event => { if (event.target === event.currentTarget) close(); }}>
       <form className={catalog.dialog} ref={dialogRef} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="category-filter-title"
-        onSubmit={event => { event.preventDefault(); if (dialog === 'filter') onParent(draftParent); else onSort(draftSort); close(); }}>
-        <header><h2 id="category-filter-title">{dialog === 'filter' ? 'فیلتر دسته‌بندی‌ها' : 'مرتب‌سازی دسته‌بندی‌ها'}</h2><button type="button" onClick={close} aria-label="بستن"><X size={18} /></button></header>
+        onSubmit={event => { event.preventDefault(); if (dialog === 'filter') onFilter(draftFilter); else onSort(draftSort); close(); }}>
+        <header><h2 id="category-filter-title">{(dialog === 'filter' ? 'فیلتر ' : 'مرتب‌سازی ') + messages.title}</h2><button type="button" onClick={close} aria-label="بستن"><X size={18} /></button></header>
         <div className={catalog.dialogBody}>
-          {dialog === 'filter' ? <CatalogDropdown label="نمایش زیرگروه‌های" placeholder="ریشه" searchable value={draftParent}
-            options={[{ value: '', label: 'ریشه' }, ...options]} onChange={setDraftParent} /> : sorts.map(([value, label]) =>
+          {dialog === 'filter' ? <CatalogDropdown label={messages.label} placeholder={messages.placeholder} searchable value={draftFilter}
+            options={[{ value: '', label: messages.placeholder }, ...options]} onChange={setDraftFilter} /> : sorts.map(([value, label]) =>
             <label key={value} className={catalog.choice}><input type="radio" name="category-sort" checked={draftSort === value} onChange={() => setDraftSort(value)} />{label}</label>)}
         </div>
         <footer><button type="submit" className={catalog.add}>اعمال</button><button type="button" onClick={close}>انصراف</button></footer>
@@ -68,26 +75,30 @@ export function CategoryCatalogControls({ query, onQuery, searchRef, status, cou
   </>;
 }
 
-type CategoryRow = { id: number; name: string; active: boolean; children: number; products: number | null };
+type ReferenceRow = { id: number; name: string; active: boolean; summary: string; hasChildren?: boolean; icon?: React.ReactNode };
 
-export function CategoryCatalogTable({ rows, onBrowse, onEdit, onDetails, onDelete }: {
-  rows: CategoryRow[];
-  onBrowse: (id: number) => void;
+export function CategoryCatalogTable({ rows, variant = 'category', onBrowse, onEdit, onDetails, onDelete, onAssign }: {
+  rows: ReferenceRow[];
+  variant?: 'category' | 'brand' | 'feature' | 'category-feature';
+  onBrowse?: (id: number) => void;
   onEdit: (id: number) => void;
   onDetails: (id: number) => void;
   onDelete: (id: number) => void;
+  onAssign?: (id: number) => void;
 }) {
-  return <table className={styles.table} aria-label="فهرست دسته‌بندی‌ها">
-    <thead><tr><th scope="col">دسته‌بندی</th><th scope="col">مشخصات</th><th scope="col">وضعیت</th><th scope="col"><span className={catalog.srOnly}>عملیات</span></th></tr></thead>
+  const labels = { brand: ['برند', 'برندها'], category: ['دسته‌بندی', 'دسته‌بندی‌ها'], feature: ['ویژگی', 'ویژگی‌ها'], 'category-feature': ['ویژگی دسته', 'ویژگی‌های دسته'] }[variant];
+  return <table className={styles.table} aria-label={'فهرست ' + labels[1]}>
+    <thead><tr><th scope="col">{labels[0]}</th><th scope="col">مشخصات</th><th scope="col">وضعیت</th><th scope="col"><span className={catalog.srOnly}>عملیات</span></th></tr></thead>
     <tbody>{rows.map(row => <tr key={row.id}>
-      <td className={styles.identity}><button type="button" className={styles.open} onClick={() => row.children ? onBrowse(row.id) : onDetails(row.id)}>
-        <span className={styles.icon}><FolderTree size={20} aria-hidden="true" /></span>
+      <td className={styles.identity}><button type="button" className={styles.open} onClick={() => row.hasChildren && onBrowse ? onBrowse(row.id) : onDetails(row.id)}>
+        {row.icon ?? <span className={styles.icon}><FolderTree size={20} aria-hidden="true" /></span>}
         <span><b>{row.name}</b><small>شناسه {row.id.toLocaleString('fa-IR')}</small></span>
-        {row.children > 0 && <ChevronLeft size={16} aria-hidden="true" />}
+        {row.hasChildren && <ChevronLeft size={16} aria-hidden="true" />}
       </button></td>
-      <td className={styles.count}>{row.children.toLocaleString('fa-IR')} زیرگروه{row.products !== null && <> · {row.products.toLocaleString('fa-IR')} قطعه</>}</td>
+      <td className={styles.count}>{row.summary}</td>
       <td><span className={styles.status} data-active={row.active}>{row.active ? 'فعال' : 'غیرفعال'}</span></td>
       <td className={styles.rowActions}><div>
+        {onAssign && <button type="button" aria-label={`تخصیص قطعه به ${row.name}`} title="تخصیص قطعه" onClick={() => onAssign(row.id)}><PackagePlus size={16} /></button>}
         <button type="button" aria-label={`جزئیات ${row.name}`} title="جزئیات" onClick={() => onDetails(row.id)}><Eye size={16} /></button>
         <button type="button" aria-label={`ویرایش ${row.name}`} title="ویرایش" onClick={() => onEdit(row.id)}><Pencil size={16} /></button>
         <button type="button" aria-label={`حذف ${row.name}`} title="حذف" onClick={() => onDelete(row.id)}><Trash2 size={16} /></button>

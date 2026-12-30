@@ -73,7 +73,7 @@ export default function Page() {
   if (section === 'productTools') return withWorkspace(<ProductTools />);
   if (section === 'featureValues') return withWorkspace(<FeatureValuesWorkspace />);
   if (section === 'inventory' || section === 'warehouses') return <InventoryManagementWorkspace section={section}/>;
-  if (['products', 'categories', 'brands', 'features'].includes(section)) return <CatalogWorkspace section={section as 'products' | 'categories' | 'brands' | 'features'}/>;
+  if (['products', 'categories', 'brands', 'features', 'categoryFeatures'].includes(section)) return <CatalogWorkspace section={section as 'products' | 'categories' | 'brands' | 'features' | 'categoryFeatures'}/>;
   if (['orders', 'carrierAssignments', 'tickets', 'orderStatuses', 'carts', 'priceHistory'].includes(section)) return <SalesWorkspace section={section as 'orders' | 'carrierAssignments' | 'tickets' | 'orderStatuses' | 'carts' | 'priceHistory'}/>;
   if (section === 'productDiscounts' || section === 'bundles') return <CampaignWorkspace section={section}/>;
   if (section === 'contents' || section === 'reviews' || section === 'site-pages' || section === 'faqs') return <ContentWorkspace section={section}/>;
