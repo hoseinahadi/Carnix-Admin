@@ -196,6 +196,8 @@ export function BundlesWorkspace() {
 export function BrandsWorkspace() {
   const { show } = useToast();
   const [brands, setBrands] = useState<Row[]>([]);
+  const [brandsLoading, setBrandsLoading] = useState(true);
+  const [brandsError, setBrandsError] = useState("");
   const [active, setActive] = useState<Row | null>(null);
   const [products, setProducts] = useState<Row[]>([]);
   const [chosen, setChosen] = useState<Set<number>>(new Set());
@@ -205,23 +207,96 @@ export function BrandsWorkspace() {
   const [resultPages, setResultPages] = useState(1);
   const [busy, setBusy] = useState(false);
   const [searching, setSearching] = useState(false);
+  const [searchError, setSearchError] = useState("");
+  const modalRef = useRef<HTMLDivElement>(null);
+  const searchInputRef = useRef<HTMLInputElement>(null);
+  const searchRequest = useRef(0);
+  const searchController = useRef<AbortController | null>(null);
+
+  const loadBrands = useCallback(async () => {
+    setBrandsLoading(true);
+    setBrandsError("");
+    try {
+      setBrands(unwrapList(await api("api/brands/get-all")));
+    } catch (error) {
+      setBrandsError(error instanceof Error ? error.message : "دریافت برندها ناموفق بود.");
+    } finally {
+      setBrandsLoading(false);
+    }
+  }, []);
+  useEffect(() => { void loadBrands(); }, [loadBrands]);
 
   useEffect(() => {
-    api('api/brands/get-all')
-      .then((result) => setBrands(unwrapList(result)))
-      .catch((error) => show(error.message, 'error'));
-  }, [show]);
+    if (!active) return;
+    const previous = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const frame = window.requestAnimationFrame(() => searchInputRef.current?.focus());
+    return () => {
+      window.cancelAnimationFrame(frame);
+      previous?.focus();
+    };
+  }, [active]);
 
   const search = async (pageToLoad = resultPage) => {
     const term = keyword.trim();
-    if (!term) { setProducts([]); return; }
+    if (!term) { setProducts([]); setSearchError(""); return; }
+    searchController.current?.abort();
+    const controller = new AbortController();
+    searchController.current = controller;
+    const request = ++searchRequest.current;
     setSearching(true);
+    setSearchError("");
     try {
-      const result = await api('api/Product/search', { query: { keyword: term, page: pageToLoad, pageSize: 50 } });
-      setProducts(unwrapList(result));
+      const result = await api("api/Product/search", {
+        query: { keyword: term, page: pageToLoad, pageSize: 50 },
+        signal: controller.signal,
+      });
+      if (request !== searchRequest.current || controller.signal.aborted) return;
+      const brandId = Number(get(active ?? {}, "brandId"));
+      setProducts(unwrapList(result).filter((product) => Number(get(product, "brandId")) !== brandId));
       setResultPages(totalPages(result, 50));
-    } catch (error: any) { show(error.message, 'error'); }
-    finally { setSearching(false); }
+    } catch (error) {
+      if (request === searchRequest.current && !controller.signal.aborted) {
+        setSearchError(error instanceof Error ? error.message : "جست‌وجوی محصول ناموفق بود.");
+      }
+    } finally {
+      if (request === searchRequest.current) setSearching(false);
+    }
+  };
+
+  const closeEditor = () => {
+    if (busy) return;
+    if (chosen.size && !window.confirm(`${chosen.size.toLocaleString("fa-IR")} انتخاب ذخیره نشده است. پنجره بسته شود؟`)) return;
+    searchController.current?.abort();
+    searchRequest.current++;
+    setActive(null);
+    setProducts([]);
+    setChosen(new Set());
+    setChosenRows(new Map());
+    setSearchError("");
+  };
+
+  const trapModalFocus = (event: React.KeyboardEvent<HTMLDivElement>) => {
+    if (event.key === "Escape") {
+      event.preventDefault();
+      closeEditor();
+      return;
+    }
+    if (event.key !== "Tab") return;
+    const controls = Array.from(
+      modalRef.current?.querySelectorAll<HTMLElement>(
+        'button:not([disabled]), input:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])',
+      ) ?? [],
+    ).filter((element) => element.getClientRects().length > 0);
+    if (!controls.length) return;
+    const first = controls[0];
+    const last = controls[controls.length - 1];
+    if (event.shiftKey && document.activeElement === first) {
+      event.preventDefault();
+      last.focus();
+    } else if (!event.shiftKey && document.activeElement === last) {
+      event.preventDefault();
+      first.focus();
+    }
   };
 
   const select = (next: Set<number>) => {
@@ -248,6 +323,8 @@ export function BrandsWorkspace() {
         method: 'PUT', body: { productIds: targets.map(productId) },
       });
       show(`${Number(result.assignedCount ?? targets.length).toLocaleString('fa-IR')} محصول به‌صورت یک‌جا به برند اختصاص یافت.`);
+      searchController.current?.abort();
+      searchRequest.current++;
       setActive(null); setProducts([]); setChosen(new Set()); setChosenRows(new Map());
     } catch (error: any) { show(error.message, 'error'); }
     finally { setBusy(false); }
@@ -255,7 +332,7 @@ export function BrandsWorkspace() {
 
   return <div className={styles.brandWorkspace}>
     <div className="page-head"><div><div className="eyebrow">کاتالوگ</div><h1>برندها و محصولات</h1><p>نام یا کد محصول را جست‌وجو کنید و به برند دلخواه اختصاص دهید.</p></div></div>
-    <div className="brand-grid">{brands.map((brand) => <article className="card brand-card" key={get(brand, 'brandId')}><div className="brand-avatar">{String(get(brand, 'name') ?? 'ب').slice(0, 1)}</div><div><h3>{get(brand, 'name')}</h3><p>{get(brand, 'countryOfOrigin') || 'کشور سازنده ثبت نشده'}</p></div><button className="primary" onClick={() => { setActive(brand); setKeyword(''); setProducts([]); setChosen(new Set()); setChosenRows(new Map()); setResultPage(1); setResultPages(1); }}>افزودن محصول</button></article>)}</div>
-    {active && <div className="modal-layer" onMouseDown={() => !busy && setActive(null)}><div className="modal assignment-modal" onMouseDown={(event) => event.stopPropagation()}><header><div><b>افزودن محصول به برند {get(active, 'name')}</b><span>نام یا کد کالا را جست‌وجو کنید. نتیجه‌ها از کل کاتالوگ دریافت می‌شوند.</span></div><button onClick={() => setActive(null)} disabled={busy}>×</button></header><div className="entity-search"><Search size={16}/><input value={keyword} onChange={(event) => { setKeyword(event.target.value); setResultPage(1); }} onKeyDown={(event) => { if (event.key === 'Enter') void search(1); }} placeholder="نام یا کد محصول"/><button className="ghost" disabled={searching || !keyword.trim()} onClick={() => void search(1)}>{searching ? 'در حال جست‌وجو...' : 'جست‌وجو'}</button></div>{products.length ? <><Picker rows={products} selected={chosen} setSelected={select} placeholder="فیلتر در نتایج..."/>{resultPages > 1 && <div className="catalog-pagination"><button type="button" className="ghost" disabled={resultPage <= 1 || searching} onClick={() => { const next = resultPage - 1; setResultPage(next); void search(next); }}>قبلی</button><span>صفحهٔ {resultPage.toLocaleString('fa-IR')} از {resultPages.toLocaleString('fa-IR')}</span><button type="button" className="ghost" disabled={resultPage >= resultPages || searching} onClick={() => { const next = resultPage + 1; setResultPage(next); void search(next); }}>بعدی</button></div>}</> : <div className="empty small">نام یا کد محصول را وارد کنید.</div>}<footer><span>{chosen.size.toLocaleString('fa-IR')} محصول انتخاب شده</span><button className="ghost" onClick={() => setActive(null)} disabled={busy}>انصراف</button><button className="primary" disabled={busy || !chosen.size} onClick={() => void save()}>{busy ? 'در حال ذخیره...' : 'ثبت محصولات برند'}</button></footer></div></div>}
+    {brandsLoading ? <div className="card loading" role="status"><i/><span>در حال دریافت برندها…</span></div> : brandsError ? <div className="card error-state" role="alert"><b>دریافت برندها ناموفق بود</b><span>{brandsError}</span><button type="button" className="ghost" onClick={() => void loadBrands()}>تلاش دوباره</button></div> : brands.length ? <div className="brand-grid">{brands.map((brand) => <article className="card brand-card" key={get(brand, 'brandId')}><div className="brand-avatar">{String(get(brand, 'name') ?? 'ب').slice(0, 1)}</div><div><h3>{get(brand, 'name')}</h3><p>{get(brand, 'countryOfOrigin') || 'کشور سازنده ثبت نشده'}</p></div><button type="button" className="primary" onClick={() => { setActive(brand); setKeyword(''); setProducts([]); setSearchError(''); setChosen(new Set()); setChosenRows(new Map()); setResultPage(1); setResultPages(1); }}>افزودن محصول</button></article>)}</div> : <div className="card empty"><b>برندی ثبت نشده است.</b></div>}
+    {active && <div className="modal-layer" onMouseDown={(event) => { if (event.target === event.currentTarget) closeEditor(); }}><div ref={modalRef} className="modal assignment-modal" role="dialog" aria-modal="true" aria-labelledby="brand-assignment-title" onKeyDown={trapModalFocus} onMouseDown={(event) => event.stopPropagation()}><header><div><b id="brand-assignment-title">افزودن محصول به برند {get(active, 'name')}</b><span>نام یا کد کالا را جست‌وجو کنید. نتیجه‌ها از کل کاتالوگ دریافت می‌شوند.</span></div><button type="button" aria-label="بستن پنجره" onClick={closeEditor} disabled={busy}>×</button></header><div className="entity-search"><Search size={16}/><input ref={searchInputRef} value={keyword} onChange={(event) => { setKeyword(event.target.value); setProducts([]); setSearchError(''); setResultPage(1); }} onKeyDown={(event) => { if (event.key === 'Enter') { event.preventDefault(); void search(1); } }} placeholder="نام یا کد محصول" aria-label="جست‌وجوی محصول برای برند"/><button type="button" className="ghost" disabled={searching || !keyword.trim()} onClick={() => void search(1)}>{searching ? 'در حال جست‌وجو...' : 'جست‌وجو'}</button></div>{searching ? <div className="loading" role="status"><i/><span>در حال جست‌وجوی محصولات…</span></div> : searchError ? <div className="error-state" role="alert"><span>{searchError}</span><button type="button" className="ghost" onClick={() => void search(1)}>تلاش دوباره</button></div> : products.length ? <><Picker rows={products} selected={chosen} setSelected={select} placeholder="فیلتر در نتایج..."/>{resultPages > 1 && <div className="catalog-pagination"><button type="button" className="ghost" disabled={resultPage <= 1 || searching} onClick={() => { const next = resultPage - 1; setResultPage(next); void search(next); }}>قبلی</button><span>صفحهٔ {resultPage.toLocaleString('fa-IR')} از {resultPages.toLocaleString('fa-IR')}</span><button type="button" className="ghost" disabled={resultPage >= resultPages || searching} onClick={() => { const next = resultPage + 1; setResultPage(next); void search(next); }}>بعدی</button></div>}</> : <div className="empty small">{keyword.trim() ? 'محصولی با این نام یا کد پیدا نشد.' : 'نام یا کد محصول را وارد کنید.'}</div>}<footer><span>{chosen.size.toLocaleString('fa-IR')} محصول انتخاب شده</span><button type="button" className="ghost" onClick={closeEditor} disabled={busy}>انصراف</button><button type="button" className="primary" disabled={busy || !chosen.size} onClick={() => void save()}>{busy ? 'در حال ذخیره...' : 'ثبت محصولات برند'}</button></footer></div></div>}
   </div>;
 }
