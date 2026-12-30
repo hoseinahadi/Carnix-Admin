@@ -224,7 +224,7 @@ export function DiagnosticAiWorkspace() {
                       <tbody>{pageModels.map(model => {
                         const selected = settings.model === model.id;
                         const select = () => setSettings(current => ({ ...current, model: model.id }));
-                        return <tr key={model.id} className={selected ? formStyles.selectedModel : undefined} onClick={select}>
+                        return <tr key={model.id} className={selected ? formStyles.selectedModel : undefined}>
                           <td><button type="button" className={formStyles.modelButton} aria-pressed={selected} onClick={event => {
                             event.stopPropagation();
                             select();

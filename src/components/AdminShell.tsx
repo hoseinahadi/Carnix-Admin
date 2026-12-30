@@ -106,6 +106,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
   const [collapsedGroups, setCollapsedGroups] = useState<Record<string, boolean>>({});
   const [commandOpen, setCommandOpen] = useState(false);
   const [commandQuery, setCommandQuery] = useState('');
+  const [commandActiveIndex, setCommandActiveIndex] = useState(0);
   const commandInputRef = useRef<HTMLInputElement>(null);
   const commandPanelRef = useRef<HTMLElement>(null);
   const mobilePanelRef = useRef<HTMLElement>(null);
@@ -145,12 +146,18 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
     if (!commandOpen) return;
     const previous = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     setCommandQuery('');
+    setCommandActiveIndex(0);
     const frame = window.requestAnimationFrame(() => commandInputRef.current?.focus());
     return () => {
       window.cancelAnimationFrame(frame);
       previous?.focus();
     };
   }, [commandOpen]);
+
+  useEffect(() => {
+    if (!commandOpen || !commandResults.length) return;
+    document.getElementById(`command-option-${commandActiveIndex}`)?.scrollIntoView({ block: 'nearest' });
+  }, [commandActiveIndex, commandOpen, commandResults.length]);
 
   useEffect(() => {
     if (!mobileOpen) return;
@@ -270,7 +277,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
         </header>
         <div id="admin-main" className={`${styles.content} admin-v3-content`}>{children}</div>
       </main>
-      {commandOpen && <div className={styles.commandLayer} role="presentation" onMouseDown={() => setCommandOpen(false)}><section ref={commandPanelRef} onKeyDown={event => trapFocus(event, commandPanelRef.current)} className={styles.commandPalette} role="dialog" aria-modal="true" aria-labelledby="command-title" onMouseDown={event => event.stopPropagation()}><header><Search size={18} /><input ref={commandInputRef} value={commandQuery} onChange={event => setCommandQuery(event.target.value)} onKeyDown={event => { if (event.key === 'Enter' && commandResults[0]) goToSection(commandResults[0].key); }} placeholder="نام بخش یا عملیات را بنویسید…" aria-label="جست‌وجوی سریع"/><kbd>Esc</kbd></header><div className={styles.commandResults}><span id="command-title">بخش‌های مدیریت</span>{commandResults.map(item => { const Icon = icons[item.key] || Settings2; return <button type="button" key={item.key} onClick={() => goToSection(item.key)}><i><Icon size={17} /></i><span><b>{item.label}</b><small>{item.group}</small></span><ChevronLeft size={15} /></button>; })}{!commandResults.length && <p>بخشی با این عبارت پیدا نشد.</p>}</div></section></div>}
+      {commandOpen && <div className={styles.commandLayer} role="presentation" onMouseDown={() => setCommandOpen(false)}><section ref={commandPanelRef} onKeyDown={event => trapFocus(event, commandPanelRef.current)} className={styles.commandPalette} role="dialog" aria-modal="true" aria-labelledby="command-title" onMouseDown={event => event.stopPropagation()}><header><Search size={18} /><input ref={commandInputRef} value={commandQuery} onChange={event => { setCommandQuery(event.target.value); setCommandActiveIndex(0); }} onKeyDown={event => { if (!commandResults.length) return; if (event.key === 'ArrowDown') { event.preventDefault(); setCommandActiveIndex(index => (index + 1) % commandResults.length); } else if (event.key === 'ArrowUp') { event.preventDefault(); setCommandActiveIndex(index => (index - 1 + commandResults.length) % commandResults.length); } else if (event.key === 'Enter') { event.preventDefault(); goToSection(commandResults[commandActiveIndex]?.key ?? commandResults[0].key); } }} placeholder="نام بخش یا عملیات را بنویسید…" aria-label="جست‌وجوی سریع" aria-controls="command-options" aria-activedescendant={commandResults.length ? `command-option-${commandActiveIndex}` : undefined}/><kbd>Esc</kbd></header><div className={styles.commandResults}><span id="command-title">بخش‌های مدیریت</span><div id="command-options" role="listbox" aria-label="بخش‌های مدیریت">{commandResults.map((item, index) => { const Icon = icons[item.key] || Settings2; const active = index === commandActiveIndex; return <button id={`command-option-${index}`} role="option" aria-selected={active} type="button" key={item.key} onMouseEnter={() => setCommandActiveIndex(index)} onClick={() => goToSection(item.key)}><i><Icon size={17} /></i><span><b>{item.label}</b><small>{item.group}</small></span><ChevronLeft size={15} /></button>; })}</div>{!commandResults.length && <p role="status">بخشی با این عبارت پیدا نشد.</p>}</div></section></div>}
     </div>
   );
 }

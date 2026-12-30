@@ -351,3 +351,12 @@
 :global(.admin-v3-content .resource-modal .form-grid select) { min-height: 44px; border-color: #7597c3; font-size: 14px; }
 :global(.admin-v3-content .actions) { flex-wrap: wrap; align-items: center; gap: 6px; }
 :global(.admin-v3-content .actions button) { min-height: 44px; padding-inline: 10px; }
+.commandResults > div[role="listbox"] { max-height: calc(min(70vh, 650px) - 100px); overflow: auto; padding: 8px; }
+.commandResults > div[role="listbox"] > button { display: flex; align-items: center; gap: 11px; width: 100%; min-height: 54px; padding: 8px 10px; border: 0; border-radius: 11px; background: #fff; color: #504160; text-align: right; }
+.commandResults > div[role="listbox"] > button:hover,
+.commandResults > div[role="listbox"] > button:focus-visible,
+.commandResults > div[role="listbox"] > button[aria-selected="true"] { background: #f5f0fc; outline: 0; }
+.commandResults > div[role="listbox"] > button[aria-selected="true"] { box-shadow: inset -3px 0 #7159d9; }
+.commandResults > div[role="listbox"] > button > i { display: grid; place-items: center; flex: 0 0 34px; width: 34px; height: 34px; border-radius: 9px; background: #eee8fa; color: #7058b5; }
+.commandResults > div[role="listbox"] > button > span { display: grid; gap: 3px; min-width: 0; }
+.commandResults > div[role="listbox"] > button > svg { margin-right: auto; color: #a195ad; }
