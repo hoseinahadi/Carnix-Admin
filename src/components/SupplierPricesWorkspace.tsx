@@ -176,8 +176,8 @@ export function SupplierPricesWorkspace() {
     <details className={styles.guide}>
       <summary>راهنمای تبدیل PDF به فایل قابل بازبینی</summary>
       <ol>
-        <li>در پوشهٔ اصلی پروژهٔ Admin، یک بار وابستگی استخراج متن PDF را نصب کنید: <code dir="ltr">python -m pip install pymupdf</code></li>
-        <li>PDF را با الگوی تأمین‌کننده به CSV تبدیل کنید. نمونه برای همگام: <code dir="ltr">python scripts/supplier-prices/extract.py hamgam &quot;hamgam.pdf&quot; &quot;review.csv&quot;</code></li>
+        <li>در PowerShell و پوشهٔ اصلی پروژهٔ Admin، یک بار وابستگی استخراج متن PDF را نصب کنید: <code dir="ltr">py -3 -m pip install pymupdf</code></li>
+        <li>PDF را با الگوی تأمین‌کننده به CSV تبدیل کنید. نمونه برای همگام: <code dir="ltr">py -3 scripts/supplier-prices/extract.py hamgam &quot;hamgam.pdf&quot; &quot;review.csv&quot;</code></li>
         <li>برای مهرخواه یا برازش، نام تأمین‌کننده را به <code dir="ltr">mehrkhah</code> یا <code dir="ltr">barazesh</code> تغییر دهید. اگر واحد قیمت در PDF مشخص است، آن را با <code dir="ltr">--currency IRR</code> یا <code dir="ltr">--currency IRT</code> اعلام کنید.</li>
         <li>فایل <code dir="ltr">review.csv</code> را انتخاب کنید، ردیف‌های نیازمند بررسی را فیلتر و بازبینی کنید، سپس «ذخیره پیش‌نویس‌ها» را بزنید.</li>
       </ol>
