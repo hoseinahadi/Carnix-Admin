@@ -133,15 +133,13 @@ function ProductEditorNavigation({
   return (
     <nav
       className="product-edit-tabs product-editor-navigation"
-      role="tablist"
       aria-label="بخش‌های ویرایش محصول"
     >
       {tabs.map((tab) => (
         <button
           key={tab.id}
           type="button"
-          role="tab"
-          aria-selected={active === tab.id}
+          aria-pressed={active === tab.id}
           className={active === tab.id ? "active" : ""}
           onClick={() => onChange(tab.id)}
         >
@@ -4748,13 +4746,11 @@ export function ResourceManager({ config }: { config: ResourceConfig }) {
               {config.key === "categories" && editing && (
                 <nav
                   className="product-edit-tabs"
-                  role="tablist"
                   aria-label="ویرایش دسته‌بندی"
                 >
                   <button
                     type="button"
-                    role="tab"
-                    aria-selected={activeProductTab === "details"}
+                    aria-pressed={activeProductTab === "details"}
                     className={activeProductTab === "details" ? "active" : ""}
                     onClick={() => setActiveProductTab("details")}
                   >
@@ -4762,8 +4758,7 @@ export function ResourceManager({ config }: { config: ResourceConfig }) {
                   </button>
                   <button
                     type="button"
-                    role="tab"
-                    aria-selected={activeProductTab === "categoryProducts"}
+                    aria-pressed={activeProductTab === "categoryProducts"}
                     className={
                       activeProductTab === "categoryProducts" ? "active" : ""
                     }
@@ -4776,13 +4771,11 @@ export function ResourceManager({ config }: { config: ResourceConfig }) {
               {config.key === "bundles" && editing && (
                 <nav
                   className="product-edit-tabs bundle-edit-tabs"
-                  role="tablist"
                   aria-label="ویرایش باندل"
                 >
                   <button
                     type="button"
-                    role="tab"
-                    aria-selected={activeProductTab === "details"}
+                    aria-pressed={activeProductTab === "details"}
                     className={activeProductTab === "details" ? "active" : ""}
                     onClick={() => setActiveProductTab("details")}
                   >
@@ -4790,8 +4783,7 @@ export function ResourceManager({ config }: { config: ResourceConfig }) {
                   </button>
                   <button
                     type="button"
-                    role="tab"
-                    aria-selected={activeProductTab === "bundleItems"}
+                    aria-pressed={activeProductTab === "bundleItems"}
                     className={activeProductTab === "bundleItems" ? "active" : ""}
                     onClick={() => setActiveProductTab("bundleItems")}
                   >
