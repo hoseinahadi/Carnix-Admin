@@ -11,7 +11,15 @@
 }
 html, body { background: var(--bg); color: var(--ink); }
 button, a, input, select, textarea { -webkit-tap-highlight-color: transparent; }
-:focus-visible { outline: 3px solid #b8a9ef; outline-offset: 3px; }
+:focus-visible { outline: 3px solid #6240b0; outline-offset: 3px; }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
 .admin-v3-content .page-head { border-color: var(--line); }
 .admin-v3-content .page-head h1 { color: var(--ink); }
 .admin-v3-content .page-head p { color: var(--muted); font-size: 13px; }

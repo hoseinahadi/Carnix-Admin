@@ -19,6 +19,7 @@
 .wide { grid-column: 1 / -1; }
 .grid input, .grid textarea { width: 100%; min-height: 44px; padding: 10px 12px; border: 1px solid #7597c3; border-radius: 10px; outline: 0; color: #202a3b; background: #fff; font-weight: 400; }
 .grid input:focus, .grid textarea:focus { border-color: #547fe0; box-shadow: 0 0 0 3px #386fe21f; }
+.grid input:focus-visible, .grid textarea:focus-visible { outline: 3px solid #6240b0; outline-offset: 2px; }
 .grid textarea { resize: vertical; line-height: 1.8; }
 .grid small { color: #6b707a; font-size: 12px; font-weight: 400; line-height: 1.8; }
 .actions { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 4px 2px 18px; }

@@ -7,6 +7,7 @@
 .search input, .editor input:not([type=checkbox]), .editor textarea { width: 100%; min-height: 44px; padding: 10px 12px; border: 1px solid #7597c3; border-radius: 10px; outline: 0; color: #202a3b; background: #fff; }
 .editor textarea { resize: vertical; line-height: 1.8; }
 .search input:focus, .editor input:focus, .editor textarea:focus { border-color: #547fe0; box-shadow: 0 0 0 3px #386fe21f; }
+.search input:focus-visible, .editor input:focus-visible, .editor textarea:focus-visible { outline: 3px solid #6240b0; outline-offset: 2px; }
 .rows { display: grid; }
 .rows article { padding: 16px 0; border-top: 1px solid #e8eaf0; }
 .rows article > header { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
