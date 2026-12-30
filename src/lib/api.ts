@@ -86,6 +86,16 @@ async function renewAccess(failedToken: string): Promise<Renewal> {
   }
   return refreshInFlight ?? Promise.resolve('unavailable');
 }
+
+/** Share the same single-flight refresh path with Axios based admin APIs. */
+export function refreshAccessToken(failedToken: string): Promise<Renewal> {
+  return renewAccess(failedToken);
+}
+
+export function isAuthEndpoint(url?: string): boolean {
+  return /(?:^|\/)(?:api\/)?Auth\/(?:login|refresh|logout)(?:\?|$)/i.test(url || '');
+}
+
 export async function api<T=any>(path:string, options:ApiOptions = {}):Promise<T> {
   return request<T>(path, options, true);
 }
@@ -102,7 +112,7 @@ async function request<T>(path:string, options:ApiOptions, allowRefresh:boolean)
   const text=await res.text(); let data:any=null;
   if(text){ try{data=JSON.parse(text)}catch{data=text} }
   if(!res.ok){
-    if (res.status === 401 && allowRefresh && token && !/^\/?api\/Auth\/(login|refresh|logout)(?:\?|$)/i.test(path)) {
+    if (res.status === 401 && allowRefresh && token && !isAuthEndpoint(path)) {
       const refreshAtFailure = tokenStore.getRefresh();
       const renewal = await renewAccess(token);
       if (renewal === 'renewed') return request<T>(path, options, false);

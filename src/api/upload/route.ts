@@ -1,5 +1,6 @@
 // src/api/services/productMediaApi.ts
 import axiosInstance from '@/api/common/axiosInstance';
+import { tokenStore } from '@/lib/api';
 
 // ══════════════════════════════════════════════
 // Types
@@ -69,7 +70,7 @@ export const uploadMediaWithProgress = (
 
   const xhr     = new XMLHttpRequest();
   const baseURL = (axiosInstance.defaults.baseURL || '').replace(/\/$/, '');
-  const token   = localStorage.getItem('token') ?? sessionStorage.getItem('token') ?? '';
+  const token   = tokenStore.get() ?? localStorage.getItem('token') ?? sessionStorage.getItem('token') ?? '';
 
   const promise = new Promise<OperationResult<UploadMediaResponse>>((resolve, reject) => {
 
