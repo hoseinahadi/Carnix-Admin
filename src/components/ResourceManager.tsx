@@ -1837,10 +1837,12 @@ function ImageLibrary({
   rows,
   onEdit,
   onDetails,
+  onDelete,
 }: {
   rows: AnyRecord[];
   onEdit: (row: AnyRecord) => void;
   onDetails: (row: AnyRecord) => void;
+  onDelete: (row: AnyRecord) => void;
 }) {
   return (
     <div className="image-library">
@@ -1862,6 +1864,9 @@ function ImageLibrary({
           </div>
           <button className="ghost" onClick={() => onEdit(row)}>
             <Pencil size={15} /> ویرایش تصویر
+          </button>
+          <button className="ghost image-delete" onClick={() => onDelete(row)} aria-label={`حذف تصویر ${row.title || row.productImageId}`}>
+            <Trash2 size={15} aria-hidden="true" /> حذف تصویر
           </button>
         </article>
       ))}
@@ -4579,6 +4584,7 @@ export function ResourceManager({ config }: { config: ResourceConfig }) {
             rows={visibleRows}
             onEdit={(row) => void openEdit(row)}
             onDetails={(row) => void openDetails(row)}
+            onDelete={(row) => void remove(row)}
           />
         ) : config.key === "products" ? (
           <ProductCatalogTable
