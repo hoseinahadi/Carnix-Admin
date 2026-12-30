@@ -1,10 +1,11 @@
 type ContentType = { id: number; name: string };
 type ArticleTemplate = { id: number; contentTypeId: number; name: string };
 
-export function ArticlePublishingGuide({ types, templates, optionsError, onRetry }: {
+export function ArticlePublishingGuide({ types, templates, optionsError, optionsLoading, onRetry }: {
   types: ContentType[];
   templates: ArticleTemplate[];
   optionsError: string;
+  optionsLoading: boolean;
   onRetry: () => void;
 }) {
   return (
@@ -37,7 +38,9 @@ export function ArticlePublishingGuide({ types, templates, optionsError, onRetry
           <dd>متن کامل را اینجا بنویسید یا بچسبانید. با یک مقدمهٔ کوتاه شروع کنید، مراحل یا نکات را در بندهای جدا بیاورید و در پایان نتیجه را جمع‌بندی کنید. شمارندهٔ زیر کادر، تعداد نویسه‌های متن را نشان می‌دهد.</dd>
         </dl>
         <h4>نوع‌ها و قالب‌های موجود در این پنل</h4>
-        {optionsError ? (
+        {optionsLoading ? (
+          <p role="status">در حال دریافت نوع‌های محتوا و قالب‌های قابل‌استفاده…</p>
+        ) : optionsError ? (
           <p>{optionsError} <button type="button" className="ghost" onClick={onRetry}>تلاش مجدد</button></p>
         ) : types.length === 0 ? (
           <p>هنوز گزینه‌ای از پنل دریافت نشده است.</p>
