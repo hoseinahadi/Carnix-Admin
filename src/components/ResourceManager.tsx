@@ -2470,14 +2470,10 @@ function Field({
         <div className="upload-field">
           <div className="upload-preview">
             {preview || value ? (
-              <img
+              <AdminImage
                 loading="lazy"
-                decoding="async"
                 src={preview || resolveImageUrl(value)}
                 alt="پیش‌نمایش تصویر"
-                onError={(event) => {
-                  event.currentTarget.style.display = "none";
-                }}
               />
             ) : (
               <FileImage size={28} />
