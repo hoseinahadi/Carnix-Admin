@@ -7,6 +7,9 @@
 .item h2 { margin: 0; font-size: 17px; }
 .item time, .item small { color: #6b707a; font-size: 12px; }
 .item > header a { direction: ltr; color: #2458a6; font-weight: 700; }
+.actions { display: flex; align-items: center; gap: 10px; }
+.delete { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 40px; padding: 0 11px; border: 1px solid #f0d7dc; border-radius: 9px; background: #fff5f6; color: #a33e52; font: inherit; font-size: 12px; }
+.delete:disabled { cursor: wait; opacity: .6; }
 .item h3 { margin: 18px 0 5px; font-size: 15px; }
 .item p { margin: 0 0 13px; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.9; }
-@media (max-width: 600px) { .item { padding: 17px; } .item > header { flex-direction: column; } }
+@media (max-width: 600px) { .item { padding: 17px; } .item > header { flex-direction: column; } .actions { width: 100%; justify-content: space-between; } }
