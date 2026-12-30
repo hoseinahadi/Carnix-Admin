@@ -7,6 +7,7 @@ import { useConfirm } from './ConfirmProvider';
 import { ArticlePublishingGuide } from './ArticlePublishingGuide';
 import {CatalogDropdown} from './CatalogDropdown';
 import { AdminImage } from './AdminImage';
+import { useDialogFocus } from '@/hooks/useDialogFocus';
 
 type EditorForm = {
   contentTypeId: string; contentTemplateId: string; title: string; body: string; slug: string;
@@ -93,6 +94,7 @@ export function ArticleContentManager() {
   const [loadingEditor, setLoadingEditor] = useState(false);
   const [publishingId, setPublishingId] = useState<number | null>(null);
   const editorRequest = useRef(0);
+  const editorDialogRef = useDialogFocus<HTMLElement>(editorOpen, () => { void closeEditor(); });
 
   useEffect(() => {
     if (!coverFile) { setCoverPreview(''); return; }
@@ -285,18 +287,7 @@ export function ArticleContentManager() {
 
 
     </>}
-    {editorOpen && <div className="modal-layer content-editor-layer" onMouseDown={closeEditor}><section className="modal content-editor-modal" role="dialog" aria-modal="true" aria-labelledby="content-editor-title" onMouseDown={(event) => event.stopPropagation()} onKeyDown={(event) => {
-      if (event.key === 'Escape') {
-        event.stopPropagation();
-        closeEditor();
-      }
-      if (event.key !== 'Tab') return;
-      const controls = Array.from(event.currentTarget.querySelectorAll<HTMLElement>('button:not([disabled]), input:not([disabled]), textarea:not([disabled]), select:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])')).filter(element => element.getClientRects().length > 0);
-      if (!controls.length) return;
-      const first = controls[0], last = controls[controls.length - 1];
-      if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
-      else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
-    }}>
+    {editorOpen && <div className="modal-layer content-editor-layer" onMouseDown={closeEditor}><section ref={editorDialogRef} tabIndex={-1} className="modal content-editor-modal" role="dialog" aria-modal="true" aria-labelledby="content-editor-title" onMouseDown={(event) => event.stopPropagation()}>
       <header className="content-editor-header"><div><span className="content-editor-kicker">مدیریت مجله</span><h2 id="content-editor-title">{tabTitle}</h2><p>{editingId ? 'متن، اطلاعات سئو و بلوک‌های مقاله را ویرایش کنید.' : 'مقاله به‌صورت پیش‌نویس ذخیره می‌شود و بعداً قابل انتشار است.'}</p></div><button className="content-editor-close" aria-label="بستن" onClick={closeEditor} disabled={saving}>×</button></header>
       <nav className="content-editor-tabs" aria-label="بخش‌های فرم"><button type="button" aria-pressed={activeTab === 'article'} className={activeTab === 'article' ? 'active' : ''} onClick={() => setActiveTab('article')}><span>۱</span> متن مقاله</button><button type="button" aria-pressed={activeTab === 'seo'} className={activeTab === 'seo' ? 'active' : ''} onClick={() => setActiveTab('seo')}><span>۲</span> آدرس و سئو</button><button type="button" aria-pressed={activeTab === 'blocks'} className={activeTab === 'blocks' ? 'active' : ''} onClick={() => setActiveTab('blocks')}><span>۳</span> بلوک‌های پیشرفته</button><button type="button" aria-pressed={activeTab === 'guide'} className={activeTab === 'guide' ? 'active' : ''} onClick={() => setActiveTab('guide')}>راهنمای ساخت و انتشار</button></nav>
       <div className="content-editor-body" inert={saving || uploadingCover || undefined}>
