@@ -75,7 +75,7 @@
 }
 
 .dialog button:hover { background: #f8f6fc; }
-.dialog button:focus-visible { outline: 3px solid #b8a9ef; outline-offset: 2px; }
+.dialog button:focus-visible { outline: 3px solid #6240b0; outline-offset: 2px; }
 .dialog .primary { border-color: #7159d9; color: #fff; background: #7159d9; }
 .dialog .primary:hover { background: #6047c4; }
 .dialog .dangerButton { border-color: #b94460; color: #fff; background: #b94460; }
