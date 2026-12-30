@@ -516,6 +516,13 @@
         "auth": "admin"
       },
       {
+        "method": "POST",
+        "path": "api/admin/catalog-settings/image",
+        "action": "UploadArticleCover",
+        "args": "IFormFile file, [FromForm] string? purpose",
+        "auth": "admin"
+      },
+      {
         "method": "GET",
         "path": "api/ContentManager/editor-options",
         "action": "GetEditorOptions",
@@ -1548,6 +1555,13 @@
         "action": "VoteAnswer",
         "args": "int answerId, [FromQuery] string voteType = \"up\"",
         "auth": "anonymous"
+      },
+      {
+        "method": "DELETE",
+        "path": "api/ProductQuestion/admin/{id:int}",
+        "action": "DeleteQuestion",
+        "args": "int id",
+        "auth": "admin"
       }
     ]
   },
