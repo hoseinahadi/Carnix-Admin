@@ -47,6 +47,9 @@ export function SupplierPricesWorkspace() {
   const [rows, setRows] = useState<Record<string, string>[]>([]);
   const [filename, setFilename] = useState('');
   const [error, setError] = useState('');
+  const [loadError, setLoadError] = useState('');
+  const [loading, setLoading] = useState(true);
+  const [reload, setReload] = useState(0);
   const [query, setQuery] = useState('');
   const [onlyIssues, setOnlyIssues] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -59,6 +62,8 @@ export function SupplierPricesWorkspace() {
 
   useEffect(() => {
     let active = true;
+    setLoading(true);
+    setLoadError('');
     api('api/admin/supplier-prices?take=500')
       .then(response => {
         if (!active) return;
@@ -76,10 +81,11 @@ export function SupplierPricesWorkspace() {
         setFilename(saved[0]?.sourceFile ?? '');
       })
       .catch(cause => {
-        if (active) setError(cause instanceof Error ? cause.message : 'دریافت پیش‌نویس قیمت‌ها ناموفق بود.');
-      });
+        if (active) setLoadError(cause instanceof Error ? cause.message : 'دریافت پیش‌نویس قیمت‌ها ناموفق بود.');
+      })
+      .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
-  }, []);
+  }, [reload]);
 
   async function loadFile(file?: File) {
     if (!file) return;
@@ -145,7 +151,7 @@ export function SupplierPricesWorkspace() {
     {error && <p role="alert" className={styles.error}>{error}</p>}
     {saveMessage && <p role="status" className={styles.saved}>{saveMessage}</p>}
     <div className={styles.panel}>
-      {rows.length === 0 ? <p>خروجی CSV همگام، مهرخواه یا برازش را برای بازبینی بارگذاری کنید.</p> : <>
+      {loading && !hasLocalUpload ? <p role="status">در حال دریافت پیش‌نویس‌های ذخیره‌شده…</p> : loadError && !hasLocalUpload ? <div role="alert" className={styles.loadError}><span>دریافت پیش‌نویس‌های قبلی ناموفق بود: {loadError}</span><button type="button" className={styles.save} onClick={() => setReload(value => value + 1)}>تلاش دوباره</button><small>همچنان می‌توانید فایل CSV تازه‌ای برای بازبینی بارگذاری کنید.</small></div> : rows.length === 0 ? <p>خروجی CSV همگام، مهرخواه یا برازش را برای بازبینی بارگذاری کنید.</p> : <>
         <div className={styles.toolbar}>
           <div><strong>{filtered.length.toLocaleString('fa-IR')} ردیف</strong><small>{filename}</small></div>
           <input type="search" aria-label="جست‌وجوی کالا" placeholder="نام کالا، کد یا تأمین‌کننده" value={query} onChange={event => setQuery(event.target.value)} />
