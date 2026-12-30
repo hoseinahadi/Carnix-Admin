@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Activity, CalendarDays, ChevronLeft, CircleDollarSign, Search } from 'lucide-react';
 import { api, API_BASE, unwrapData, unwrapList } from '@/lib/api';
+import { AdminImage } from './AdminImage';
 import styles from './PriceHistoryWorkspace.module.scss';
 
 type Product = { productId: number; productName: string; productCode?: string; imageUrl?: string; images?: { imageUrl?: string; isMain?: boolean; displayOrder?: number }[]; basePrice?: number };
@@ -49,11 +50,13 @@ export function PriceHistoryWorkspace() {
   const [pageCount, setPageCount] = useState(1);
   const [loadingProducts, setLoadingProducts] = useState(true);
   const [productsError, setProductsError] = useState('');
+  const [productsReload, setProductsReload] = useState(0);
   const [query, setQuery] = useState('');
   const [selected, setSelected] = useState<Product | null>(null);
   const [history, setHistory] = useState<History[]>([]);
   const [loadingHistory, setLoadingHistory] = useState(false);
   const [historyError, setHistoryError] = useState('');
+  const [historyReload, setHistoryReload] = useState(0);
 
   useEffect(() => {
     let active = true;
@@ -70,7 +73,7 @@ export function PriceHistoryWorkspace() {
       .catch(error => { if (active) setProductsError(error instanceof Error ? error.message : 'دریافت فهرست محصولات ناموفق بود.'); })
       .finally(() => { if (active) setLoadingProducts(false); });
     return () => { active = false; };
-  }, [page]);
+  }, [page, productsReload]);
 
   useEffect(() => {
     if (!selected) { setHistory([]); return; }
@@ -94,7 +97,7 @@ export function PriceHistoryWorkspace() {
       .catch(error => { if (active) { setHistory([]); setHistoryError(error instanceof Error ? error.message : 'دریافت سوابق قیمت ناموفق بود.'); } })
       .finally(() => { if (active) setLoadingHistory(false); });
     return () => { active = false; };
-  }, [selected]);
+  }, [selected, historyReload]);
 
   const filteredProducts = useMemo(() => {
     const needle = query.trim().toLocaleLowerCase('fa-IR');
@@ -132,9 +135,9 @@ export function PriceHistoryWorkspace() {
     <header className={styles.header}><div><span><Activity size={15}/> پایش تغییرات</span><h1>تاریخچهٔ قیمت محصولات</h1><p>محصول را انتخاب کنید تا تغییرات قیمت ثبت‌شدهٔ یک سال اخیر را ببینید.</p></div><div className={styles.range}><CalendarDays size={16}/>۱۲ ماه گذشته</div></header>
     <div className={styles.workspace}>
       <section className={styles.productPanel} aria-label="فهرست محصولات">
-        <div className={styles.listHeader}><div><h2>محصولات</h2><span>صفحهٔ {page.toLocaleString('fa-IR')} از {pageCount.toLocaleString('fa-IR')}</span></div><label className={styles.search}><Search size={17}/><input value={query} onChange={event => setQuery(event.target.value)} placeholder="جست‌وجوی نام یا کد"/></label></div>
-        {productsError ? <div className={styles.error}>{productsError}</div> : loadingProducts ? <div className={styles.empty}>در حال دریافت محصولات…</div> : filteredProducts.length ? <div className={styles.productList}>{filteredProducts.map(product => <button key={product.productId} type="button" className={`${styles.product} ${selected?.productId === product.productId ? styles.selected : ''}`} onClick={() => setSelected(product)} aria-pressed={selected?.productId === product.productId}>
-          {imageSrc(product.imageUrl) ? <img src={imageSrc(product.imageUrl)} alt="" loading="lazy"/> : <span className={styles.imagePlaceholder}><CircleDollarSign size={20}/></span>}
+        <div className={styles.listHeader}><div><h2>محصولات</h2><span>صفحهٔ {page.toLocaleString('fa-IR')} از {pageCount.toLocaleString('fa-IR')}</span></div><label className={styles.search}><Search size={17}/><input value={query} onChange={event => setQuery(event.target.value)} placeholder="جست‌وجو در صفحهٔ فعلی"/></label></div>
+        {productsError ? <div className={styles.error} role="alert">{productsError}<button type="button" onClick={() => setProductsReload(value => value + 1)}>تلاش دوباره</button></div> : loadingProducts ? <div className={styles.empty} role="status">در حال دریافت محصولات…</div> : filteredProducts.length ? <div className={styles.productList}>{filteredProducts.map(product => <button key={product.productId} type="button" className={`${styles.product} ${selected?.productId === product.productId ? styles.selected : ''}`} onClick={() => setSelected(product)} aria-pressed={selected?.productId === product.productId}>
+          {imageSrc(product.imageUrl) ? <AdminImage className={styles.productImage} src={imageSrc(product.imageUrl)} alt={`تصویر ${product.productName}`}/> : <span className={styles.imagePlaceholder}><CircleDollarSign size={20}/></span>}
           <span className={styles.productCopy}><b>{product.productName}</b><small>کد: {product.productCode || 'ثبت نشده'}</small><small>قیمت فعلی: {money(product.basePrice ?? 0)}</small></span><ChevronLeft size={17}/>
         </button>)}</div> : <div className={styles.empty}>محصولی با این نام یا کد در این صفحه نیست.</div>}
         <div className={styles.pager}><button type="button" onClick={() => setPage(value => Math.max(1, value - 1))} disabled={page <= 1 || loadingProducts}>قبلی</button><button type="button" onClick={() => setPage(value => Math.min(pageCount, value + 1))} disabled={page >= pageCount || loadingProducts}>بعدی</button></div>
@@ -143,12 +146,12 @@ export function PriceHistoryWorkspace() {
       <section className={styles.detailPanel} aria-live="polite">
         {selected ? <>
           <header className={styles.detailHeader}>
-            {imageSrc(selected.imageUrl) ? <img src={imageSrc(selected.imageUrl)} alt=""/> : <span className={styles.detailImagePlaceholder}><CircleDollarSign size={24}/></span>}
+            {imageSrc(selected.imageUrl) ? <AdminImage className={styles.detailImage} src={imageSrc(selected.imageUrl)} alt={`تصویر ${selected.productName}`}/> : <span className={styles.detailImagePlaceholder}><CircleDollarSign size={24}/></span>}
             <div><span>محصول انتخاب‌شده</span><h2>{selected.productName}</h2><small>کد محصول: {selected.productCode || 'ثبت نشده'}</small></div>
           </header>
           <div className={styles.stats}><article><span>قیمت فعلی</span><b>{money(selected.basePrice ?? latestPrice)}</b></article><article><span>قیمت پایان سوابق</span><b>{money(latestPrice)}</b></article><article><span>تغییر یک‌ساله</span><b className={changePercent > 0 ? styles.increase : changePercent < 0 ? styles.decrease : ''}>{yearHistory.length ? `${changePercent > 0 ? '+' : ''}${changePercent.toLocaleString('fa-IR', { maximumFractionDigits: 1 })}٪` : '—'}</b></article></div>
           <div className={styles.chartHeading}><div><h3>روند قیمت</h3><span>{yearHistory.length.toLocaleString('fa-IR')} تغییر ثبت‌شده در ۱۲ ماه گذشته</span></div>{yearHistory.length > 0 && <span className={styles.latest}>{money(latestPrice)}</span>}</div>
-          {loadingHistory ? <div className={styles.empty}>در حال بارگذاری سوابق قیمت…</div> : historyError ? <div className={styles.error}>{historyError}</div> : chart ? <div className={styles.chartWrap}>
+          {loadingHistory ? <div className={styles.empty} role="status">در حال بارگذاری سوابق قیمت…</div> : historyError ? <div className={styles.error} role="alert">{historyError}<button type="button" onClick={() => setHistoryReload(value => value + 1)}>تلاش دوباره</button></div> : chart ? <div className={styles.chartWrap}>
             <svg className={styles.chart} viewBox="0 0 900 290" role="img" aria-label={`نمودار تغییرات یک‌سالهٔ قیمت ${selected.productName}`}>
               <defs><linearGradient id="price-area" x1="0" x2="0" y1="0" y2="1"><stop offset="0%" stopColor="#a98bc8" stopOpacity=".24"/><stop offset="100%" stopColor="#a98bc8" stopOpacity=".015"/></linearGradient></defs>
               {[0, 1, 2, 3].map(index => { const value = chart.max - ((chart.max - chart.min) * index) / 3; const y = chart.top + ((chart.bottom - chart.top) * index) / 3; return <g key={index}><line x1={chart.left} x2={chart.right} y1={y} y2={y} className={styles.grid}/><text x={chart.left - 10} y={y + 4} textAnchor="end" className={styles.axis}>{value.toLocaleString('fa-IR', { notation: 'compact', maximumFractionDigits: 1 })}</text></g>; })}
