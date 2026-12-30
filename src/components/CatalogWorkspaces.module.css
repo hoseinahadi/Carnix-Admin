@@ -1,3 +1,28 @@
+.brandViewSwitch {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0 0 16px;
+  padding: 6px;
+  border: 1px solid #e8e1f1;
+  border-radius: 14px;
+  background: #fff;
+}
+
+.brandViewSwitch button {
+  min-height: 42px;
+  padding: 8px 14px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  color: #625a70;
+  background: transparent;
+  font-size: 13px;
+  font-weight: 650;
+}
+
+.brandViewSwitch button:hover { background: #f7f3fb; }
+.brandViewSwitch .activeBrandView { border-color: #e2d7f2; color: #513978; background: #f2ecfa; }
+
 .bundleWorkspace :global(.bundle-grid) {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
