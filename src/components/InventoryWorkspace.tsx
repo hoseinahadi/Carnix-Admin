@@ -153,12 +153,17 @@ export function InventoryWorkspace() {
       );
       return;
     }
-    if (mode === "set" && !form.warehouseId) {
-      show("انبار را انتخاب کنید.", "error");
-      return;
-    }
-    if (mode === "adjust" && !form.warehouseId) {
-      show("برای اصلاح موجودی، انبار را انتخاب کنید.", "error");
+    if (mode !== "transfer" && !form.warehouseId) {
+      show(
+        mode === "adjust"
+          ? "برای اصلاح موجودی، انبار را انتخاب کنید."
+          : mode === "reserve"
+            ? "برای رزرو موجودی، انبار را انتخاب کنید."
+            : mode === "release"
+              ? "برای آزادسازی موجودی، انبار را انتخاب کنید."
+              : "برای تنظیم موجودی، انبار را انتخاب کنید.",
+        "error",
+      );
       return;
     }
     if (
