@@ -57,6 +57,7 @@ button, a, input, select, textarea { -webkit-tap-highlight-color: transparent; }
 .admin-v3-content .stat-card:nth-child(4n+3) { background: #fff0e6; }
 .admin-v3-content .stat-card:nth-child(4n+4) { background: #edf1f8; }
 .admin-v3-content .stat-card strong { color: var(--ink); }
+.admin-v3-content .admin-numeric-value { font-family: Tahoma, Arial, sans-serif; font-variant-numeric: tabular-nums; font-feature-settings: "tnum"; }
 .admin-v3-content .form-grid input, .admin-v3-content .form-grid select, .admin-v3-content .form-grid textarea { border: 1px solid var(--line); min-height: 44px; border-radius: 11px; padding: 11px 12px; color: var(--ink); }
 .admin-v3-content .form-grid input:focus, .admin-v3-content .form-grid textarea:focus, .admin-v3-content .form-grid select:focus { border-color: #ac98e4; box-shadow: 0 0 0 3px #f0eafb; }
 .admin-v3-content input[type=checkbox] { accent-color: var(--accent); min-height: auto; }
