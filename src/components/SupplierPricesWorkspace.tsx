@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { Save, Trash2, Upload } from 'lucide-react';
 import { api, unwrapList } from '@/lib/api';
+import { useConfirm } from './ConfirmProvider';
 import styles from './SupplierPricesWorkspace.module.css';
 
 function parseCsv(input: string): string[][] {
@@ -44,6 +45,7 @@ const statuses: Record<string, string> = {
 };
 
 export function SupplierPricesWorkspace() {
+  const { confirm } = useConfirm();
   const [rows, setRows] = useState<Record<string, string>[]>([]);
   const [filename, setFilename] = useState('');
   const [error, setError] = useState('');
@@ -138,7 +140,12 @@ export function SupplierPricesWorkspace() {
   }
 
   async function deleteDraft(row: Record<string, string>) {
-    if (!row.id || !window.confirm(`پیش‌نویس قیمت «${row.description || row.supplier_code || row.supplier}» حذف شود؟`)) return;
+    if (!row.id || !(await confirm({
+      title: 'حذف پیش‌نویس قیمت',
+      message: `پیش‌نویس قیمت «${row.description || row.supplier_code || row.supplier}» حذف شود؟`,
+      confirmLabel: 'حذف پیش‌نویس',
+      danger: true,
+    }))) return;
     setDeletingId(row.id);
     setError('');
     try {
@@ -186,7 +193,7 @@ export function SupplierPricesWorkspace() {
             <td>{row.currency === 'IRR' ? 'ریال' : row.currency === 'IRT' ? 'تومان' : '—'}</td>
             <td>{row.page}</td>
             <td><span className={styles.status}>{statuses[row.status] ?? row.status}</span></td>
-            {!hasLocalUpload && <td><button type="button" className={styles.delete} disabled={!row.id || deletingId === row.id} onClick={() => void deleteDraft(row)}><Trash2 size={15} aria-hidden="true" />{deletingId === row.id ? 'در حال حذف…' : 'حذف'}</button></td>}
+            {!hasLocalUpload && <td><button type="button" className={styles.delete} disabled={!row.id || deletingId !== ''} onClick={() => void deleteDraft(row)}><Trash2 size={15} aria-hidden="true" />{deletingId === row.id ? 'در حال حذف…' : 'حذف'}</button></td>}
           </tr>)}</tbody>
         </table></div>
         {filtered.length === 0 && <p>ردیفی با این فیلتر پیدا نشد.</p>}
