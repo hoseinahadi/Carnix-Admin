@@ -1,24 +1,67 @@
 'use client';
 
+import dynamic from 'next/dynamic';
 import { useParams } from 'next/navigation';
-import type { ReactNode } from 'react';
+import type { ComponentType, ReactNode } from 'react';
 import { resources } from '@/lib/resources';
-import { ResourceManager } from '@/components/ResourceManager';
-import { ProductTools } from '@/components/ProductTools';
-import { FeatureValuesWorkspace } from '@/components/FeatureValuesWorkspace';
 import { WorkspaceNav } from '@/components/WorkspaceNav';
-import { ProductAssetsWorkspace } from '@/components/ProductAssetsWorkspace';
-import { AccessWorkspace } from '@/components/AccessWorkspace';
-import { SalesWorkspace } from '@/components/SalesWorkspace';
-import { CampaignWorkspace } from '@/components/CampaignWorkspace';
-import { ContentWorkspace } from '@/components/ContentWorkspace';
-import { InventoryManagementWorkspace } from '@/components/InventoryManagementWorkspace';
-import { CatalogWorkspace } from '@/components/CatalogWorkspace';
-import { DiagnosticAiWorkspace } from '@/components/DiagnosticAiWorkspace';
-import { SupplierPricesWorkspace } from '@/components/SupplierPricesWorkspace';
-import { IsacoSyncWorkspace } from '@/components/IsacoSyncWorkspace';
-import { SiteSettingsWorkspace } from '@/components/SiteSettingsWorkspace';
-import { ContactRequestsWorkspace } from '@/components/ContactRequestsWorkspace';
+
+const WorkspaceLoading = () => (
+  <div className="loading card" role="status" aria-live="polite">
+    <i />
+    <span>در حال آماده‌سازی این بخش…</span>
+  </div>
+);
+
+const dynamicWorkspace = (
+  load: () => Promise<{ default: ComponentType<any> }>,
+) => dynamic<any>(load, { loading: WorkspaceLoading });
+
+const ResourceManager = dynamicWorkspace(() =>
+  import('@/components/ResourceManager').then(module => ({ default: module.ResourceManager })),
+);
+const ProductTools = dynamicWorkspace(() =>
+  import('@/components/ProductTools').then(module => ({ default: module.ProductTools })),
+);
+const FeatureValuesWorkspace = dynamicWorkspace(() =>
+  import('@/components/FeatureValuesWorkspace').then(module => ({ default: module.FeatureValuesWorkspace })),
+);
+const ProductAssetsWorkspace = dynamicWorkspace(() =>
+  import('@/components/ProductAssetsWorkspace').then(module => ({ default: module.ProductAssetsWorkspace })),
+);
+const AccessWorkspace = dynamicWorkspace(() =>
+  import('@/components/AccessWorkspace').then(module => ({ default: module.AccessWorkspace })),
+);
+const SalesWorkspace = dynamicWorkspace(() =>
+  import('@/components/SalesWorkspace').then(module => ({ default: module.SalesWorkspace })),
+);
+const CampaignWorkspace = dynamicWorkspace(() =>
+  import('@/components/CampaignWorkspace').then(module => ({ default: module.CampaignWorkspace })),
+);
+const ContentWorkspace = dynamicWorkspace(() =>
+  import('@/components/ContentWorkspace').then(module => ({ default: module.ContentWorkspace })),
+);
+const InventoryManagementWorkspace = dynamicWorkspace(() =>
+  import('@/components/InventoryManagementWorkspace').then(module => ({ default: module.InventoryManagementWorkspace })),
+);
+const CatalogWorkspace = dynamicWorkspace(() =>
+  import('@/components/CatalogWorkspace').then(module => ({ default: module.CatalogWorkspace })),
+);
+const DiagnosticAiWorkspace = dynamicWorkspace(() =>
+  import('@/components/DiagnosticAiWorkspace').then(module => ({ default: module.DiagnosticAiWorkspace })),
+);
+const SupplierPricesWorkspace = dynamicWorkspace(() =>
+  import('@/components/SupplierPricesWorkspace').then(module => ({ default: module.SupplierPricesWorkspace })),
+);
+const IsacoSyncWorkspace = dynamicWorkspace(() =>
+  import('@/components/IsacoSyncWorkspace').then(module => ({ default: module.IsacoSyncWorkspace })),
+);
+const SiteSettingsWorkspace = dynamicWorkspace(() =>
+  import('@/components/SiteSettingsWorkspace').then(module => ({ default: module.SiteSettingsWorkspace })),
+);
+const ContactRequestsWorkspace = dynamicWorkspace(() =>
+  import('@/components/ContactRequestsWorkspace').then(module => ({ default: module.ContactRequestsWorkspace })),
+);
 
 export default function Page() {
   const params = useParams<{ section: string }>();
