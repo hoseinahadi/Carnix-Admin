@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Check, ChevronLeft, Flag, MessageCircle, Search, Send, Star, Trash2 } from 'lucide-react';
+import { ArrowDownUp, Check, ChevronLeft, Flag, MessageCircle, Search, Send, SlidersHorizontal, Star, Trash2, X } from 'lucide-react';
 import { api } from '@/lib/api';
 import { useToast } from './Toast';
 import { useConfirm } from './ConfirmProvider';
@@ -24,6 +24,8 @@ export function ReviewsWorkspace() {
   const { confirm } = useConfirm();
   const [tab, setTab] = useState<FeedbackTab>('reviews');
   const [status, setStatus] = useState('All');
+  const [sortBy, setSortBy] = useState('newest');
+  const [controlsOpen, setControlsOpen] = useState(false);
   const [query, setQuery] = useState('');
   const [searchTerm, setSearchTerm] = useState('');
   const [rows, setRows] = useState<FeedbackRow[]>([]);
@@ -50,6 +52,8 @@ export function ReviewsWorkspace() {
           page,
           pageSize,
           status: tab === 'reports' ? 'All' : status,
+          sortBy: sortBy === 'oldest' ? 'date' : sortBy === 'rating' ? 'rating' : sortBy === 'answered' ? 'answered' : sortBy === 'reports' ? 'reports' : 'date',
+          sortDirection: sortBy === 'oldest' ? 'asc' : 'desc',
           ...(searchTerm.trim() ? { query: searchTerm.trim() } : {}),
           ...(tab === 'reports' ? { reportedOnly: true } : {}),
         },
@@ -69,10 +73,10 @@ export function ReviewsWorkspace() {
     } finally {
       if (request === requestSequence.current) setLoading(false);
     }
-  }, [page, pageSize, searchTerm, status, tab]);
+  }, [page, pageSize, searchTerm, sortBy, status, tab]);
 
   useEffect(() => { void load(); }, [load]);
-  useEffect(() => { setPage(1); setStatus('All'); setAnsweringId(null); setAnswer(''); }, [tab]);
+  useEffect(() => { setPage(1); setStatus('All'); setSortBy('newest'); setAnsweringId(null); setAnswer(''); }, [tab]);
   useEffect(() => {
     const timer = window.setTimeout(() => {
       setPage(1);
@@ -177,12 +181,23 @@ export function ReviewsWorkspace() {
 
     <section className={styles.toolbar} aria-label="جست‌وجو و فیلتر بازخورد">
       <label className={styles.search}><Search size={17}/><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="متن، نام کاربر یا قطعه" aria-label="جست‌وجوی متن، نام کاربر یا قطعه"/><kbd>/</kbd></label>
-      {tab !== 'reports' && <label className={styles.statusFilter}><span>وضعیت</span><select value={status} onChange={(event) => { setStatus(event.target.value); setPage(1); }}>
+      <button className={`${styles.toolButton} ${sortBy !== 'newest' ? styles.toolActive : ''}`} type="button" aria-label="مرتب‌سازی" title="مرتب‌سازی" aria-expanded={controlsOpen} onClick={() => setControlsOpen(value => !value)}><ArrowDownUp size={16}/></button>
+      <button className={`${styles.toolButton} ${status !== 'All' ? styles.toolActive : ''}`} type="button" aria-label="فیلتر" title="فیلتر" aria-expanded={controlsOpen} onClick={() => setControlsOpen(value => !value)}><SlidersHorizontal size={16}/></button>
+      <button className={styles.refresh} type="button" disabled={loading} onClick={() => void load()}><span aria-hidden="true">↻</span>به‌روزرسانی</button>
+    </section>
+    {controlsOpen && <section className={styles.controlsPanel} aria-label="مرتب‌سازی و فیلتر بازخورد">
+      <label>مرتب‌سازی<select value={sortBy} onChange={event => { setSortBy(event.target.value); setPage(1); }}>
+        <option value="newest">جدیدترین اول</option><option value="oldest">قدیمی‌ترین اول</option>
+        {tab === 'reviews' && <option value="rating">بالاترین امتیاز</option>}
+        {tab === 'reports' && <option value="reports">بیشترین گزارش</option>}
+        {tab === 'questions' && <option value="answered">پاسخ‌داده‌شده‌ها اول</option>}
+      </select></label>
+      {tab !== 'reports' && <label>وضعیت<select value={status} onChange={event => { setStatus(event.target.value); setPage(1); }}>
         <option value="All">همه وضعیت‌ها</option>
         {tab === 'questions' ? <><option value="Pending">در انتظار پاسخ</option><option value="Answered">پاسخ داده‌شده</option></> : <><option value="Pending">در انتظار بررسی</option><option value="Approved">تأییدشده</option><option value="Rejected">ردشده</option></>}
       </select></label>}
-      <button className={styles.refresh} type="button" disabled={loading} onClick={() => void load()}><span aria-hidden="true">↻</span>به‌روزرسانی</button>
-    </section>
+      {(status !== 'All' || sortBy !== 'newest') && <button type="button" className={styles.resetControls} onClick={() => { setStatus('All'); setSortBy('newest'); setPage(1); }}><X size={14}/>پاک‌کردن</button>}
+    </section>}
 
     {error ? <div className={styles.error} role="alert"><b>بارگذاری بازخوردها انجام نشد</b><span>{error}</span><button type="button" onClick={() => void load()}>تلاش دوباره</button></div> : <section className={styles.tableCard} aria-label={tabItems.find((item) => item.id === tab)?.title}>
       <div className={styles.tableScroll}><table><thead><tr><th>قطعه</th><th>{tab === 'questions' ? 'متن پرسش' : 'متن نظر'}</th><th>کاربر</th><th>تاریخ</th><th>وضعیت</th><th>عملیات</th></tr></thead>
