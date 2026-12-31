@@ -2,8 +2,11 @@
 .product { margin-block-end: 12px; }
 .product, .panel { padding: 16px 20px; min-width: 0; }
 .product header, .sectionHeader { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
+.productIdentity { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.productImage { flex: 0 0 48px; width: 48px; height: 48px; padding: 3px; border: 1px solid var(--line); border-radius: 9px; background: #f7f9fc; object-fit: contain; }
+.productCopy { min-width: 0; }
 .product h2, .sectionHeader h3 { margin: 0; font-size: 1.05rem; }
-.metadata { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; color: var(--muted); margin-block-start: 12px; }
+.metadata { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; color: var(--muted); margin-block-start: 7px; }
 .metadata > * { padding: 2px 8px; border: 1px solid var(--line); border-radius: 6px; }
 .metadata [data-active='true'] { color: var(--ok); background: #e8f7ef; }
 .tabs { display: flex; gap: 6px; flex-wrap: wrap; border-bottom: 1px solid var(--line); padding-block-end: 8px; margin-block-end: 14px; }
