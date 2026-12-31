@@ -23,6 +23,7 @@ import {
   Copy,
   RefreshCw,
   Search,
+  Plus,
   Upload,
   X,
   PackageOpen,
@@ -1292,6 +1293,10 @@ function isActiveAccount(row: AnyRecord) {
 
 function UserAccountsTable({
   rows,
+  query,
+  onQuery,
+  onCreate,
+  onRefresh,
   onEdit,
   onDetails,
   onDelete,
@@ -1302,6 +1307,10 @@ function UserAccountsTable({
   onSortChange,
 }: {
   rows: AnyRecord[];
+  query: string;
+  onQuery: (value: string) => void;
+  onCreate: () => void;
+  onRefresh: () => void;
   onEdit: (row: AnyRecord) => void;
   onDetails: (row: AnyRecord) => void;
   onDelete: (row: AnyRecord) => void;
@@ -1320,6 +1329,7 @@ function UserAccountsTable({
   ] as const;
   return (
     <div className="user-accounts-workspace">
+      <h1 className={catalogStyles.srOnly}>حساب‌های کاربری</h1>
       <div className="user-accounts-controls">
         <div className="user-accounts-tabs" role="tablist" aria-label="فیلتر حساب‌های کاربری">
           {segments.map(([key, label]) => (
@@ -1335,14 +1345,16 @@ function UserAccountsTable({
             </button>
           ))}
         </div>
-        <label className="user-accounts-sort">
-          <span>مرتب‌سازی</span>
-          <select aria-label="مرتب‌سازی کاربران" value={sortBy} onChange={event => onSortChange(event.target.value as typeof sortBy)}>
-            <option value="newest">جدیدترین</option>
-            <option value="name">نام کاربر</option>
-            <option value="last-login">آخرین ورود</option>
-          </select>
+      </div>
+      <div className="user-accounts-toolbar">
+        <label className="user-accounts-search">
+          <Search size={17} aria-hidden="true" />
+          <input type="search" value={query} onChange={event => onQuery(event.target.value)} placeholder="نام، نام کاربری یا موبایل را جست‌وجو کنید" aria-label="جست‌وجوی حساب‌های کاربری" aria-keyshortcuts="/" />
+          {query && <button type="button" onClick={() => onQuery("")} aria-label="پاک کردن جست‌وجو"><X size={15}/></button>}
         </label>
+        <button type="button" className="user-accounts-tool-button" onClick={() => onSortChange(sortBy === "newest" ? "name" : sortBy === "name" ? "last-login" : "newest")} aria-label={`مرتب‌سازی کاربران: ${sortBy === "newest" ? "جدیدترین" : sortBy === "name" ? "نام کاربر" : "آخرین ورود"}`} title={`مرتب‌سازی: ${sortBy === "newest" ? "جدیدترین" : sortBy === "name" ? "نام کاربر" : "آخرین ورود"}`}><ArrowDownUp size={17}/></button>
+        <button type="button" className="user-accounts-tool-button" onClick={onRefresh} aria-label="بازخوانی فهرست کاربران" title="بازخوانی"><RefreshCw size={17}/></button>
+        <button type="button" className="primary user-accounts-create" onClick={onCreate}><Plus size={16}/>کاربر جدید</button>
       </div>
       <div className="table-wrap">
       <table className="user-accounts-table">
@@ -2488,6 +2500,7 @@ export function ResourceManager({ config, onAssignBrand, scopeProductId }: {
   const [roleStatusFilter, setRoleStatusFilter] = useState<"all" | "active" | "inactive">("all");
   const [roleFilterOpen, setRoleFilterOpen] = useState(false);
   const isProduct = config.key === "products";
+  const isUser = config.key === "users";
   const isRoleCatalog = config.key === "roles";
   const isCategory = config.key === "categories";
   const isBrand = config.key === "brands";
@@ -4253,7 +4266,7 @@ export function ResourceManager({ config, onAssignBrand, scopeProductId }: {
         createDisabled={isFeatureOptions && !optionFeatureId}
       /> : <>
 
-      {!isRoleCatalog && <div className="page-head">
+      {!isRoleCatalog && !isUser && <div className="page-head">
         <div>
           <div className="eyebrow">{config.group}</div>
           <h1>{config.title}</h1>
@@ -4266,7 +4279,7 @@ export function ResourceManager({ config, onAssignBrand, scopeProductId }: {
         )}
       </div>}
       {(isVehicleCatalog || isWarehouse) && <nav className="vehicle-catalog-status" aria-label={`فیلتر وضعیت ${config.title}`}>{([['','همه'],['active','فعال'],['inactive','غیرفعال']] as const).map(([value,label])=><button key={value || 'all'} type="button" aria-pressed={categoryFilters.active===value} className={categoryFilters.active===value?'active':''} onClick={()=>{setPage(1);setCategoryFilters(current=>({...current,active:value}));}}><span>{label}</span><b>{(isWarehouse ? warehouseCounts : vehicleCounts)[value].toLocaleString('fa-IR')}</b></button>)}</nav>}
-      {isRoleCatalog ? <div className="role-catalog-toolbar">
+      {isUser ? null : isRoleCatalog ? <div className="role-catalog-toolbar">
         <label className="searchbox">
           <Search size={16} aria-hidden="true" />
           <input ref={searchInputRef} value={query} onChange={event => { setQuery(event.target.value); setPage(1); }} placeholder="جست‌وجوی نقش" aria-label="جست‌وجوی نقش" aria-keyshortcuts="/" />
@@ -4414,6 +4427,10 @@ export function ResourceManager({ config, onAssignBrand, scopeProductId }: {
         ) : config.key === "users" ? (
           <UserAccountsTable
             rows={visibleRows}
+            query={query}
+            onQuery={next => { setQuery(next); setPage(1); }}
+            onCreate={openCreate}
+            onRefresh={() => void load()}
             onEdit={(row) => void openEdit(row)}
             onDetails={(row) => void openDetails(row)}
             onDelete={(row) => void remove(row)}
