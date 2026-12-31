@@ -1,5 +1,5 @@
 .shell {
-  --nav-width: 256px;
+  --nav-width: 224px;
   --nav-mini-width: 72px;
   min-height: 100vh;
   display: flex;
@@ -30,7 +30,7 @@
   display: flex;
   flex-direction: column;
   width: var(--nav-width);
-  padding: 18px 12px 12px;
+  padding: 14px 10px 10px;
   overflow: hidden;
   background: #ffffff;
   color: var(--ink);
@@ -43,12 +43,12 @@
 .brand { display: flex; align-items: center; gap: 9px; color: var(--ink); }
 .brandMark, .avatar { display: grid; place-items: center; font-weight: 700; }
 .brandMark { width: 34px; height: 34px; border-radius: 9px; background: var(--accent); }
-.brandCopy { color: #17233a; font-size: 22px; line-height: 1.4; }
+.brandCopy { color: #17233a; font-size: 20px; line-height: 1.4; }
 .sidebarAction { display: none; place-items: center; flex: 0 0 44px; width: 44px; height: 44px; margin-right: auto; border: 0; border-radius: 10px; color: #536987; background: transparent; }
 .sidebarAction:hover { background: #eff4ff; }
 .collapsed .brandCopy { display: none; }
 
-.sidebarSearch { display: flex; align-items: center; gap: 8px; margin: 22px 0 14px; padding: 0 11px; height: 44px; border: 1px solid #dce4ef; border-radius: 11px; background: #f7f9fd; color: #536987; }
+.sidebarSearch { display: flex; align-items: center; gap: 8px; margin: 14px 0 10px; padding: 0 11px; height: 40px; border: 1px solid #e4e9f0; border-radius: 9px; background: #f7f9fc; color: #536987; }
 .sidebarSearch input { min-width: 0; width: 100%; border: 0; outline: 0; color: #536987; background: transparent; font-size: 14px; }
 .sidebarSearch input::placeholder { color: #536987; opacity: 1; }
 .sidebarSearch button { display: grid; place-items: center; flex: 0 0 32px; width: 32px; height: 32px; padding: 0; border: 0; border-radius: 8px; color: #536987; background: transparent; }
@@ -56,17 +56,17 @@
 .collapsed .sidebarSearch { justify-content: center; padding: 0; border-color: transparent; background: transparent; }
 .collapsed .sidebarSearch input, .collapsed .sidebarSearch button { display: none; }
 
-.nav { min-height: 0; flex: 1; overflow-y: auto; margin-block-start: 21px; padding-block-end: 8px; scrollbar-width: thin; }
+.nav { min-height: 0; flex: 1; overflow-y: auto; margin-block-start: 10px; padding-block-end: 8px; scrollbar-width: thin; }
 .navGroup + .navGroup { margin-block-start: 3px; }
 .groupTitle {
   display: flex;
   align-items: center;
   gap: 10px;
   width: 100%;
-  min-height: 44px;
-  padding: 8px 10px;
+  min-height: 42px;
+  padding: 7px 9px;
   border: 0;
-  border-radius: 9px;
+  border-radius: 8px;
   background: transparent;
   color: var(--ink);
   font-size: 13px;
@@ -77,14 +77,14 @@
 .groupTitle:hover, .navLink:hover { background: #f4f6fa; }
 .groupArrow { margin-inline-start: auto; transition: transform .18s ease; }
 .chevronCollapsed { transform: rotate(90deg); }
-.navChildren { margin: 3px 17px 4px 0; padding-inline-start: 12px; border-inline-start: 1px solid var(--line); }
+.navChildren { margin: 2px 16px 4px 0; padding-inline-start: 10px; border-inline-start: 1px solid var(--line); }
 .navLink {
   display: flex;
   align-items: center;
-  min-height: 39px;
+  min-height: 37px;
   margin-block: 2px;
-  padding: 6px 10px;
-  border-radius: 8px;
+  padding: 6px 9px;
+  border-radius: 7px;
   color: var(--muted);
   font-size: 13px;
 }
@@ -144,7 +144,7 @@
 @media (max-width: 900px) {
   .shell { overflow-x: clip; }
   .main, .collapsed .main { transition: none; }
-  .sidebar { inset-block-start: 61px; width: min(290px, 86vw); transform: translateX(105%); visibility: hidden; }
+  .sidebar { inset-block-start: 61px; width: min(224px, 86vw); transform: translateX(105%); visibility: hidden; }
   .sidebar.mobileOpen { transform: translateX(0); visibility: visible; }
   .main, .collapsed .main { margin-right: 0; }
   .desktopToggle { display: none; }
@@ -159,7 +159,7 @@
   .sidebar .sidebarAction { display: grid; position: absolute; inset-inline-end: 4px; inset-block-start: 4px; }
   .sidebar { padding-block-start: 46px; }
   .nav { margin-block-start: 0; }
-  .collapsed .sidebar { padding-inline: 12px; width: min(290px, 86vw); }
+  .collapsed .sidebar { padding-inline: 12px; width: min(224px, 86vw); }
   .collapsed .sidebarTools, .collapsed .navChildren { display: grid; }
   .collapsed .sidebarSearch input, .collapsed .sidebarSearch button, .collapsed .groupTitle span, .collapsed .groupArrow, .collapsed .accountText, .collapsed .accountCard > button { display: initial; }
   .collapsed .groupTitle { justify-content: flex-start; padding-inline: 10px; }

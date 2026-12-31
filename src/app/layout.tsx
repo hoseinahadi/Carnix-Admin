@@ -6,6 +6,7 @@ import './inventory.css';
 import './resource-editor.css';
 import './sales-workspaces.css';
 import './accessibility.css';
+import './figma-admin.css';
 import type { Metadata } from 'next';
 import {AuthProvider} from '@/components/AuthProvider';
 import {ToastProvider} from '@/components/Toast';

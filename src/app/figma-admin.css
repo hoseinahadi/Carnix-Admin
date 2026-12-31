@@ -1,0 +1,106 @@
+/* Shared visual language from Carnix-Admin.fig. Imported last by the root layout. */
+:root {
+  color-scheme: light;
+  --ink: #17233a;
+  --muted: #63728a;
+  --line: #e4e9f0;
+  --bg: #f4f6fa;
+  --card: #fff;
+  --accent: #2456ce;
+  --accent2: #2456ce;
+  --selected: #eaf1ff;
+  --danger: #c63842;
+  --ok: #16845a;
+  --warning: #a65d08;
+  --surface-subtle: #f7f9fc;
+}
+
+html, body { background: var(--bg); color: var(--ink); }
+body, button, input, select, textarea { font-family: Vazirmatn, Tahoma, Arial, sans-serif; }
+
+/* Main screen frame */
+.admin-v3-content { padding: 24px; }
+.admin-v3-content .page { width: 100%; max-width: 1600px; margin: 0 auto; padding: 0; }
+.admin-v3-content .page-head {
+  align-items: center;
+  gap: 20px;
+  margin: 0 0 20px;
+  padding: 0 0 17px;
+  border-bottom: 1px solid var(--line);
+}
+.admin-v3-content .page-head h1 { margin: 0; color: var(--ink); font-size: clamp(22px, 2vw, 28px); letter-spacing: -.35px; }
+.admin-v3-content .page-head p { margin: 5px 0 0; color: var(--muted); font-size: 13px; line-height: 1.8; }
+.admin-v3-content .eyebrow { color: #526684; font-size: 11px; font-weight: 600; }
+
+/* Cards, controls and tables */
+.admin-v3-content .card,
+.admin-v3-content .panel,
+.admin-v3-content .trend-card,
+.admin-v3-content .quick-card,
+.admin-v3-content .usageSummary,
+.admin-v3-content .limitsPanel {
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: #fff;
+  box-shadow: 0 1px 2px #17233a05;
+}
+.admin-v3-content .toolbar {
+  gap: 8px;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: #fff;
+}
+.admin-v3-content .toolbar .searchbox { min-height: 40px; border-color: #d8e0ea; border-radius: 8px; box-shadow: none; }
+.admin-v3-content .toolbar select,
+.admin-v3-content .toolbar > button,
+.admin-v3-content .page-head > button,
+.admin-v3-content button.primary,
+.admin-v3-content button.ghost { min-height: 40px; border-radius: 8px; box-shadow: none; }
+.admin-v3-content button.primary { background: var(--accent); color: #fff; }
+.admin-v3-content button.primary:hover { background: #1948b9; }
+.admin-v3-content button.ghost { border-color: #d9e1eb; color: #344d72; background: #fff; }
+.admin-v3-content button.ghost:hover { border-color: #b8c9e4; background: #f5f8fd; }
+.admin-v3-content input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
+.admin-v3-content select,
+.admin-v3-content textarea { border-color: #d9e1eb; border-radius: 8px; }
+.admin-v3-content :is(input, select, textarea):focus-visible { outline: 2px solid #8baaf0; outline-offset: 1px; }
+.admin-v3-content .table-wrap { border: 1px solid var(--line); border-radius: 12px; background: #fff; }
+.admin-v3-content table { border-collapse: separate; border-spacing: 0; }
+.admin-v3-content th { background: #f5f7fb; color: #5b6d86; font-size: 12px; font-weight: 700; }
+.admin-v3-content td { color: #27364b; font-size: 13px; }
+.admin-v3-content th, .admin-v3-content td { border-color: #e9edf3; }
+.admin-v3-content tbody tr:hover td { background: #f8faff; }
+.admin-v3-content .badge { border-radius: 20px; font-size: 11px; font-weight: 600; }
+.admin-v3-content .badge.info { color: #2456ce; background: #eaf1ff; }
+.admin-v3-content .badge.ok { color: #176b47; background: #e3f4eb; }
+.admin-v3-content .badge.danger { color: #a92934; background: #fdebed; }
+.admin-v3-content .badge.muted { color: #5f6e82; background: #edf0f4; }
+
+/* Dashboard follows the dashboard frame in the design file. */
+.admin-v3-content .dash-grid { gap: 14px; }
+.admin-v3-content .quick-card,
+.admin-v3-content .trend-card { border-radius: 14px; box-shadow: none; }
+.admin-v3-content .quick-actions { gap: 8px; }
+.admin-v3-content .quick-action { min-height: 62px; border-radius: 10px; }
+.admin-v3-content .quick-action:hover { transform: none; }
+
+/* Dialogs and editors */
+.admin-v3-content .modal,
+.admin-v3-content .drawer,
+.admin-v3-content .resource-modal { border: 1px solid #dfe5ed; border-radius: 14px; box-shadow: 0 24px 70px #14223b26; }
+.admin-v3-content .resource-modal-header,
+.admin-v3-content .modal footer { border-color: var(--line); }
+.admin-v3-content .form-section { border-color: #e5eaf1; border-radius: 10px; background: #f8fafd; }
+.admin-v3-content .pagination button { min-height: 36px; min-width: 36px; border-radius: 8px; }
+
+@media (max-width: 900px) {
+  .admin-v3-content { padding: 14px; }
+  .admin-v3-content .page-head { margin-bottom: 16px; padding-bottom: 13px; }
+}
+@media (max-width: 640px) {
+  .admin-v3-content { padding: 12px; }
+  .admin-v3-content .page-head { align-items: stretch; }
+  .admin-v3-content .page-head h1 { font-size: 21px; }
+  .admin-v3-content .toolbar { padding: 8px; }
+}

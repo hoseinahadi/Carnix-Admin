@@ -2,8 +2,9 @@
 
 import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Activity, ArrowLeft, CalendarDays, CircleDollarSign, RefreshCw, Send, ShoppingCart, Truck, Users, X } from 'lucide-react';
+import { Activity, ArrowLeft, Boxes, CalendarDays, CircleDollarSign, MessageSquareText, Package, RefreshCw, Send, ShoppingCart, Truck, Users, X } from 'lucide-react';
 import { api, unwrapData } from '@/lib/api';
+import { AdminImage } from './AdminImage';
 import { useToast } from './Toast';
 import { useConfirm } from './ConfirmProvider';
 import { useDialogFocus } from '@/hooks/useDialogFocus';
@@ -225,16 +226,16 @@ export function Dashboard() {
   const outOfStock = metric(stats, 'outOfStockCount');
   const limitedStock = metric(stats, 'limitedStockCount');
   const stockRows = outOfStock !== null && limitedStock !== null ? [
-    { label: 'قطعات ناموجود', value: outOfStock, href: '/admin/inventory', tone: 'red' },
-    { label: 'موجودی ۱ تا ۵ عدد', value: limitedStock, href: '/admin/inventory', tone: 'amber' },
-  ] : [{ label: 'موجودی ۰ تا ۵ عدد', value: metric(stats, 'lowStockCount'), href: '/admin/inventory', tone: 'amber' }];
+    { label: 'قطعات ناموجود', value: outOfStock, href: '/admin/inventory', tone: 'red', icon: Package },
+    { label: 'موجودی ۱ تا ۵ عدد', value: limitedStock, href: '/admin/inventory', tone: 'amber', icon: Boxes },
+  ] : [{ label: 'موجودی ۰ تا ۵ عدد', value: metric(stats, 'lowStockCount'), href: '/admin/inventory', tone: 'amber', icon: Boxes }];
   const priorities = [
-    { label: 'سفارش منتظر اقدام', value: metric(stats, 'ordersPending'), href: '/admin/orders', tone: 'amber' },
+    { label: 'سفارش منتظر اقدام', value: metric(stats, 'ordersPending'), href: '/admin/orders', tone: 'amber', icon: Truck },
     ...stockRows,
     { label: operations.openTicketCount === null ? 'تیکت باز در موارد اخیر' : 'تیکت باز',
       value: operations.openTicketCount ?? (operationsAvailable ? operations.tickets.filter(ticket => get(ticket, 'status') === 'open').length : null),
-      href: '/admin/tickets', tone: 'blue' },
-    { label: 'رزرو جدید امروز', value: todayBookingCount, href: '/admin/repair-today', tone: 'blue' },
+      href: '/admin/tickets', tone: 'violet', icon: MessageSquareText },
+    { label: 'رزرو جدید امروز', value: todayBookingCount, href: '/admin/repair-today', tone: 'blue', icon: CalendarDays },
   ];
 
   return (
@@ -259,8 +260,8 @@ export function Dashboard() {
           <Trend data={trends} />
           <section className={styles.panel} aria-labelledby="dashboard-priorities">
             <header className={styles.panelHead}><h2 id="dashboard-priorities">نیازمند رسیدگی</h2></header>
-            <div className={styles.priorities}>{priorities.map(({ label, value, href, tone }) =>
-              <Link href={href} key={label}><span>{label}</span><b data-tone={tone}>{money(value)}</b></Link>
+            <div className={styles.priorities}>{priorities.map(({ label, value, href, tone, icon: Icon }) =>
+              <Link href={href} key={label}><i data-tone={tone}><Icon size={17} aria-hidden="true" /></i><span>{label}</span><b data-tone={tone}>{money(value)}</b></Link>
             )}</div>
             {!!operations.tickets.length && <details className={styles.recentTickets}>
               <summary>تیکت‌های اخیر</summary>
@@ -283,7 +284,11 @@ export function Dashboard() {
                 return <tr key={orderId}>
                   <td data-label="شماره"><Link href={'/admin/orders?orderId=' + orderId}>#{get(order, 'orderNumber') || orderId}</Link></td>
                   <td data-label="مشتری">{customerLabel(order)}</td>
-                  <td data-label="اقلام"><ul className={styles.items}>{items.slice(0, 3).map(item => <li key={get(item, 'orderItemId')}>{get(item, 'productName') || 'محصول ' + get(item, 'productId')} × {money(get(item, 'quantity'))}</li>)}</ul>{items.length > 3 && <small>{money(items.length - 3)} قلم دیگر</small>}</td>
+                  <td data-label="اقلام"><ul className={styles.items}>{items.slice(0, 3).map(item => {
+                    const imageUrl = String(get(item, 'imageUrl') || get(item, 'productImageUrl') || get(item, 'thumbnailUrl') || '');
+                    const productName = String(get(item, 'productName') || 'محصول ' + get(item, 'productId'));
+                    return <li key={get(item, 'orderItemId')}><AdminImage className={styles.itemImage} src={imageUrl} alt={imageUrl ? `تصویر ${productName}` : ''} /><span>{productName} × {money(get(item, 'quantity'))}</span></li>;
+                  })}</ul>{items.length > 3 && <small>{money(items.length - 3)} قلم دیگر</small>}</td>
                   <td data-label="مبلغ (ریال)">{money(get(order, 'grandTotal'))}</td>
                   <td data-label="وضعیت"><span className={styles.status} data-status={status.toLowerCase()}>{statusTitle}</span></td>
                   <td data-label="زمان">{date(get(order, 'createdAt'))}
