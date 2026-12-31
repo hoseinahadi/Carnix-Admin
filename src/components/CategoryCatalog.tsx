@@ -10,7 +10,7 @@ import styles from './CategoryCatalog.module.css';
 const statuses = [['', 'همه'], ['active', 'فعال'], ['inactive', 'غیرفعال']] as const;
 export type CategoryStatus = (typeof statuses)[number][0];
 export type CategorySort = 'order' | 'name' | 'newest';
-type ReferenceVariant = 'category' | 'brand' | 'feature' | 'category-feature' | 'feature-option' | 'tag' | 'sku';
+type ReferenceVariant = 'category' | 'brand' | 'feature' | 'category-feature' | 'feature-option' | 'tag' | 'sku' | 'order-status';
 type Props = {
   query: string;
   onQuery: (value: string) => void;
@@ -44,19 +44,21 @@ export function CategoryCatalogControls({ query, onQuery, searchRef, status, cou
     'feature-option': { title: 'گزینه‌های ویژگی', add: 'گزینه جدید', label: '', placeholder: '' },
     tag: { title: 'برچسب‌ها', add: 'افزودن برچسب', label: '', placeholder: '' },
     sku: { title: 'تنوع و SKU', add: 'تنوع جدید', label: '', placeholder: '' },
+    'order-status': { title: 'چرخه وضعیت سفارش', add: 'وضعیت جدید', label: 'وضعیت نهایی', placeholder: 'همه وضعیت‌ها' },
   }[variant];
   const optionList = variant === 'feature-option';
   const simple = optionList || variant === 'tag' || variant === 'sku';
-  const searchLabel = optionList ? 'جست‌وجوی گزینه' : variant === 'sku' ? 'کد SKU یا مشخصات' : 'جست‌وجوی نام یا شناسه';
+  const searchLabel = optionList ? 'جست‌وجوی گزینه' : variant === 'sku' ? 'کد SKU یا مشخصات' :
+    variant === 'order-status' ? 'عنوان یا کد وضعیت' : 'جست‌وجوی نام یا شناسه';
   const allLabel = optionList ? 'گزینه‌ها' : variant === 'sku' ? 'تنوع‌ها' : 'همه';
 
   return <>
     <h1 className={catalog.srOnly}>{messages.title}</h1>
-    <div className={catalog.views} role="group" aria-label={'وضعیت ' + messages.title}>
+    {variant !== 'order-status' && <div className={catalog.views} role="group" aria-label={'وضعیت ' + messages.title}>
       {statuses.filter(([value]) => variant !== 'tag' || value === '').map(([value, name]) => <button key={value} type="button" aria-pressed={status === value} onClick={() => onStatus(value)}>
         {value === '' ? allLabel : name}{counts && <b>{counts[value].toLocaleString('fa-IR')}</b>}
       </button>)}
-    </div>
+    </div>}
     <div className={catalog.toolbar}>
       <div className={catalog.search}>
         <Search size={17} aria-hidden="true" />
@@ -95,22 +97,23 @@ export function CategoryCatalogTable({ rows, variant = 'category', onBrowse, onE
   onDelete: (id: number) => void;
   onAssign?: (id: number) => void;
 }) {
-  const labels = { brand: ['برند', 'برندها'], category: ['دسته‌بندی', 'دسته‌بندی‌ها'], feature: ['ویژگی', 'ویژگی‌ها'], 'category-feature': ['ویژگی دسته', 'ویژگی‌های دسته'], 'feature-option': ['گزینه', 'گزینه‌های ویژگی'], tag: ['برچسب', 'برچسب‌ها'], sku: ['کد تنوع', 'تنوع‌ها'] }[variant];
+  const labels = { brand: ['برند', 'برندها'], category: ['دسته‌بندی', 'دسته‌بندی‌ها'], feature: ['ویژگی', 'ویژگی‌ها'], 'category-feature': ['ویژگی دسته', 'ویژگی‌های دسته'], 'feature-option': ['گزینه', 'گزینه‌های ویژگی'], tag: ['برچسب', 'برچسب‌ها'], sku: ['کد تنوع', 'تنوع‌ها'], 'order-status': ['عنوان', 'وضعیت‌های سفارش'] }[variant];
   const optionList = variant === 'feature-option';
   const skuList = variant === 'sku';
-  const summaryLabel = optionList ? 'ویژگی' : skuList ? 'مشخصات تنوع' : 'مشخصات';
+  const orderStatusList = variant === 'order-status';
+  const summaryLabel = optionList ? 'ویژگی' : skuList ? 'مشخصات تنوع' : orderStatusList ? 'کد' : 'مشخصات';
   return <table className={styles.table} aria-label={'فهرست ' + labels[1]}>
-    <thead><tr><th scope="col">{labels[0]}</th><th scope="col">{summaryLabel}</th>{optionList && <th scope="col">ترتیب</th>}{skuList && <><th scope="col">قیمت (ریال)</th><th scope="col">موجودی</th></>}{variant !== 'tag' && <th scope="col">وضعیت</th>}<th scope="col"><span className={catalog.srOnly}>عملیات</span></th></tr></thead>
+    <thead><tr><th scope="col">{labels[0]}</th><th scope="col">{summaryLabel}</th>{(optionList || orderStatusList) && <th scope="col">ترتیب</th>}{skuList && <><th scope="col">قیمت (ریال)</th><th scope="col">موجودی</th></>}{variant !== 'tag' && <th scope="col">{orderStatusList ? 'وضعیت نهایی' : 'وضعیت'}</th>}<th scope="col"><span className={catalog.srOnly}>عملیات</span></th></tr></thead>
     <tbody>{rows.map(row => <tr key={row.id}>
       <td className={styles.identity}><button type="button" className={styles.open} onClick={() => row.hasChildren && onBrowse ? onBrowse(row.id) : onDetails(row.id)}>
         {row.icon ?? <span className={styles.icon}><FolderTree size={20} aria-hidden="true" /></span>}
-        <span><b dir={skuList ? 'ltr' : undefined}>{row.name}</b>{!skuList && <small>شناسه {row.id.toLocaleString('fa-IR')}</small>}</span>
+        <span><b dir={skuList ? 'ltr' : undefined}>{row.name}</b>{!skuList && !orderStatusList && <small>شناسه {row.id.toLocaleString('fa-IR')}</small>}</span>
         {row.hasChildren && <ChevronLeft size={16} aria-hidden="true" />}
       </button></td>
-      <td className={styles.count}>{(optionList || skuList) && <small className={styles.mobileLabel}>{summaryLabel}</small>}{row.summary}</td>
-      {optionList && <td><small className={styles.mobileLabel}>ترتیب</small>{row.order?.toLocaleString('fa-IR') ?? '—'}</td>}
+      <td className={styles.count}>{(optionList || skuList || orderStatusList) && <small className={styles.mobileLabel}>{summaryLabel}</small>}{orderStatusList ? <bdi>{row.summary}</bdi> : row.summary}</td>
+      {(optionList || orderStatusList) && <td><small className={styles.mobileLabel}>ترتیب</small>{row.order?.toLocaleString('fa-IR') ?? '—'}</td>}
       {skuList && <><td><small className={styles.mobileLabel}>قیمت (ریال)</small>{row.price?.toLocaleString('fa-IR') ?? '—'}</td><td><small className={styles.mobileLabel}>موجودی</small>{row.stock?.toLocaleString('fa-IR') ?? '—'}</td></>}
-      {variant !== 'tag' && <td><span className={styles.status} data-active={row.active}>{row.active ? 'فعال' : 'غیرفعال'}</span></td>}
+      {variant !== 'tag' && <td>{orderStatusList && <small className={styles.mobileLabel}>وضعیت نهایی</small>}<span className={styles.status} data-active={row.active}>{orderStatusList ? row.active ? 'بله' : 'خیر' : row.active ? 'فعال' : 'غیرفعال'}</span></td>}
       <td className={styles.rowActions}><div>
         {onAssign && <button type="button" aria-label={`تخصیص قطعه به ${row.name}`} title="تخصیص قطعه" onClick={() => onAssign(row.id)}><PackagePlus size={16} /></button>}
         <button type="button" aria-label={`جزئیات ${row.name}`} title="جزئیات" onClick={() => onDetails(row.id)}><Eye size={16} /></button>

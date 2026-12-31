@@ -43,6 +43,7 @@ export function ArticleContentManager() {
   const [status, setStatus] = useState('');
   const [page, setPage] = useState(1);
   const [total, setTotal] = useState(0);
+  const [statusCounts, setStatusCounts] = useState<Record<string, number>>({ all: 0, Draft: 0, Review: 0, Published: 0 });
   const [search, setSearch] = useState('');
   const [searchTerm, setSearchTerm] = useState('');
   const [reload, setReload] = useState(0);
@@ -130,6 +131,19 @@ export function ArticleContentManager() {
     });
     return () => controller.abort();
   }, [page, status, searchTerm, reload]);
+  useEffect(() => {
+    let cancelled = false;
+    const statuses = ['', 'Draft', 'Review', 'Published'] as const;
+    void Promise.all(statuses.map(async value => {
+      try {
+        const response = await api('api/ContentManager/all', { query: { page: 1, pageSize: 1, status: value } });
+        return [value || 'all', Number(field(envelopeData(response), 'totalCount') || 0)] as const;
+      } catch { return [value || 'all', 0] as const; }
+    })).then(entries => {
+      if (!cancelled) setStatusCounts(Object.fromEntries(entries));
+    });
+    return () => { cancelled = true; };
+  }, [reload]);
 
   const updateForm = (key: keyof EditorForm, value: string) =>
     setForm(current => ({ ...current, [key]: value }));
@@ -284,9 +298,12 @@ export function ArticleContentManager() {
       <button type="button" aria-pressed={showGuide} className={showGuide ? 'active' : ''} onClick={() => setShowGuide(true)}>راهنمای ساخت و انتشار</button>
     </nav>
     {showGuide ? <ArticlePublishingGuide types={types} templates={templates} optionsError={optionsError} optionsLoading={optionsLoading} onRetry={() => void loadOptions()} /> : <>
-    <div className="toolbar"><div className="searchbox"><input value={search} onChange={(event)=>setSearch(event.target.value)} placeholder="جست‌وجوی عنوان در همه مقاله‌ها" aria-label="جست‌وجوی عنوان مقاله" /></div><select className="select-filter" value={status} onChange={(event) => {setStatus(event.target.value);setPage(1);}}><option value="">همه وضعیت‌ها</option><option value="Draft">پیش‌نویس</option><option value="Published">منتشرشده</option></select><button className="ghost" onClick={load} disabled={loading}>↻ بروزرسانی</button></div>
-    <div className="article-library">{loading ? <div className="loading"><i/><span>{"دریافت مقاله‌ها..."}</span></div> : loadError ? <div className="error-state"><b>دریافت مقاله‌ها ناموفق بود</b><span>{loadError}</span><button onClick={()=>void load()}>تلاش مجدد</button></div> : filteredArticles.map((row,index)=>{const id=Number(field(row,'dynamicContentId') ?? field(row,'id'));const published=field(row,'status')==='Published';const cover = field(row,'imageUrl');
-    return <article key={id || index}>{cover && <AdminImage className="article-library-cover" src={cover.startsWith('/') ? API_BASE + cover : cover} alt={`تصویر شاخص ${field(row,'title') || 'مقاله'}`} />}<h2>{field(row,'title') || 'بدون عنوان'}</h2><header><span className={`badge ${published?'ok':'info'}`}>{published?'منتشرشده':'پیش‌نویس'}</span><small>مقاله {id.toLocaleString('fa-IR')}</small></header><p dir="auto">{field(row,'slug') || 'آدرس هنوز ثبت نشده است.'}</p><div className="article-library-meta"><span>{types.find((type)=>type.id===field(row,'contentTypeId'))?.name || 'محتوا'}</span><time>{field(row,'createdAt') ? new Date(field(row,'createdAt')).toLocaleDateString('fa-IR') : '—'}</time></div><footer><button className="primary" onClick={()=>void startEdit(row)}>ویرایش مقاله</button>{!published && <button className="ghost" disabled={publishingId===id} onClick={()=>void publish(row)}>{publishingId===id?'در حال انتشار…':'انتشار'}</button>}<button type="button" className="ghost" disabled={deletingId !== null || publishingId === id} onClick={() => void removeArticle(id, field(row, 'title') || 'بدون عنوان')}>{deletingId === id ? 'در حال حذف…' : 'حذف'}</button></footer></article>})}{!loading && !loadError && !filteredArticles.length && <div className="empty"><b>{search ? 'مقاله‌ای با این جست‌وجو پیدا نشد.' : 'مقاله‌ای ثبت نشده است.'}</b><span>{search ? 'عنوان دیگری جست‌وجو کنید.' : 'برای شروع، مقاله جدید ایجاد کنید.'}</span></div>}</div>
+    <nav className="article-status-tabs" role="tablist" aria-label="وضعیت مقاله‌ها">
+      {[['', 'همه'], ['Draft', 'پیش‌نویس'], ['Review', 'در انتظار بازبینی'], ['Published', 'منتشرشده']].map(([value, label]) => <button key={value || 'all'} type="button" role="tab" aria-selected={status === value} className={status === value ? 'active' : ''} onClick={() => { setStatus(value); setPage(1); }}><span>{label}</span><b>{statusCounts[value || 'all'].toLocaleString('fa-IR')}</b></button>)}
+    </nav>
+    <div className="toolbar article-list-toolbar"><div className="searchbox"><input value={search} onChange={(event)=>setSearch(event.target.value)} placeholder="جست‌وجوی عنوان، نویسنده یا نشانی" aria-label="جست‌وجوی عنوان، نویسنده یا نشانی مقاله" /></div><button className="ghost" type="button" onClick={load} disabled={loading}>↻ بروزرسانی</button><button className="primary" type="button" onClick={startCreate}>＋ مقاله جدید</button></div>
+    <div className="article-list-summary" aria-live="polite">{total ? `${((page - 1) * 50 + 1).toLocaleString('fa-IR')} تا ${Math.min(page * 50, total).toLocaleString('fa-IR')} از ${total.toLocaleString('fa-IR')} مقاله` : '۰ مقاله'}</div>
+    <div className="article-list-shell">{loading ? <div className="loading"><i/><span>دریافت مقاله‌ها…</span></div> : loadError ? <div className="error-state"><b>دریافت مقاله‌ها ناموفق بود</b><span>{loadError}</span><button onClick={()=>void load()}>تلاش مجدد</button></div> : <div className="table-wrap article-list-table-wrap"><table className="article-list-table"><thead><tr><th>مقاله</th><th>دسته‌بندی</th><th>نویسنده</th><th>آخرین تغییر</th><th>وضعیت</th><th>عملیات</th></tr></thead><tbody>{filteredArticles.map((row,index)=>{const id=Number(field(row,'dynamicContentId') ?? field(row,'id'));const articleStatus=String(field(row,'status') || 'Draft');const published=articleStatus==='Published';const review=['Review','PendingReview','InReview'].includes(articleStatus);const cover=field(row,'imageUrl');const slug=String(field(row,'slug') || '');const typeName=types.find((type)=>String(type.id)===String(field(row,'contentTypeId')))?.name || 'مقاله';const storeUrl=(process.env.NEXT_PUBLIC_STORE_URL || 'https://carnix.ir').replace(/\/+$/,'');return <tr key={id || index}><td><div className="article-table-identity">{cover ? <AdminImage className="article-table-thumb" src={cover.startsWith('/') ? API_BASE + cover : cover} alt="" /> : <span className="article-table-thumb article-table-thumb-empty" aria-hidden="true">م</span>}<div><b>{field(row,'title') || 'بدون عنوان'}</b><small>{typeName} · {Number(field(row,'wordCount') || 0).toLocaleString('fa-IR')} واژه</small></div></div></td><td>{field(row,'articleCategory') || typeName}</td><td>{field(row,'authorName') || '—'}</td><td>{field(row,'lastUpdatedAt') ? new Date(field(row,'lastUpdatedAt')).toLocaleDateString('fa-IR') : field(row,'createdAt') ? new Date(field(row,'createdAt')).toLocaleDateString('fa-IR') : '—'}</td><td><span className={`article-status-pill ${published?'published':review?'review':'draft'}`}>{published?'منتشرشده':review?'در انتظار بازبینی':'پیش‌نویس'}</span></td><td><div className="article-table-actions">{slug && <a href={`${storeUrl}/blog/${encodeURIComponent(slug)}`} target="_blank" rel="noopener noreferrer" aria-label={`پیش‌نمایش ${field(row,'title') || 'مقاله'}`}>پیش‌نمایش</a>}<button type="button" onClick={()=>void startEdit(row)} aria-label={`ویرایش ${field(row,'title') || 'مقاله'}`}>ویرایش</button>{!published && <button type="button" disabled={publishingId===id} onClick={()=>void publish(row)}>{publishingId===id?'در حال انتشار…':'انتشار'}</button>}<button type="button" className="delete" disabled={deletingId!==null || publishingId===id} onClick={()=>void removeArticle(id,field(row,'title')||'بدون عنوان')}>{deletingId===id?'در حال حذف…':'حذف'}</button></div></td></tr>})}</tbody></table>{!filteredArticles.length && <div className="empty article-list-empty"><b>{search ? 'مقاله‌ای با این جست‌وجو پیدا نشد.' : 'مقاله‌ای ثبت نشده است.'}</b><span>{search ? 'عنوان، نویسنده یا نشانی دیگری جست‌وجو کنید.' : 'برای شروع، مقاله جدید ایجاد کنید.'}</span></div>}</div>}</div>
     { total>50 && <div className="pagination"><button disabled={page<=1} onClick={()=>setPage((current)=>current-1)}>قبلی</button><span>صفحه {page.toLocaleString('fa-IR')} از {Math.ceil(total/50).toLocaleString('fa-IR')}</span><button disabled={page*50>=total} onClick={()=>setPage((current)=>current+1)}>بعدی</button></div>}
 
 

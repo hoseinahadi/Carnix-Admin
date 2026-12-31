@@ -12,6 +12,7 @@ import {
 import { api, unwrapList } from "@/lib/api";
 import { ProductReferenceField } from "./ProductReferenceField";
 import { useToast } from "./Toast";
+import { useConfirm } from "./ConfirmProvider";
 
 type Row = Record<string, any>;
 type Mode = "set" | "adjust" | "transfer" | "reserve" | "release";
@@ -31,6 +32,7 @@ const modes: { id: Mode; label: string; icon: typeof Boxes }[] = [
 
 export function InventoryWorkspace() {
   const { show } = useToast();
+  const { confirm } = useConfirm();
   const [warehouses, setWarehouses] = useState<Row[]>([]);
   const [rows, setRows] = useState<Row[]>([]);
   const [mode, setMode] = useState<Mode>("set");
@@ -41,6 +43,7 @@ export function InventoryWorkspace() {
     delta: "",
     fromWarehouseId: "",
     toWarehouseId: "",
+    description: "",
   });
   const [threshold, setThreshold] = useState("5");
   const [appliedThreshold, setAppliedThreshold] = useState(5);
@@ -48,6 +51,9 @@ export function InventoryWorkspace() {
   const [loading, setLoading] = useState(true);
   const [stockError, setStockError] = useState("");
   const [warehouseError, setWarehouseError] = useState("");
+  const [productStocks, setProductStocks] = useState<Row[]>([]);
+  const [stockLookupLoading, setStockLookupLoading] = useState(false);
+  const [stockLookupError, setStockLookupError] = useState("");
   const loadSequence = useRef(0);
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
@@ -83,6 +89,36 @@ export function InventoryWorkspace() {
     void load();
     return () => { loadSequence.current++; };
   }, [load]);
+  useEffect(() => {
+    const productId = Number(form.productId);
+    if (!productId || !warehouses.length) {
+      setProductStocks([]);
+      setStockLookupError("");
+      return;
+    }
+    const controller = new AbortController();
+    setStockLookupLoading(true);
+    setStockLookupError("");
+    api(`api/ProductInventory/getByProduct/${productId}`, { signal: controller.signal })
+      .then(response => {
+        if (!controller.signal.aborted) setProductStocks(unwrapList(response));
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) {
+          setProductStocks([]);
+          setStockLookupError("دریافت موجودی این قطعه ناموفق بود.");
+        }
+      })
+      .finally(() => { if (!controller.signal.aborted) setStockLookupLoading(false); });
+    return () => controller.abort();
+  }, [form.productId, warehouses]);
+  const warehouseName = (warehouseId: string) =>
+    String(get(warehouses.find(row => Number(get(row, "warehouseId")) === Number(warehouseId)) ?? {}, "name") ?? "—");
+  const stockAt = (warehouseId: string) =>
+    productStocks.find(row => Number(get(row, "warehouseId")) === Number(warehouseId));
+  const originStock = stockAt(form.fromWarehouseId);
+  const destinationStock = stockAt(form.toWarehouseId);
+  const freeStock = originStock ? Number(get(originStock, "quantity") ?? 0) - Number(get(originStock, "reservedQuantity") ?? 0) : null;
   const set = (key: keyof typeof form, value: string) =>
     setForm((current) => ({ ...current, [key]: value }));
   const warehouseOptions = warehouses.map((warehouse) => (
@@ -179,6 +215,14 @@ export function InventoryWorkspace() {
       return;
     }
 
+    if (mode === "transfer") {
+      const accepted = await confirm({
+        title: "بررسی و تأیید انتقال",
+        message: `${Number(form.quantity).toLocaleString("fa-IR")} عدد از ${warehouseName(form.fromWarehouseId)} به ${warehouseName(form.toWarehouseId)} منتقل می‌شود.`,
+        confirmLabel: "تأیید انتقال",
+      });
+      if (!accepted) return;
+    }
     setBusy(true);
     try {
       if (mode === "set")
@@ -199,6 +243,7 @@ export function InventoryWorkspace() {
             fromWarehouseId: Number(form.fromWarehouseId),
             toWarehouseId: Number(form.toWarehouseId),
             quantity,
+            description: form.description.trim(),
           },
         });
       if (mode === "reserve")
@@ -212,7 +257,7 @@ export function InventoryWorkspace() {
           query: { warehouseId: Number(form.warehouseId), productId, quantity },
         });
       show("عملیات موجودی با موفقیت انجام شد.");
-      setForm((current) => ({ ...current, quantity: "", delta: "" }));
+      setForm((current) => ({ ...current, quantity: "", delta: "", description: "" }));
       await load();
     } catch (cause) {
       show(
@@ -288,6 +333,9 @@ export function InventoryWorkspace() {
                     <option value="">انتخاب انبار مبدأ</option>
                     {warehouseOptions}
                   </select>
+                  <small className="inventory-preview" aria-live="polite">{form.fromWarehouseId
+                    ? `موجودی کل ${Number(get(originStock ?? {}, "quantity") ?? 0).toLocaleString("fa-IR")} · رزرو ${Number(get(originStock ?? {}, "reservedQuantity") ?? 0).toLocaleString("fa-IR")} · آزاد ${freeStock == null ? "—" : freeStock.toLocaleString("fa-IR")}`
+                    : "برای بررسی موجودی آزاد، انبار مبدأ را انتخاب کنید."}</small>
                 </label>
                 <label>
                   <span>انبار مقصد</span>
@@ -300,6 +348,9 @@ export function InventoryWorkspace() {
                     <option value="">انتخاب انبار مقصد</option>
                     {warehouseOptions}
                   </select>
+                  <small className="inventory-preview" aria-live="polite">{form.toWarehouseId
+                    ? `موجودی پس از انتقال ${(Number(get(destinationStock ?? {}, "quantity") ?? 0) + (Number(form.quantity) || 0)).toLocaleString("fa-IR")} · رزرو فعلی ${Number(get(destinationStock ?? {}, "reservedQuantity") ?? 0).toLocaleString("fa-IR")}`
+                    : "موجودی مقصد پس از انتقال اینجا نمایش داده می‌شود."}</small>
                 </label>
               </>
             ) : (
@@ -316,6 +367,14 @@ export function InventoryWorkspace() {
                 </label>
               )
             )}
+            {mode === "transfer" && <label className="span-2">
+              <span>توضیح انتقال</span>
+              <input type="text" maxLength={500} value={form.description}
+                onChange={event => set("description", event.target.value)}
+                placeholder="مثلاً تأمین شعبه غرب" />
+            </label>}
+            {stockLookupLoading && form.productId && <p className="span-2 inventory-preview" role="status">در حال دریافت موجودی انبارها…</p>}
+            {stockLookupError && form.productId && <p className="span-2 inventory-error" role="alert">{stockLookupError}</p>}
             <label className="span-2">
               <span>
                 {mode === "adjust" ? "مقدار تغییر؛ عدد منفی یا مثبت" : "تعداد"}
@@ -342,12 +401,14 @@ export function InventoryWorkspace() {
               disabled={
                 busy ||
                 loading ||
+                stockLookupLoading ||
                 !warehouses.length ||
+                (mode === "transfer" && freeStock != null && Number(form.quantity) > freeStock) ||
                 (mode === "transfer" ? !form.fromWarehouseId || !form.toWarehouseId : !form.warehouseId)
               }
               onClick={() => void run()}
             >
-              {busy ? "در حال ثبت..." : "ثبت عملیات موجودی"}
+              {busy ? "در حال ثبت..." : mode === "transfer" ? "بررسی و تأیید انتقال" : "ثبت عملیات موجودی"}
             </button>
           </div>
         </section>

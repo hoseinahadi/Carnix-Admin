@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Plus, Trash2 } from 'lucide-react';
+import { Eye, Globe2, Plus, Trash2 } from 'lucide-react';
 import { api, unwrapData } from '@/lib/api';
 import { useToast } from './Toast';
 import { useConfirm } from './ConfirmProvider';
@@ -11,6 +11,7 @@ import styles from './SiteSettingsWorkspace.module.css';
 type Settings = Record<string, string>;
 type SiteLink = { label: string; href: string };
 type SettingField = { key: string; label: string; help: string; multiline?: boolean; links?: boolean; direction?: 'ltr' | 'rtl' };
+type SettingsGroup = { tab: string; title: string; fields: SettingField[] };
 const safeLinkTarget = (value: string) => {
   if (!value || /[\u0000-\u001f\u007f\\]/.test(value)) return false;
   if (value.startsWith('/')) {
@@ -55,22 +56,34 @@ function SiteLinksEditor({ value, onChange, disabled, label }: { value: string; 
   </div>;
 }
 
-const groups: { title: string; fields: SettingField[] }[] = [
-  { title: 'هویت و توضیح فروشگاه', fields: [
+const settingsTabs = [
+  { id: 'info', label: 'اطلاعات سایت' },
+  { id: 'contact', label: 'تماس' },
+  { id: 'social', label: 'شبکه‌های اجتماعی' },
+  { id: 'links', label: 'پیوندها' },
+  { id: 'symbols', label: 'نمادها' },
+];
+
+const groups: SettingsGroup[] = [
+  { tab: 'info', title: 'هویت فروشگاه', fields: [
     { key: 'brandName', label: 'نام فروشگاه', help: 'در بخش‌های عمومی سایت استفاده می‌شود.' },
     { key: 'footerDescription', label: 'توضیح پایین سایت', help: 'متن کوتاهی که زیر نام فروشگاه در پابرگ دیده می‌شود.', multiline: true },
   ] },
-  { title: 'راه‌های ارتباطی', fields: [
+  { tab: 'contact', title: 'راه‌های ارتباطی', fields: [
     { key: 'supportPhone', label: 'شمارهٔ تماس', help: 'برای پیوند تماس تلفنی استفاده می‌شود.', direction: 'ltr' },
     { key: 'supportPhoneDisplay', label: 'شمارهٔ نمایشی', help: 'همان شماره با قالب دلخواه برای نمایش به مشتری.', direction: 'ltr' },
     { key: 'whatsappNumber', label: 'شمارهٔ واتس‌اپ', help: 'شماره با کد کشور و بدون علامت + وارد شود.', direction: 'ltr' },
     { key: 'whatsappMessage', label: 'پیام آغاز واتس‌اپ', help: 'متنی که با بازکردن پیوند واتس‌اپ آماده می‌شود.' },
+  ] },
+  { tab: 'social', title: 'شبکه‌های اجتماعی', fields: [
     { key: 'linkedinUrl', label: 'پیوند لینکدین', help: 'آدرس کامل صفحهٔ رسمی فروشگاه.', direction: 'ltr' },
     { key: 'telegramUrl', label: 'پیوند تلگرام', help: 'آدرس کامل کانال رسمی فروشگاه.', direction: 'ltr' },
     { key: 'instagramUrl', label: 'پیوند اینستاگرام', help: 'آدرس کامل صفحهٔ رسمی فروشگاه.', direction: 'ltr' },
+  ] },
+  { tab: 'symbols', title: 'نمادهای اعتماد', fields: [
     { key: 'enamadImageUrl', label: 'آدرس تصویر نماد اعتماد', help: 'مسیر عمومی تصویر، مثل /images/enamad.png.', direction: 'ltr' },
   ] },
-  { title: 'پیوندهای پابرگ', fields: [
+  { tab: 'links', title: 'پیوندهای پابرگ', fields: [
     { key: 'categoryLinks', label: 'پیوند دسته‌بندی‌ها', help: 'هر ردیف باید label و href داشته باشد.', multiline: true, links: true },
     { key: 'vehicleLinks', label: 'پیوند خودروها', help: 'هر ردیف باید label و href داشته باشد.', multiline: true, links: true },
     { key: 'quickLinks', label: 'پیوندهای سریع', help: 'هر ردیف باید label و href داشته باشد.', multiline: true, links: true },
@@ -88,6 +101,8 @@ export function SiteSettingsWorkspace() {
   const [loaded, setLoaded] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
+  const [activeTab, setActiveTab] = useState('info');
+  const [footerPreview, setFooterPreview] = useState(false);
   const requestSequence = useRef(0);
 
   const load = useCallback(async () => {
@@ -149,10 +164,12 @@ export function SiteSettingsWorkspace() {
     <div className="page-head"><div><div className="eyebrow">محتوا و سایت</div><h1>تنظیمات سایت</h1><p>اطلاعات عمومی و پیوندهایی را ویرایش کنید که در پابرگ و راه‌های ارتباطی فروشگاه نمایش داده می‌شوند.</p></div><button type="button" className="ghost" onClick={async () => { if (!dirty || await confirm({ title: 'بارگذاری دوبارهٔ تنظیمات', message: 'تغییرهای ذخیره‌نشده کنار گذاشته شوند؟', confirmLabel: 'بارگذاری دوباره', danger: true })) void load(); }} disabled={loading || saving}>به‌روزرسانی</button></div>
     {loading && !loaded ? <div className="card loading" role="status"><i/><span>در حال دریافت تنظیمات سایت…</span></div> : error && !loaded ? <div className="card error-state" role="alert"><b>دریافت تنظیمات ناموفق بود</b><span>{error}</span><button type="button" className="ghost" onClick={() => void load()}>تلاش مجدد</button></div> : <form className={styles.form} onSubmit={event => void save(event)}>
       {error && <p className={styles.error} role="alert">{error}</p>}
-      {groups.map(group => <section className={`card ${styles.group}`} key={group.title}><header><h2>{group.title}</h2></header><div className={styles.grid}>{group.fields.map(field => field.links
+      <nav className={styles.tabs} aria-label="بخش تنظیمات سایت">{settingsTabs.map(tab => <button key={tab.id} type="button" className={activeTab === tab.id ? styles.activeTab : ''} aria-current={activeTab === tab.id ? 'page' : undefined} onClick={() => setActiveTab(tab.id)}>{tab.label}</button>)}</nav>
+      {groups.filter(group => group.tab === activeTab).map(group => <section className={`card ${styles.group}`} key={group.title}><header><h2>{group.title}</h2></header><div className={styles.grid}>{group.fields.map(field => field.links
         ? <div className={`${styles.linkField} ${styles.wide}`} key={field.key}><span className={styles.fieldLabel}>{field.label}</span><SiteLinksEditor label={field.label} value={values[field.key] ?? ''} disabled={saving} onChange={value => setValues(current => ({ ...current, [field.key]: value }))} /><small>{field.help}</small></div>
         : <label key={field.key}><span>{field.label}</span>{field.multiline ? <textarea dir={field.direction ?? 'rtl'} rows={3} value={values[field.key] ?? ''} disabled={saving} onChange={event => setValues(current => ({ ...current, [field.key]: event.target.value }))} /> : <input dir={field.direction ?? 'rtl'} value={values[field.key] ?? ''} disabled={saving} onChange={event => setValues(current => ({ ...current, [field.key]: event.target.value }))} />}<small>{field.help}</small></label>)}</div></section>)}
-      <div className={styles.actions}><span role="status">{dirty ? 'تغییر ذخیره‌نشده دارید.' : 'همهٔ تغییرها ذخیره شده‌اند.'}</span><button className="primary" type="submit" disabled={saving || !dirty}>{saving ? 'در حال ذخیره…' : 'ذخیرهٔ تنظیمات'}</button></div>
+      <div className={styles.actions}><span role="status">{dirty ? 'تغییر ذخیره‌نشده دارید.' : 'همهٔ تغییرها ذخیره شده‌اند.'}</span><div><button type="button" className="ghost" onClick={() => setFooterPreview(true)}><Eye size={15}/>پیش‌نمایش پابرگ</button><button className="primary" type="submit" disabled={saving || !dirty}>{saving ? 'در حال ذخیره…' : 'ذخیرهٔ تنظیمات'}</button></div></div>
     </form>}
+    {footerPreview && <div className={styles.previewBackdrop} role="presentation" onClick={event => { if (event.currentTarget === event.target && !saving) setFooterPreview(false); }}><section className={styles.previewDialog} role="dialog" aria-modal="true" aria-labelledby="footer-preview-title"><header><span><Eye size={16}/>پیش‌نمایش پابرگ</span><button type="button" aria-label="بستن پیش‌نمایش" onClick={() => setFooterPreview(false)}>×</button></header><div className={styles.footerPreview}><section className={styles.brandPreview}><span className={styles.brandMark}><Globe2 size={20}/></span><div><h2 id="footer-preview-title">{values.brandName || 'نام فروشگاه'}</h2><p>{values.footerDescription || 'معرفی کوتاه فروشگاه در اینجا نمایش داده می‌شود.'}</p></div></section><section><b>تماس</b><p>شماره تماس: <span dir="ltr">{values.supportPhoneDisplay || values.supportPhone || 'شماره تماس ثبت نشده'}</span></p><p>واتس‌اپ: <span dir="ltr">{values.whatsappNumber || 'شماره واتس‌اپ ثبت نشده'}</span></p></section><section><b>پیوندها</b><div>{(['categoryLinks','vehicleLinks','quickLinks'] as const).flatMap(key => parseSiteLinks(values[key] || '[]').rows).map((row,index) => <span key={`${row.label}-${index}`}>{row.label || 'پیوند'}</span>)}</div></section><section className={styles.socialPreview}><b>شبکه‌های اجتماعی</b><div>{(['linkedinUrl','telegramUrl','instagramUrl'] as const).filter(key => values[key]).map(key => <span key={key}>{key.replace('Url','')}</span>)}</div></section></div><footer><small>تغییرات تا زمان ذخیره در سایت نمایش داده نمی‌شوند.</small><button type="button" className="ghost" onClick={() => setFooterPreview(false)}>بازگشت به ویرایش</button></footer></section></div>}
   </>;
 }

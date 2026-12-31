@@ -8,6 +8,8 @@ import { SupportTicketsManager } from './SupportTicketsManager';
 import { ResourceManager } from './ResourceManager';
 import { PriceHistoryWorkspace } from './PriceHistoryWorkspace';
 import { CarrierAssignmentsWorkspace } from './CarrierAssignmentsWorkspace';
+import { CartCatalog } from './CartCatalog';
+import tabs from './CategoryCatalog.module.css';
 
 const items = [
   { key: 'orders', label: 'سفارش‌ها', hint: 'پردازش، ارسال و جزئیات', icon: Package },
@@ -21,12 +23,23 @@ const items = [
 type SalesSection = typeof items[number]['key'];
 
 export function SalesWorkspace({ section }: { section: SalesSection }) {
-  const resource = section === 'carrierAssignments' ? undefined : resources[section];
+  if (section === 'priceHistory') return <PriceHistoryWorkspace />;
+  if (section === 'carrierAssignments') return <CarrierAssignmentsWorkspace />;
+  if (section === 'tickets') return <SupportTicketsManager />;
+  if (section === 'carts') return <CartCatalog />;
+  if (section === 'orderStatuses') return <>
+    <nav className={tabs.localTabs} aria-label="بخش‌های سفارش">
+      <Link href="/admin/orderStatuses" aria-current="page">چرخه وضعیت</Link>
+      <Link href="/admin/orders">سفارش‌ها</Link>
+    </nav>
+    <ResourceManager config={resources.orderStatuses} />
+  </>;
+  const resource = resources[section];
   return <>
     <nav className="sales-workspace-nav" aria-label="مرکز عملیات فروش">
       <div><span><CircleDollarSign/></span><section><b>مرکز عملیات فروش</b><small>سفارش، مشتری و سوابق مالی در یک فضای کاری</small></section></div>
       <div className="sales-workspace-links">{items.map(({ key, label, hint, icon: Icon }) => <Link key={key} href={`/admin/${key}`} className={section === key ? 'active' : ''} aria-current={section === key ? 'page' : undefined}><Icon size={17}/><span><b>{label}</b><small>{hint}</small></span></Link>)}</div>
     </nav>
-    {section === 'orders' ? <OrdersManager/> : section === 'carrierAssignments' ? <CarrierAssignmentsWorkspace/> : section === 'tickets' ? <SupportTicketsManager/> : section === 'priceHistory' ? <PriceHistoryWorkspace/> : resource ? <ResourceManager key={section} config={resource}/> : null}
+    {section === 'orders' ? <OrdersManager/> : resource ? <ResourceManager key={section} config={resource}/> : null}
   </>;
 }

@@ -1,123 +1,178 @@
 'use client';
 
+import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Headphones, RefreshCw, Send, X } from 'lucide-react';
-import { api, unwrapData } from '@/lib/api';
+import { Send } from 'lucide-react';
+import { api, unwrapData, unwrapList } from '@/lib/api';
 import { useToast } from './Toast';
 import { useConfirm } from './ConfirmProvider';
-import { useDialogFocus } from '@/hooks/useDialogFocus';
+import { useAdminNavigationConfirmation, useAdminUnsavedChanges } from './AdminUnsavedChanges';
+import { CatalogDropdown } from './CatalogDropdown';
+import tabs from './FeatureValuesWorkspace.module.css';
+import styles from './SupportTicketsManager.module.css';
 
-const get = (source: any, key: string) => {
-  if (!source || typeof source !== 'object') return undefined;
-  if (source[key] !== undefined) return source[key];
-  const match = Object.keys(source).find(item => item.toLowerCase() === key.toLowerCase());
-  return match ? source[match] : undefined;
+const filters = [['open', 'تیکت‌های باز'], ['answered', 'پاسخ‌داده‌شده'], ['closed', 'بسته'], ['', 'همه']] as const;
+type Status = Exclude<typeof filters[number][0], ''>;
+type Summary = {
+  customerTicketId: number; userId: number; subject: string; status: Status; createdAt: string; updatedAt?: string;
 };
-const date = (value: unknown) => {
-  if (!value) return '—';
-  const parsed = new Date(String(value));
+type Ticket = Summary & {
+  customerFirstName?: string; customerLastName?: string; relatedOrderId?: number; message: string;
+  replies: { customerTicketReplyId: number; body: string; isFromSupport: boolean; createdAt: string }[];
+};
+const statusLabel: Record<Status, string> = { open: 'باز', answered: 'پاسخ‌داده‌شده', closed: 'بسته' };
+const ticketApi = 'api/admin/operations/tickets';
+const date = (value: string) => {
+  const parsed = new Date(value);
   return Number.isNaN(parsed.getTime()) ? '—' : parsed.toLocaleString('fa-IR', { dateStyle: 'short', timeStyle: 'short' });
 };
-const statusLabel = (value: unknown) => String(value ?? '').toLocaleLowerCase() === 'answered' ? 'پاسخ داده‌شده' : String(value ?? '').toLocaleLowerCase() === 'closed' ? 'بسته' : 'باز';
 
 export function SupportTicketsManager() {
   const { show } = useToast();
   const { confirm } = useConfirm();
-  const [tickets, setTickets] = useState<any[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [selected, setSelected] = useState<any>(null);
-  const [openingId, setOpeningId] = useState<number | null>(null);
+  const confirmNavigation = useAdminNavigationConfirmation();
+  const [filter, setFilter] = useState<typeof filters[number][0]>('open');
+  const [rows, setRows] = useState<Summary[]>([]);
+  const [id, setId] = useState(0);
+  const [ticket, setTicket] = useState<Ticket | null>(null);
   const [reply, setReply] = useState('');
   const [busy, setBusy] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [opening, setOpening] = useState(false);
+  const [listError, setListError] = useState('');
+  const [detailError, setDetailError] = useState('');
   const [search, setSearch] = useState('');
-  const [appliedSearch, setAppliedSearch] = useState('');
-  const [status, setStatusFilter] = useState('');
+  const [applied, setApplied] = useState('');
   const [page, setPage] = useState(1);
-  const [totalCount, setTotalCount] = useState(0);
+  const [total, setTotal] = useState(0);
+  const [reloadList, setReloadList] = useState(0);
+  const [reloadDetail, setReloadDetail] = useState(0);
+  const mutation = useRef(false);
   const pageSize = 20;
-  const listRequest = useRef(0);
-  const detailRequest = useRef(0);
-  const [loadError, setLoadError] = useState('');
+  useAdminUnsavedChanges('ticket-response', reply.trim().length > 0 || busy, 'پاسخ تیکت');
 
-  const load = useCallback(async () => {
-    const request = ++listRequest.current;
-    setLoading(true);
-    setLoadError('');
-    try {
-      const result = unwrapData(await api('api/admin/operations/tickets', { query: { page, pageSize, status, search: appliedSearch } }));
-      if (request !== listRequest.current) return;
-      const items = get(result, 'items');
-      setTickets(Array.isArray(items) ? items : []);
-      setTotalCount(Number(get(result, 'totalCount') || 0));
-    } catch (cause) {
-      if (request === listRequest.current) setLoadError(cause instanceof Error ? cause.message : 'دریافت تیکت‌ها انجام نشد.');
-    } finally { if (request === listRequest.current) setLoading(false); }
-  }, [appliedSearch, page, show, status]);
-  useEffect(() => { void load(); return () => { listRequest.current++; }; }, [load]);
-  const applyFilters = () => {
-    const nextSearch = search.trim();
-    if (page === 1 && nextSearch === appliedSearch) void load();
-    else {
-      setPage(1);
-      setAppliedSearch(nextSearch);
-    }
-  };
+  useEffect(() => {
+    const controller = new AbortController();
+    setLoading(true); setListError('');
+    void api(ticketApi, { query: { page, pageSize, status: filter, search: applied }, signal: controller.signal })
+      .then(response => {
+        if (controller.signal.aborted) return;
+        const next: Summary[] = unwrapList(response);
+        setRows(next);
+        setTotal(Number(unwrapData(response)?.totalCount ?? 0));
+        setId(current => current || next[0]?.customerTicketId || 0);
+      })
+      .catch(cause => {
+        if (!controller.signal.aborted) setListError(cause instanceof Error ? cause.message : 'دریافت فهرست ناموفق بود.');
+      })
+      .finally(() => { if (!controller.signal.aborted) setLoading(false); });
+    return () => controller.abort();
+  }, [filter, page, applied, reloadList]);
 
-  const open = async (id: number, clearDraft = true) => {
-    const request = ++detailRequest.current;
-    setOpeningId(id);
+  const readTicket = useCallback(async (ticketId: number, signal?: AbortSignal) =>
+    unwrapData(await api(`${ticketApi}/${ticketId}`, { signal })) as Ticket, []);
+
+  useEffect(() => {
+    if (!id) { setTicket(null); setDetailError(''); setOpening(false); return; }
+    const controller = new AbortController();
+    setOpening(true); setDetailError('');
+    void readTicket(id, controller.signal)
+      .then(result => { if (!controller.signal.aborted) setTicket(result); })
+      .catch(cause => {
+        if (!controller.signal.aborted) setDetailError(cause instanceof Error ? cause.message : 'دریافت گفت‌وگو ناموفق بود.');
+      }).finally(() => { if (!controller.signal.aborted) setOpening(false); });
+    return () => controller.abort();
+  }, [id, readTicket, reloadDetail]);
+
+  async function changeSelection(change: () => void) {
+    if (busy || (reply.trim() && !(await confirmNavigation()))) return;
+    setReply(''); setTicket(null); setDetailError('');
+    change();
+  }
+
+  async function mutate(action: 'reply' | 'close' | 'open') {
+    if (!ticket || mutation.current || (action === 'reply' && (!reply.trim() || ticket.status === 'closed'))) return;
+    const active = ticket;
+    mutation.current = true;
     try {
-      const result = unwrapData(await api(`api/admin/operations/tickets/${id}`));
-      if (request !== detailRequest.current) return false;
-      setSelected(result);
-      if (clearDraft) setReply('');
-      return true;
-    } catch (cause) {
-      if (request === detailRequest.current) show(cause instanceof Error ? cause.message : 'دریافت تیکت انجام نشد.', 'error');
-      return false;
-    } finally {
-      if (request === detailRequest.current) setOpeningId(null);
-    }
-  };
-  const closeTicket = async () => {
-    if (busy) return;
-    if (reply.trim() && !(await confirm({ title: 'بستن پنجرهٔ تیکت', message: 'پاسخی که نوشته‌اید هنوز ارسال نشده است. با بستن پنجره، متن پاسخ دور ریخته می‌شود.', confirmLabel: 'بستن و دور ریختن پاسخ', danger: true }))) return;
-    detailRequest.current++;
-    setSelected(null);
-    setReply('');
-  };
-  const setStatus = async (status: string) => {
-    if (!selected || busy) return;
-    if (status.toLowerCase() === 'closed') {
-      const hasDraft = Boolean(reply.trim());
-      const message = hasDraft
-        ? 'پاسخی که نوشته‌اید هنوز ارسال نشده است. با بستن تیکت، متن پاسخ دور ریخته می‌شود.'
-        : 'این تیکت بسته می‌شود و امکان پاسخ‌دادن در این پنجره متوقف خواهد شد.';
-      if (!(await confirm({
-        title: 'بستن تیکت',
-        message,
-        confirmLabel: hasDraft ? 'بستن و دور ریختن پاسخ' : 'بستن تیکت',
-        danger: true,
+      if (action === 'close' && !(await confirm({
+        title: 'پایان گفتگو', message: reply.trim() ? 'پاسخ ارسال‌نشده با بستن تیکت پاک می‌شود.' : 'این گفتگو بسته شود؟',
+        confirmLabel: 'بستن تیکت', danger: true,
       }))) return;
-    }
-    setBusy(true);
-    try { await api(`api/admin/operations/tickets/${get(selected, 'customerTicketId')}/status`, { method: 'PATCH', body: { status } }); if (status.toLowerCase() === 'closed') setReply(''); await open(Number(get(selected, 'customerTicketId')), false); await load(); show('وضعیت تیکت تغییر کرد.'); }
-    catch (cause) { show(cause instanceof Error ? cause.message : 'تغییر وضعیت انجام نشد.', 'error'); }
-    finally { setBusy(false); }
-  };
-  const ticketDialogRef = useDialogFocus<HTMLElement>(Boolean(selected), () => { void closeTicket(); });
-  const send = async () => {
-    if (!selected || !reply.trim() || busy) return;
-    setBusy(true);
-    try { await api(`api/admin/operations/tickets/${get(selected, 'customerTicketId')}/replies`, { method: 'POST', body: { body: reply.trim() } }); setReply(''); await open(Number(get(selected, 'customerTicketId'))); await load(); show('پاسخ ارسال شد.'); }
-    catch (cause) { show(cause instanceof Error ? cause.message : 'ارسال پاسخ انجام نشد.', 'error'); }
-    finally { setBusy(false); }
-  };
+      setBusy(true);
+      const status = action === 'close' ? 'closed' : 'open';
+      await api(`${ticketApi}/${active.customerTicketId}/${action === 'reply' ? 'replies' : 'status'}`, action === 'reply'
+        ? { method: 'POST', body: { body: reply.trim() } }
+        : { method: 'PATCH', body: { status } });
+      if (action !== 'open') setReply('');
+      setTicket(current => current ? { ...current, status: action === 'reply' ? 'answered' : status } : null);
+      setReloadDetail(value => value + 1);
+      setReloadList(value => value + 1);
+      show(action === 'reply' ? 'پاسخ ارسال شد.' : action === 'close' ? 'گفتگو بسته شد.' : 'گفتگو دوباره باز شد.');
+    } catch (cause) {
+      show(cause instanceof Error ? cause.message : 'عملیات تیکت انجام نشد.', 'error');
+    } finally { mutation.current = false; setBusy(false); }
+  }
 
-  return <><div className="page-head"><div><div className="eyebrow">پشتیبانی</div><h1>مدیریت تیکت‌ها</h1><p>مشاهده گفت‌وگو، پاسخ پشتیبانی و کنترل وضعیت درخواست‌های کاربران.</p></div><button className="ghost" type="button" onClick={() => void load()} disabled={loading}><RefreshCw size={16} />بروزرسانی</button></div>
-    <div className="toolbar"><div className="searchbox"><span>⌕</span><input value={search} onChange={event => setSearch(event.target.value)} onKeyDown={event => { if (event.key === 'Enter') applyFilters(); }} placeholder="موضوع، متن، دسته، شناسه تیکت یا کاربر" /></div><select className="select-filter" value={status} onChange={event => { setStatusFilter(event.target.value); setPage(1); }}><option value="">همه وضعیت‌ها</option><option value="open">باز</option><option value="answered">پاسخ داده‌شده</option><option value="closed">بسته</option></select><button className="primary" type="button" onClick={applyFilters}>اعمال فیلتر</button></div>
-    <div className="card table-card">{loading ? <div className="loading" role="status"><i /><span>در حال دریافت تیکت‌ها…</span></div> : loadError ? <div className="error-state" role="alert"><b>دریافت تیکت‌ها ناموفق بود</b><span>{loadError}</span><button type="button" className="ghost" onClick={() => void load()}>تلاش مجدد</button></div> : <div className="table-wrap"><table><thead><tr><th>شناسه</th><th>کاربر</th><th>موضوع</th><th>دسته</th><th>وضعیت</th><th>پاسخ‌ها</th><th>آخرین فعالیت</th><th>عملیات</th></tr></thead><tbody>{tickets.map(ticket => { const ticketId = Number(get(ticket, 'customerTicketId')); return <tr key={ticketId}><td>{ticketId}</td><td>{get(ticket, 'userId')}</td><td>{get(ticket, 'subject')}</td><td>{get(ticket, 'category')}</td><td><span className="badge info">{statusLabel(get(ticket, 'status'))}</span></td><td>{Number(get(ticket, 'replyCount') || 0).toLocaleString('fa-IR')}</td><td>{date(get(ticket, 'updatedAt') || get(ticket, 'createdAt'))}</td><td><button className="table-button" type="button" disabled={openingId !== null} aria-busy={openingId === ticketId} onClick={() => void open(ticketId)}>{openingId === ticketId ? 'در حال دریافت…' : 'مشاهده و پاسخ'}</button></td></tr>; })}</tbody></table>{!tickets.length && <div className="empty">{appliedSearch || status ? 'تیکتی با این فیلترها پیدا نشد.' : 'تیکتی ثبت نشده است.'}</div>}</div>}</div>
-    {totalCount > pageSize && <div className="pagination"><button type="button" disabled={page <= 1 || loading} onClick={() => setPage(value => Math.max(1, value - 1))}>قبلی</button><span>صفحه {page.toLocaleString('fa-IR')} از {Math.ceil(totalCount / pageSize).toLocaleString('fa-IR')}</span><button type="button" disabled={page * pageSize >= totalCount || loading} onClick={() => setPage(value => value + 1)}>بعدی</button></div>}
-    {selected && <div className="drawer-layer" role="presentation" onMouseDown={() => { void closeTicket(); }}><aside ref={ticketDialogRef} tabIndex={-1} className="drawer ticket-drawer" role="dialog" aria-modal="true" aria-labelledby="support-ticket-title" onMouseDown={event => event.stopPropagation()}><header><div><b id="support-ticket-title">{get(selected, 'subject')}</b><span>تیکت #{get(selected, 'customerTicketId')} · کاربر {get(selected, 'userId')}</span></div><button type="button" aria-label="بستن پنجرهٔ تیکت" disabled={busy} onClick={() => { void closeTicket(); }}><X size={18} /></button></header><div className="ticket-drawer-content"><div className="ticket-toolbar"><Headphones size={18} /><label><span>وضعیت تیکت</span><select aria-label="وضعیت تیکت؛ با انتخاب، فوراً ذخیره می‌شود" value={get(selected, 'status')} disabled={busy} onChange={event => void setStatus(event.target.value)}><option value="open">باز</option><option value="answered">پاسخ داده‌شده</option><option value="closed">بسته</option></select></label><small>تغییر وضعیت بلافاصله ثبت می‌شود.</small></div><div className="ticket-conversation"><article data-support="false"><b>کاربر</b><time>{date(get(selected, 'createdAt'))}</time><p>{get(selected, 'message')}</p></article>{(Array.isArray(get(selected, 'replies')) ? get(selected, 'replies') : []).map((item: any) => <article key={get(item, 'customerTicketReplyId')} data-support={String(Boolean(get(item, 'isFromSupport')))}><b>{get(item, 'isFromSupport') ? 'پشتیبانی' : 'کاربر'}</b><time>{date(get(item, 'createdAt'))}</time><p>{get(item, 'body')}</p></article>)}</div>{get(selected, 'status') !== 'closed' && <div className="ticket-reply"><textarea aria-label="متن پاسخ پشتیبانی" rows={5} maxLength={5000} value={reply} disabled={busy} onChange={event => setReply(event.target.value)} placeholder="پاسخ پشتیبانی را بنویسید…"/><small className="ticket-reply-count">{reply.length.toLocaleString('fa-IR')} از ۵۰۰۰ نویسه</small><button className="primary" type="button" disabled={busy || !reply.trim()} onClick={() => void send()}><Send size={16} />ارسال پاسخ</button></div>}</div></aside></div>}
-  </>;
+  const choices = [...rows];
+  if (ticket && !choices.some(item => item.customerTicketId === ticket.customerTicketId)) choices.unshift(ticket);
+  const customer = ticket && ([ticket.customerFirstName, ticket.customerLastName].filter(Boolean).join(' ')
+    || `کاربر ${ticket.userId.toLocaleString('fa-IR')}`);
+  return <section className={'card ' + styles.panel} aria-label="تیکت‌های پشتیبانی">
+    <div className={tabs.tabs} role="group" aria-label="وضعیت تیکت‌ها">
+      {filters.map(([value, label]) => <button key={value} type="button" aria-pressed={filter === value} disabled={busy}
+        onClick={() => { if (value !== filter) void changeSelection(() => { setFilter(value); setPage(1); setId(0); }); }}>{label}</button>)}
+    </div>
+    <div className={styles.toolbar}>
+      <CatalogDropdown label="تیکت انتخابی" searchable value={String(id || '')} disabled={busy || loading || !choices.length}
+        placeholder={loading ? 'در حال دریافت تیکت‌ها…' : 'انتخاب تیکت'}
+        options={choices.map(item => ({ value: String(item.customerTicketId), label: item.subject }))}
+        onChange={value => { if (Number(value) !== id) void changeSelection(() => setId(Number(value))); }} />
+      <button type="button" className="ghost" disabled={busy || loading} onClick={() => setReloadList(value => value + 1)}>به‌روزرسانی فهرست</button>
+    </div>
+    <details className={styles.tools}>
+      <summary>جست‌وجو در تیکت‌ها</summary>
+      <form className={styles.search} onSubmit={event => {
+        event.preventDefault();
+        const term = search.trim();
+        if (term === applied && page === 1) setReloadList(value => value + 1);
+        else void changeSelection(() => { setApplied(term); setPage(1); setId(0); });
+      }}>
+        <input type="search" aria-label="موضوع یا شناسه تیکت" placeholder="موضوع، متن یا شناسه" value={search} onChange={event => setSearch(event.target.value)} />
+        <button type="submit" className="ghost" disabled={busy}>جست‌وجو</button>
+      </form>
+    </details>
+    {listError && <p role="alert" className={styles.error}>{listError}</p>}
+    {total > pageSize && <nav className={styles.toolbar} aria-label="صفحه‌بندی تیکت‌ها">
+      <button type="button" className="ghost" disabled={page <= 1 || loading || busy} onClick={() => void changeSelection(() => { setPage(page - 1); setId(0); })}>قبلی</button>
+      <span>{page.toLocaleString('fa-IR')} از {Math.ceil(total / pageSize).toLocaleString('fa-IR')}</span>
+      <button type="button" className="ghost" disabled={page * pageSize >= total || loading || busy} onClick={() => void changeSelection(() => { setPage(page + 1); setId(0); })}>بعدی</button>
+    </nav>}
+    {opening ? <p role="status">در حال دریافت گفت‌وگو…</p> : detailError ? <div role="alert" className={styles.error}>
+      <p>{detailError}</p><button type="button" className="ghost" onClick={() => setReloadDetail(value => value + 1)}>تلاش مجدد</button>
+    </div> : ticket ? <section aria-label="گفت‌وگوی تیکت">
+      <header className={styles.head}><h2>{ticket.subject}</h2>{!!ticket.relatedOrderId &&
+        <Link className="ghost" href={`/admin/orders?orderId=${ticket.relatedOrderId}`}>مشاهده سفارش</Link>}</header>
+      <div className={styles.meta}><b>{customer}</b><time dateTime={ticket.createdAt}>{date(ticket.createdAt)}</time>
+        <span className="badge info">{statusLabel[ticket.status] ?? ticket.status}</span></div>
+      <ol className={styles.conversation}>
+        <li className={styles.message}><header><b>پیام مشتری</b></header><p>{ticket.message}</p></li>
+        {(ticket.replies ?? []).map(item => <li className={styles.message} data-support={item.isFromSupport} key={item.customerTicketReplyId}>
+          <header><b>{item.isFromSupport ? 'پاسخ پشتیبانی' : 'پیام مشتری'}</b><time dateTime={item.createdAt}>{date(item.createdAt)}</time></header>
+          <p>{item.body}</p>
+        </li>)}
+      </ol>
+      {ticket.status === 'closed' ? <div className={styles.actions}>
+        <button type="button" className="ghost" disabled={busy} onClick={() => void mutate('open')}>بازگشایی گفتگو</button>
+      </div> : <form className={styles.compose} onSubmit={event => { event.preventDefault(); void mutate('reply'); }}>
+        <label>پاسخ پشتیبانی<textarea rows={4} maxLength={5000} value={reply} disabled={busy}
+          onChange={event => setReply(event.target.value)} placeholder="پاسخ را بنویسید…" /></label>
+        {reply.length > 0 && <small className={styles.count}>{reply.length.toLocaleString('fa-IR')} از ۵۰۰۰ نویسه</small>}
+        <div className={styles.actions}>
+          <button type="button" className="ghost" disabled={busy} onClick={() => void mutate('close')}>پایان گفتگو</button>
+          <button type="submit" className="primary" disabled={busy || !reply.trim()}><Send size={16} />ارسال پاسخ</button>
+        </div>
+      </form>}
+    </section> : !loading && !listError && <p>تیکتی در این فهرست وجود ندارد.</p>}
+  </section>;
 }
