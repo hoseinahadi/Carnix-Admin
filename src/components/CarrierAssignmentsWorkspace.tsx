@@ -74,19 +74,19 @@ function CarrierOrderTimeline({ orderId }: { orderId: number }) {
       : `${API_BASE}/${path.replaceAll(String.fromCharCode(92), "/").split("/").filter(Boolean).join("/")}`;
   };
 
-  return <>
-    <nav className={tabs.localTabs} aria-label="بخش‌های پیگیری">
+  return <section className={styles.trackingCard} aria-label="خط زمانی پیگیری پیک">
+    <nav className={`${tabs.localTabs} ${styles.tabs}`} aria-label="بخش‌های پیگیری">
       <Link href="/admin/carrierAssignments" aria-current="page">پیگیری پیک</Link>
       <Link href="/admin/orders">سفارش‌ها</Link>
     </nav>
-    <section className={"card " + styles.panel} aria-label="خط زمانی پیگیری پیک">
+    <div className={styles.panel}>
       <header className={styles.header}><h1>سفارش <bdi>{numberLabel}</bdi></h1>
         <Link className="ghost" href={`/admin/orders?orderId=${orderId}`}>بازگشت به سفارش</Link>
       </header>
       {orderError ? <p role="alert" className={styles.error}>{orderError}</p> : order && <dl className={styles.meta}>
         <div><dt>مشتری</dt><dd>{customer}</dd></div>
         <div><dt>روش ارسال</dt><dd>{method}</dd></div>
-        <div><dt>اقلام سفارش</dt><dd>{products.length ? <ul className={styles.products}>{products.map((item, index) => {
+        <div className={styles.productMeta}><dt className={styles.visuallyHidden}>اقلام سفارش</dt><dd>{products.length ? <ul className={styles.products}>{products.map((item, index) => {
           const name = String(read(item, "productName") || "قطعه");
           const image = imageUrl(read(item, "imageUrl"));
           return <li key={read(item, "orderItemId") ?? index}>
@@ -110,8 +110,8 @@ function CarrierOrderTimeline({ orderId }: { orderId: number }) {
           </li>;
         })}</ol> : !loading && <p>برای این سفارش رویدادی ثبت نشده است.</p>}
       <div className={styles.actions}><button type="button" className="ghost" disabled={loading} onClick={() => setRefresh(value => value + 1)}>به‌روزرسانی</button></div>
-    </section>
-  </>;
+    </div>
+  </section>;
 }
 
 export function CarrierAssignmentsWorkspace() {
