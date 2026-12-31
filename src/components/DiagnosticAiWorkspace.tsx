@@ -10,7 +10,7 @@ const endpoint = 'api/admin/diagnostics/ai';
 type Model = { id: string; inputPrice: number | null; outputPrice: number | null; isFree: boolean; provider?: string | null };
 type Settings = {
   enabled: boolean; model: string; prompt: string; providerName: string; providerEndpoint: string;
-  apiKeyConfigured: boolean; providerReady: boolean; readinessIssues?: string[]; updatedAt?: string;
+  apiKeyConfigured: boolean; providerReady: boolean; allowedModels?: string[]; readinessIssues?: string[]; updatedAt?: string;
 };
 type Usage = { id: number; isGuest: boolean; userId?: number; model: string; outcome: string; startedAt: string; durationMs?: number; inputTokens?: number | null; outputTokens?: number | null; reservedMicros?: number };
 type UsagePage = { items: Usage[]; nextBeforeId: number | null };
@@ -98,6 +98,8 @@ export function DiagnosticAiWorkspace() {
     settings.prompt !== savedSettings.prompt || settings.providerName !== savedSettings.providerName ||
     settings.providerEndpoint !== savedSettings.providerEndpoint || apiKey.length > 0 || clearApiKey
   );
+  const modelAllowed = (model: string) => !settings.allowedModels?.length ||
+    settings.allowedModels.some(allowed => allowed.toLowerCase() === model.toLowerCase());
   useAdminUnsavedChanges('diagnostic-ai', dirty, 'تنظیمات هوش مصنوعی عیب‌یابی');
 
   async function loadSettings() {
@@ -207,6 +209,10 @@ export function DiagnosticAiWorkspace() {
       setSettingsError('برای فعال‌کردن تحلیل، یک مدل از جدول انتخاب کنید.');
       return;
     }
+    if (settings.model && !modelAllowed(settings.model)) {
+      setSettingsError('مدل انتخاب‌شده در فهرست مجاز بک‌اند نیست. از مدل‌های مجاز انتخاب کنید.');
+      return;
+    }
     setSaving(true); setMessage(''); setSettingsError('');
     try {
       await api(endpoint + '/settings', { method: 'PUT', body: {
@@ -301,6 +307,8 @@ export function DiagnosticAiWorkspace() {
             </div>
             <div className={formStyles.modelBrowser}>
               <p>مدل انتخاب‌شده: <bdi>{settings.model || 'هنوز انتخاب نشده'}</bdi></p>
+              {!!settings.allowedModels?.length && <p role="note">فقط مدل‌های مجازشده در بک‌اند قابل انتخاب‌اند ({settings.allowedModels.length.toLocaleString('fa-IR')} مدل).</p>}
+              {settings.model && !modelAllowed(settings.model) && <p role="alert" className={formStyles.warning}>مدل ذخیره‌شده در فهرست مجاز فعلی بک‌اند نیست؛ برای فعال‌سازی یک مدل مجاز انتخاب کنید.</p>}
               {!modelsLoaded && !loadingModels && settings.providerEndpoint && <p role="status">{settings.apiKeyConfigured && sameSavedConnection
                 ? 'کلید این سرویس قبلاً ذخیره شده؛ برای استفاده از همان کلید، «بارگذاری مدل‌ها از سرویس‌دهنده» را بزنید.'
                 : 'برای نمایش مدل‌ها، کلید API این سرویس را وارد کنید و «بارگذاری مدل‌ها از سرویس‌دهنده» را بزنید.'}</p>}
@@ -314,15 +322,16 @@ export function DiagnosticAiWorkspace() {
                       <thead><tr><th>مدل</th><th>{settings.providerName === 'huggingface' ? 'هزینهٔ ورودی (دلار / ۱M توکن)' : 'قیمت ورودی (طبق API)'}</th><th>{settings.providerName === 'huggingface' ? 'هزینهٔ خروجی (دلار / ۱M توکن)' : 'قیمت خروجی (طبق API)'}</th><th>وضعیت قیمت</th></tr></thead>
                       <tbody>{pageModels.map(model => {
                         const selected = settings.model === model.id;
+                        const allowed = modelAllowed(model.id);
                         const select = () => setSettings(current => ({ ...current, model: model.id }));
                         return <tr key={model.id} className={selected ? formStyles.selectedModel : undefined}>
-                          <td><button type="button" className={formStyles.modelButton} aria-pressed={selected} onClick={event => {
+                          <td data-label="مدل"><button type="button" className={formStyles.modelButton} aria-pressed={selected} disabled={!allowed} title={allowed ? undefined : 'این مدل در فهرست مجاز بک‌اند نیست'} onClick={event => {
                             event.stopPropagation();
                             select();
                           }}><bdi>{model.id}</bdi>{selected && <span>انتخاب‌شده</span>}</button></td>
-                          <td>{model.inputPrice === null ? '—' : money.format(model.inputPrice)}</td>
-                          <td>{model.outputPrice === null ? '—' : money.format(model.outputPrice)}</td>
-                          <td>{model.isFree ? 'رایگان طبق API' : model.inputPrice === null && model.outputPrice === null ? 'اعلام نشده' : 'هزینه‌دار'}</td>
+                          <td data-label="هزینهٔ ورودی">{model.inputPrice === null ? '—' : money.format(model.inputPrice)}</td>
+                          <td data-label="هزینهٔ خروجی">{model.outputPrice === null ? '—' : money.format(model.outputPrice)}</td>
+                          <td data-label="وضعیت قیمت">{!allowed ? 'غیرمجاز در بک‌اند' : model.isFree ? 'رایگان طبق API' : model.inputPrice === null && model.outputPrice === null ? 'اعلام نشده' : 'هزینه‌دار'}</td>
                         </tr>;
                       })}</tbody>
                     </table>

@@ -94,6 +94,7 @@
   font-size: .8rem;
 }
 .modelPagination { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem; }
+.modelButton:disabled { color: #9299a6; cursor: not-allowed; }
 .usageSummary,.limitsPanel { display:grid; gap:1rem; margin:1rem 0; padding:clamp(1rem,2.5vw,1.5rem); border:1px solid #dce4ef; border-radius:16px; background:#fff; }
 .summaryHeading { display:flex; align-items:center; justify-content:space-between; gap:1rem; }
 .summaryHeading h2 { margin:0; font-size:1.15rem; }
@@ -114,4 +115,20 @@
 .limitsActions { display:flex; grid-column:1/-1; align-items:center; justify-content:space-between; gap:1rem; padding-top:.75rem; border-top:1px solid #e3e8f1; }
 .limitsActions p { max-width:48rem; margin:0; color:#625974; font-size:.86rem; line-height:1.8; }
 @media(max-width:950px) { .summaryGrid { grid-template-columns:repeat(2,minmax(0,1fr)); } .limitsGrid { grid-template-columns:repeat(2,minmax(0,1fr)); } }
-@media(max-width:620px) { .summaryHeading { align-items:stretch; flex-direction:column; } .summaryGrid,.limitsGrid { grid-template-columns:1fr; } .limitsActions { align-items:stretch; flex-direction:column; } }
+@media(max-width:620px) {
+  .summaryHeading { align-items:stretch; flex-direction:column; }
+  .summaryGrid,.limitsGrid { grid-template-columns:1fr; }
+  .limitsActions { align-items:stretch; flex-direction:column; }
+  .modelBrowser .scroll { overflow:visible; }
+  .modelBrowser table,.modelBrowser tbody { display:block; width:100%; }
+  .modelBrowser thead { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0,0,0,0); white-space:nowrap; }
+  .modelBrowser tbody { display:grid; gap:.65rem; }
+  .modelBrowser tbody tr { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.45rem .75rem; padding:.8rem; border:1px solid #e1e7f1; border-radius:12px; background:#fff; }
+  .modelBrowser tbody tr.selectedModel { border-color:#b8c9ee; background:#f2f6ff; }
+  .modelBrowser tbody td { display:grid; align-content:start; gap:.2rem; min-width:0; padding:0; border:0; font-size:.84rem; }
+  .modelBrowser tbody td::before { content:attr(data-label); color:#625974; font-size:.72rem; font-weight:600; }
+  .modelBrowser tbody td:first-child { grid-column:1/-1; }
+  .modelBrowser .modelButton { justify-self:start; padding:.2rem 0; font-size:.9rem; }
+  .modelPagination { justify-content:space-between; gap:.5rem; }
+  .modelPagination span { order:3; width:100%; text-align:center; }
+}
