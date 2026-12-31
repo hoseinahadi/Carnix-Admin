@@ -13,8 +13,13 @@ import styles from './Dashboard.module.css';
 type Json = Record<string, unknown> | unknown[] | null;
 type OperationsOverview = { orders: any[]; tickets: any[]; carriers: any[]; openTicketCount: number | null };
 
-const localDateParam = (date = new Date()) =>
-  `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+const tehranDateParts = new Intl.DateTimeFormat('en-CA', {
+  timeZone: 'Asia/Tehran', year: 'numeric', month: '2-digit', day: '2-digit',
+});
+const localDateParam = (date = new Date()) => {
+  const parts = Object.fromEntries(tehranDateParts.formatToParts(date).map(part => [part.type, part.value]));
+  return `${parts.year}-${parts.month}-${parts.day}`;
+};
 
 function settleWithin<T>(request: Promise<T>, timeoutMs = 12000): Promise<T> {
   return new Promise<T>((resolve, reject) => {
@@ -45,7 +50,7 @@ const customerLabel = (record: unknown) => {
 const date = (value: unknown) => {
   if (!value) return '—';
   const parsed = new Date(String(value));
-  return Number.isNaN(parsed.getTime()) ? '—' : parsed.toLocaleString('fa-IR', { dateStyle: 'short', timeStyle: 'short' });
+  return Number.isNaN(parsed.getTime()) ? '—' : parsed.toLocaleString('fa-IR', { dateStyle: 'short', timeStyle: 'short', timeZone: 'Asia/Tehran' });
 };
 
 const dashboardDate = new Intl.DateTimeFormat('fa-IR', { dateStyle: 'full', timeZone: 'Asia/Tehran' });
@@ -149,7 +154,7 @@ export function Dashboard() {
     } finally {
       if (sequence === loadSequence.current) {
         setLoading(false);
-        setUpdatedAt(new Date().toLocaleTimeString('fa-IR', { hour: '2-digit', minute: '2-digit' }));
+        setUpdatedAt(new Date().toLocaleTimeString('fa-IR', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Tehran' }));
       }
     }
   }, []);
