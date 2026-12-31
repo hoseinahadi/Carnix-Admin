@@ -1876,6 +1876,8 @@ function format(value: any, render?: string, imageAlt = "تصویر رکورد")
     return Number.isFinite(Number(value))
       ? Number(value).toLocaleString("fa-IR")
       : "—";
+  if (render === "count")
+    return `${Number(value).toLocaleString("fa-IR")} مدل`;
   if (render === "date") {
     const date = new Date(value);
     return Number.isNaN(+date) ? String(value) : date.toLocaleString("fa-IR");
@@ -1908,6 +1910,9 @@ function ResourceDetailsPanel({
 }) {
   const fields = [
     ...config.columns,
+    ...(config.key === "vehiclesModels"
+      ? [{ key: "compatibleProductCount", label: "قطعات سازگار" }]
+      : []),
     ...config.fields
       .filter(
         (field) => !config.columns.some((column) => column.key === field.key),
