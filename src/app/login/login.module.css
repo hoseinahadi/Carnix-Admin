@@ -76,6 +76,20 @@
   gap: 12px;
 }
 
+.phoneField {
+  display: grid;
+  gap: 9px;
+  color: #172944;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.phoneField .fieldHeading > label {
+  display: block;
+  color: inherit;
+  font: inherit;
+}
+
 .fieldHeading > span { color: inherit; }
 
 .inlineAction {

@@ -2043,7 +2043,9 @@ function ResourceDetailsPanel({
   config: ResourceConfig;
 }) {
   const fields = [
-    ...config.columns,
+    ...config.columns.filter(
+      (column) => !(config.key === "vehiclesModels" && column.key === "name"),
+    ),
     ...(config.key === "vehiclesModels"
       ? [{ key: "compatibleProductCount", label: "قطعات سازگار" }]
       : []),
@@ -2066,6 +2068,16 @@ function ResourceDetailsPanel({
   ];
   return (
     <div className="resource-details">
+      {config.key === "vehiclesModels" && (
+        <div className="resource-vehicle-model-detail-image">
+          <AdminImage
+            loading="eager"
+            src={resolveImageUrl(norm(record, "imageUrl"))}
+            alt={`تصویر ${String(norm(record, "name") ?? "مدل خودرو")}`}
+            fallbackLabel="تصویر خودرو ثبت نشده"
+          />
+        </div>
+      )}
       <section className="resource-details-intro">
         <Box size={26} />
         <div>
@@ -3542,8 +3554,11 @@ export function ResourceManager({ config, onAssignBrand, scopeProductId }: {
         const formData = new FormData();
         formData.append("file", files[catalogImageKey]!);
         formData.append("purpose", "catalog");
-        const uploaded = await api<{ imageUrl: string }>("api/admin/catalog-settings/image", { method: "POST", formData });
-        body[catalogImageKey] = uploaded.imageUrl;
+        const uploaded = unwrapData(await api<{ imageUrl: string }>("api/admin/catalog-settings/image", { method: "POST", formData }));
+        const imageUrl = norm(uploaded, "imageUrl");
+        if (typeof imageUrl !== "string" || !imageUrl.trim())
+          throw new Error("بارگذاری تصویر انجام شد اما آدرس تصویر از سرور دریافت نشد.");
+        body[catalogImageKey] = imageUrl;
       }
       if (editing) body[config.idKey] = Number(idOf(editing));
       const response = await api(path, { method: endpoint.method, body });

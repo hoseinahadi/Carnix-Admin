@@ -332,8 +332,10 @@ function Trend({ data }: { data: Json }) {
   const values = points.map(point => point.value);
   const width = 720;
   const height = 170;
-  const max = Math.max(1, ...values);
-  const min = Math.min(0, ...values);
+  const valuesAreFlat = values.length > 0 && values.every(value => value === values[0]);
+  const flatRange = Math.max(Math.abs(values[0] ?? 0) * 0.1, 1);
+  const max = valuesAreFlat ? (values[0] ?? 0) + flatRange : Math.max(1, ...values);
+  const min = valuesAreFlat ? (values[0] ?? 0) - flatRange : Math.min(0, ...values);
   const coords = values.map((value, index) => [
     points.length === 1 ? width / 2 : 4 + index / (points.length - 1) * (width - 8),
     6 + (max - value) / (max - min) * (height - 12),

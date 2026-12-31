@@ -160,15 +160,15 @@ export default function Login() {
 
           {step === 'recovery' && <>
             <h1>بازیابی رمز عبور</h1>
-            <label>
-              <span className={styles.fieldHeading}>
-                <span>شماره موبایل</span>
+            <div className={styles.phoneField}>
+              <div className={styles.fieldHeading}>
+                <label htmlFor="recovery-phone">شماره موبایل</label>
                 <button className={styles.inlineAction} type="button" disabled={busy || !/^09\d{9}$/.test(phoneNumber.trim()) || otpSent} onClick={requestOtp}>
                   {busy ? 'در حال ارسال…' : otpSent ? 'کد ارسال شد' : 'ارسال کد پیامک'}
                 </button>
-              </span>
-              <input type="text" inputMode="tel" autoComplete="tel" dir="ltr" maxLength={11} value={phoneNumber} onChange={event => { setOtpSent(false); setCode(''); setPhoneNumber(toEnglishDigits(event.target.value).replace(/\D/g, '').slice(0, 11)); }} placeholder="۰۹۱۲••••۳۴۲۱" required />
-            </label>
+              </div>
+              <input id="recovery-phone" type="text" inputMode="tel" autoComplete="tel" dir="ltr" maxLength={11} value={phoneNumber} onChange={event => { setOtpSent(false); setCode(''); setPhoneNumber(toEnglishDigits(event.target.value).replace(/\D/g, '').slice(0, 11)); }} placeholder="۰۹۱۲••••۳۴۲۱" required />
+            </div>
             <label>
               <span>کد پیامک</span>
               <input type="text" inputMode="numeric" autoComplete="one-time-code" dir="ltr" maxLength={6} value={code} onChange={event => { setCode(toEnglishDigits(event.target.value).replace(/\D/g, '').slice(0, 6)); setError(''); }} required />

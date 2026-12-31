@@ -1,4 +1,4 @@
-.workspace { display: grid; gap: 1.25rem; }
+.workspace { display: grid; grid-template-columns: minmax(0, 1fr); width: 100%; min-width: 0; gap: 1.25rem; }
 .hero, .panel { padding: clamp(1rem, 3vw, 2rem); border: 1px solid #e2e6ef; border-radius: 1.25rem; background: #fff; color: #202738; }
 .hero { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 1rem; background: linear-gradient(120deg, #f2f6ff, #f5f8ff); }
 .hero h1 { margin: 0 0 .45rem; font-size: clamp(1.35rem, 3vw, 2rem); }

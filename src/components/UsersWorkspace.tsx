@@ -83,6 +83,14 @@ export function UsersWorkspace() {
     setShowConfirmPassword(false);
     setPasswordError('');
   };
+  const startPasswordChange = (user: UserRow) => {
+    setNewPassword('');
+    setConfirmPassword('');
+    setShowNewPassword(false);
+    setShowConfirmPassword(false);
+    setPasswordError('');
+    setPasswordUser(user);
+  };
   const passwordDialogRef = useDialogFocus(Boolean(passwordUser), () => { if (!passwordSaving) closePasswordDialog(); });
   const detailDialogRef = useDialogFocus(Boolean(detailUser), () => setDetailUser(null));
   const catalogDialogRef = useDialogFocus(Boolean(catalogDialog), () => setCatalogDialog(null));
@@ -245,6 +253,14 @@ export function UsersWorkspace() {
   };
 
   const statusText = (user: UserRow) => user.isActive ? 'فعال' : 'غیرفعال';
+  const roleLabel = (user: UserRow) => {
+    const role = roles.find(item => item.roleId === user.roleIds?.[0] || normalized(item.roleName) === normalized(user.roleName));
+    if (role?.displayName?.trim()) return role.displayName.trim();
+    const technicalName = normalized(role?.roleName ?? user.roleName).replace(/[\s_-]+/g, '');
+    if (['admin', 'administrator', 'superadmin', 'systemadmin'].includes(technicalName)) return 'مدیر سیستم';
+    if (['user', 'customer', 'normaluser'].includes(technicalName)) return 'کاربر عادی';
+    return role?.roleName || user.roleName || 'بدون نقش';
+  };
   const createRole = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (roleSaving) return;
@@ -272,16 +288,21 @@ export function UsersWorkspace() {
   };
 
   return <main className={styles.page}>
+    <div className={styles.heading}>
+      <div><span className={styles.eyebrow}>کاربران و دسترسی</span><h1>حساب‌های کاربری</h1><p>حساب‌های مدیران و کاربران پنل را جست‌وجو و مدیریت کنید.</p></div>
+      <button className={styles.addButton} type="button" onClick={startCreate}><Plus size={16}/>کاربر جدید</button>
+    </div>
     {error && <div className={styles.error} role="alert"><span>{error}</span><button type="button" onClick={() => void load()}><RefreshCw size={15} /> تلاش دوباره</button></div>}
     <section className={styles.panel} aria-label="فهرست حساب‌های کاربری">
       <div className={styles.tabs} role="tablist" aria-label="فیلتر حساب‌ها">
-        {tabs.map(item => <button key={item.key} type="button" role="tab" aria-selected={tab === item.key} className={tab === item.key ? styles.selectedTab : ''} onClick={() => setTab(item.key)}>
+        {tabs.map(item => <button key={item.key} type="button" role="tab" aria-label={`${item.label}، ${counts[item.key].toLocaleString('fa-IR')} حساب`} aria-selected={tab === item.key} className={tab === item.key ? styles.selectedTab : ''} onClick={() => setTab(item.key)}>
           {item.label}<span>{counts[item.key].toLocaleString('fa-IR')}</span>
         </button>)}
       </div>
       <div className={styles.toolbar}>
         <label className={styles.search}><Search size={17} aria-hidden="true" /><input ref={userSearchRef} value={query} onChange={event => setQuery(event.target.value)} placeholder="نام، نام کاربری یا موبایل را جست‌وجو کنید" aria-label="جست‌وجوی حساب کاربری" />{query ? <button type="button" aria-label="پاک‌کردن جست‌وجو" onClick={() => setQuery('')}><X size={15} /></button> : <kbd aria-hidden="true">/</kbd>}</label>
-        <div className={styles.listActions}><button type="button" className={`${styles.toolButton} ${roleFilter ? styles.toolActive : ''}`} onClick={() => setCatalogDialog('filter')} aria-label="فیلتر کاربران" title="فیلترها"><SlidersHorizontal size={17}/></button><button type="button" className={styles.toolButton} onClick={() => setCatalogDialog('sort')} aria-label="مرتب‌سازی کاربران" title="مرتب‌سازی"><ArrowDownUp size={17}/></button><button className={styles.addButton} type="button" onClick={startCreate}><Plus size={16}/>کاربر جدید</button></div>
+        <button type="button" className={styles.refresh} onClick={() => void load()} disabled={loading}><RefreshCw size={15} className={loading ? styles.spinning : undefined}/>به‌روزرسانی</button>
+        <div className={styles.listActions}><button type="button" className={`${styles.toolButton} ${roleFilter ? styles.toolActive : ''}`} onClick={() => setCatalogDialog('filter')} aria-label="فیلتر کاربران" title="فیلترها"><SlidersHorizontal size={17}/></button><button type="button" className={styles.toolButton} onClick={() => setCatalogDialog('sort')} aria-label="مرتب‌سازی کاربران" title="مرتب‌سازی"><ArrowDownUp size={17}/></button></div>
       </div>
       {loading ? <div className={styles.loading} role="status"><LoaderCircle size={19} className={styles.spinning} /> در حال دریافت حساب‌ها…</div>
         : visible.length ? <>
@@ -292,9 +313,9 @@ export function UsersWorkspace() {
                 <td data-label="کاربر"><div className={styles.identity}><span className={styles.avatar}><UserRound size={17} /></span><span><strong>{fullName(user)}</strong><small dir="ltr">{user.userName}</small></span></div></td>
                 <td data-label="شناسه">{user.userId.toLocaleString('fa-IR')}</td>
                 <td data-label="موبایل" dir="ltr">{user.phoneNumber || '—'}</td>
-                <td data-label="نقش"><span className={styles.role}><ShieldCheck size={14} />{user.roleName || 'بدون نقش'}</span></td>
+                <td data-label="نقش"><span className={styles.role}><ShieldCheck size={14} />{roleLabel(user)}</span></td>
                 <td data-label="وضعیت"><button type="button" className={`${styles.status} ${user.isActive ? styles.active : styles.inactive}`} onClick={() => void toggleActive(user)} aria-label={`${statusText(user)}؛ تغییر وضعیت ${fullName(user)}`}><span />{statusText(user)}</button></td>
-                <td data-label="عملیات"><div className={styles.actions}><button type="button" onClick={() => setDetailUser(user)} aria-label={`جزئیات ${fullName(user)}`} title="جزئیات"><Eye size={15}/></button><button type="button" onClick={() => startEdit(user)} aria-label={`ویرایش ${fullName(user)}`} title="ویرایش"><Pencil size={15}/></button><button type="button" className={styles.delete} onClick={() => void remove(user)} aria-label={`حذف ${fullName(user)}`} title="حذف"><Trash2 size={15}/></button></div></td>
+                <td data-label="عملیات"><div className={styles.actions}><button type="button" onClick={() => setDetailUser(user)} aria-label={`جزئیات ${fullName(user)}`} title="جزئیات"><Eye size={15}/></button><button type="button" onClick={() => startEdit(user)} aria-label={`ویرایش ${fullName(user)}`} title="ویرایش"><Pencil size={15}/></button><button type="button" onClick={() => startPasswordChange(user)} aria-label={`تغییر رمز ${fullName(user)}`} title="تغییر رمز"><KeyRound size={15}/></button><button type="button" className={styles.delete} onClick={() => void remove(user)} aria-label={`حذف ${fullName(user)}`} title="حذف"><Trash2 size={15}/></button></div></td>
               </tr>)}</tbody>
             </table>
           </div>
@@ -347,8 +368,8 @@ export function UsersWorkspace() {
     {detailUser && <div className={styles.overlay} role="presentation" onMouseDown={event => { if (event.target === event.currentTarget) setDetailUser(null); }}>
       <section ref={detailDialogRef} tabIndex={-1} className={styles.detailDialog} role="dialog" aria-modal="true" aria-labelledby="users-detail-title">
         <header><div><span className={styles.dialogIcon}><UserRound size={19}/></span><div><h2 id="users-detail-title">جزئیات حساب کاربری</h2><p>{fullName(detailUser)}</p></div></div><button type="button" onClick={() => setDetailUser(null)} aria-label="بستن"><X size={19}/></button></header>
-        <dl className={styles.detailGrid}><div><dt>شناسه</dt><dd>{detailUser.userId.toLocaleString('fa-IR')}</dd></div><div><dt>نام کاربری</dt><dd dir="ltr">{detailUser.userName || '—'}</dd></div><div><dt>نام و نام خانوادگی</dt><dd>{fullName(detailUser)}</dd></div><div><dt>موبایل</dt><dd dir="ltr">{detailUser.phoneNumber || '—'}</dd></div><div><dt>ایمیل</dt><dd dir="ltr">{detailUser.email || '—'}</dd></div><div><dt>نقش</dt><dd>{detailUser.roleName || 'بدون نقش'}</dd></div><div><dt>وضعیت</dt><dd>{statusText(detailUser)}</dd></div><div><dt>آخرین ورود</dt><dd>{detailUser.lastLoginAt ? formatTehranDateTime(detailUser.lastLoginAt) : 'ثبت نشده'}</dd></div></dl>
-        <footer><button type="button" className={styles.cancel} onClick={() => setDetailUser(null)}>بستن</button><button type="button" className={styles.cancel} onClick={() => { setPasswordUser(detailUser); setDetailUser(null); }}><KeyRound size={15}/>تغییر رمز</button><button type="button" className={styles.submit} onClick={() => { setDetailUser(null); startEdit(detailUser); }}><Pencil size={15}/>ویرایش حساب</button></footer>
+        <dl className={styles.detailGrid}><div><dt>شناسه</dt><dd>{detailUser.userId.toLocaleString('fa-IR')}</dd></div><div><dt>نام کاربری</dt><dd dir="ltr">{detailUser.userName || '—'}</dd></div><div><dt>نام و نام خانوادگی</dt><dd>{fullName(detailUser)}</dd></div><div><dt>موبایل</dt><dd dir="ltr">{detailUser.phoneNumber || '—'}</dd></div><div><dt>ایمیل</dt><dd dir="ltr">{detailUser.email || '—'}</dd></div><div><dt>نقش</dt><dd>{roleLabel(detailUser)}</dd></div><div><dt>وضعیت</dt><dd>{statusText(detailUser)}</dd></div><div><dt>آخرین ورود</dt><dd>{detailUser.lastLoginAt ? formatTehranDateTime(detailUser.lastLoginAt) : 'ثبت نشده'}</dd></div></dl>
+        <footer><button type="button" className={styles.cancel} onClick={() => setDetailUser(null)}>بستن</button><button type="button" className={styles.cancel} onClick={() => { startPasswordChange(detailUser); setDetailUser(null); }}><KeyRound size={15}/>تغییر رمز</button><button type="button" className={styles.submit} onClick={() => { setDetailUser(null); startEdit(detailUser); }}><Pencil size={15}/>ویرایش حساب</button></footer>
       </section>
     </div>}
     {catalogDialog && <div className={styles.overlay} role="presentation" onMouseDown={event => { if (event.target === event.currentTarget) setCatalogDialog(null); }}>

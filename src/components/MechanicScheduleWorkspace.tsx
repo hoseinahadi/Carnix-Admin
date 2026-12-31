@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
-import { api, unwrapList } from '@/lib/api';
+import { api, unwrapData, unwrapList } from '@/lib/api';
 import { tehranDateKey } from '@/lib/tehran-date';
 import { AdminImage } from './AdminImage';
 import styles from './MechanicScheduleWorkspace.module.css';
@@ -105,9 +105,10 @@ export function MechanicScheduleWorkspace({ view }: { view: View }) {
     setLoading(true);
     setError('');
     try {
-      const result = await api<{ items?: Booking[]; hasMore?: boolean }>('api/admin/mechanic-bookings', {
+      const response = await api<{ data?: { items?: Booking[]; hasMore?: boolean }; items?: Booking[]; hasMore?: boolean }>('api/admin/mechanic-bookings', {
         query: { from: fromDate, to: toDate }, signal,
       });
+      const result = unwrapData(response) as { items?: Booking[]; hasMore?: boolean };
       setItems(Array.isArray(result?.items) ? result.items : []);
       if (result?.hasMore) setError('بیش از ۵۰۰ نوبت در این بازه وجود دارد؛ بازه را کوچک‌تر کنید یا جست‌وجو کنید.');
     } catch (cause) {

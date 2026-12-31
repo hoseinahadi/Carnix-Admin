@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { api, API_BASE, unwrapList } from '@/lib/api';
+import { api, API_BASE, unwrapData, unwrapList } from '@/lib/api';
 import { useToast } from './Toast';
 import { useConfirm } from './ConfirmProvider';
 import { useAdminUnsavedChanges } from './AdminUnsavedChanges';
@@ -70,7 +70,7 @@ export function ArticleContentManager() {
     setOptionsLoading(true);
     setOptionsError('');
     try {
-      const result: any = await api('api/ContentManager/editor-options');
+      const result: any = unwrapData(await api('api/ContentManager/editor-options'));
       setTypes(Array.isArray(result.types) ? result.types : []);
       setTemplates(Array.isArray(result.templates) ? result.templates : []);
     } catch { setOptionsError('دریافت نوع محتوا و قالب ناموفق بود.'); }
@@ -82,7 +82,7 @@ export function ArticleContentManager() {
     setCategoriesLoading(true);
     setCategoryError('');
     try {
-      const result: any = await api('api/ContentManager/article-categories');
+      const result: any = unwrapData(await api('api/ContentManager/article-categories'));
       setArticleCategories(Array.isArray(result.categories) ? result.categories : []);
     } catch { setCategoryError('پیشنهاد دسته‌ها دریافت نشد. همچنان می‌توانید نام دسته را بنویسید.'); }
     finally { categoriesRequestInFlight.current = false; setCategoriesLoading(false); }
@@ -246,9 +246,11 @@ export function ArticleContentManager() {
             const formData = new FormData();
             formData.append('file', coverFile);
             formData.append('purpose', 'articles');
-            const uploaded = await api<{ imageUrl: string }>('api/ContentManager/article-cover', { method: 'POST', formData });
-            finalCoverUrl = uploaded.imageUrl;
-            setPendingCoverUpload({ file: coverFile, url: uploaded.imageUrl });
+            const uploaded = unwrapData(await api<{ imageUrl: string }>('api/ContentManager/article-cover', { method: 'POST', formData })) as { imageUrl?: unknown } | null;
+            const imageUrl = typeof uploaded?.imageUrl === 'string' ? uploaded.imageUrl.trim() : '';
+            if (!imageUrl) throw new Error('بارگذاری تصویر انجام شد، اما آدرس تصویر از سرور دریافت نشد. دوباره تلاش کنید.');
+            finalCoverUrl = imageUrl;
+            setPendingCoverUpload({ file: coverFile, url: imageUrl });
           } finally { setUploadingCover(false); }
         }
       }
@@ -301,7 +303,7 @@ export function ArticleContentManager() {
   const selectedTemplate = templates.find((template) => String(template.id) === form.contentTemplateId);
   const tabTitle = useMemo(() => editingId ? 'ویرایش مقاله' : 'مقاله جدید', [editingId]);
   return <>
-    <div className="page-head"><div><div className="eyebrow">محتوا</div><h1>مقالات مجله</h1><p>مقاله‌ها را ایجاد، ویرایش و منتشر کنید.</p></div><button className="primary" onClick={startCreate}>＋ مقاله جدید</button></div>
+    <h1 className="admin-visually-hidden">مقالات مجله</h1>
     <nav className="content-editor-tabs" aria-label="بخش‌های مقالات">
       <button type="button" aria-pressed={!showGuide} className={!showGuide ? 'active' : ''} onClick={() => setShowGuide(false)}>فهرست مقالات</button>
       <button type="button" aria-pressed={showGuide} className={showGuide ? 'active' : ''} onClick={() => setShowGuide(true)}>راهنمای ساخت و انتشار</button>

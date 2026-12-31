@@ -14,6 +14,7 @@ import {ConfirmProvider} from '@/components/ConfirmProvider';
 export const metadata: Metadata = {
   title: 'Carnix Admin',
   description: 'پنل مدیریت یکپارچه Carnix',
+  icons: { icon: '/carnix-login-mark.png' },
   robots: { index: false, follow: false, noarchive: true },
 };
 export default function RootLayout({children}:{children:React.ReactNode}){return <html lang="fa" dir="rtl"><body><ToastProvider><ConfirmProvider><AuthProvider>{children}</AuthProvider></ConfirmProvider></ToastProvider></body></html>}
