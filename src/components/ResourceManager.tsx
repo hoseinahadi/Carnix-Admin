@@ -4530,6 +4530,16 @@ export function ResourceManager({ config, onAssignBrand, scopeProductId }: {
                                 </button>
                               )}
                             </div>
+                          ) : column.render === "vehicle-model" ? (
+                            <div className="vehicle-model-identity">
+                              <AdminImage
+                                className="thumb"
+                                src={resolveImageUrl(norm(row, "imageUrl"))}
+                                alt={String(norm(row, "name") ?? "تصویر مدل خودرو")}
+                                fallbackLabel="تصویر خودرو ثبت نشده"
+                              />
+                              <span><b>{String(norm(row, "name") ?? "—")}</b><small>شناسه {Number(norm(row, "vehicleModelId") ?? 0).toLocaleString("fa-IR")}</small></span>
+                            </div>
                           ) : column.render === "vehicle-make" ? (
                             vehicleMakeOptions.find(
                               (option) => Number(option.value) === Number(norm(row, column.key)),
@@ -4575,6 +4585,17 @@ export function ResourceManager({ config, onAssignBrand, scopeProductId }: {
                         data-label="عملیات"
                         onClick={(event) => event.stopPropagation()}
                       >
+                        {isVehicleCatalog ? <>
+                          <button type="button" aria-label={`مشاهده ${String(norm(row, "name") ?? editorSingular)}`} title="مشاهده" onClick={() => void openDetails(row)}><Eye size={16}/></button>
+                          {config.update && <button type="button" aria-label={`ویرایش ${String(norm(row, "name") ?? editorSingular)}`} title="ویرایش" onClick={() => void openEdit(row)}><Pencil size={16}/></button>}
+                          {config.delete && <button type="button" className="danger-link" aria-label={`حذف ${String(norm(row, "name") ?? editorSingular)}`} title="حذف" onClick={() => void remove(row)}><Trash2 size={16}/></button>}
+                        </> : <>
+                        <button
+                          type="button"
+                          onClick={() => void openDetails(row)}
+                        >
+                          جزئیات
+                        </button>
                         {!config.readOnly && config.update && (
                           <button
                             type="button"
@@ -4592,12 +4613,7 @@ export function ResourceManager({ config, onAssignBrand, scopeProductId }: {
                             حذف
                           </button>
                         )}
-                        <button
-                          type="button"
-                          onClick={() => void openDetails(row)}
-                        >
-                          جزئیات
-                        </button>
+                        </>}
                       </td>
                     </tr>
                   );
