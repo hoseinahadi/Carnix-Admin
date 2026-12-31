@@ -1349,10 +1349,10 @@ function UserAccountsTable({
         <thead>
           <tr>
             <th>کاربر</th>
-            <th>اطلاعات تماس</th>
+            <th>شناسه</th>
+            <th>موبایل</th>
             <th>نقش</th>
             <th>وضعیت</th>
-            <th>آخرین ورود</th>
             <th>عملیات</th>
           </tr>
         </thead>
@@ -1370,22 +1370,17 @@ function UserAccountsTable({
                         "نام ثبت نشده"}
                     </b>
                     <small>
-                      {row.userName} · #{row.userId}
+                      {row.userName || "نام کاربری ثبت نشده"}
                     </small>
                   </div>
                 </div>
               </td>
-              <td>
-                <div className="account-contact">
-                  <span dir="ltr">{row.phoneNumber || "شماره ثبت نشده"}</span>
-                  <small dir="ltr">{row.email || "ایمیل ثبت نشده"}</small>
-                </div>
-              </td>
+              <td>{Number(row.userId).toLocaleString("fa-IR")}</td>
+              <td><span dir="ltr">{row.phoneNumber || "شماره ثبت نشده"}</span></td>
               <td>
                 <span className="badge info">{row.roleName || "بدون نقش"}</span>
               </td>
               <td>{format(row.isActive, "boolean")}</td>
-              <td>{format(row.lastLoginAt, "date")}</td>
               <td>
                 <div className="catalog-actions">
                   <button
