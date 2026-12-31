@@ -54,6 +54,12 @@ export function OrdersManager(){
  const load=async(targetPage=page,filterOverride?:{status?:string;search?:string;sort?:typeof sort;shipment?:typeof shipmentFilter})=>{lastRequestedPage.current=targetPage;const request=++listRequest.current;setLoading(true);setListError('');const selectedSort=filterOverride?.sort??sort;const [sortBy,sortDirection]=selectedSort.split('-');const selectedShipment=filterOverride?.shipment??shipmentFilter;try{const response=await api('api/admin/orders',{query:{page:targetPage,pageSize,statusGroup:filterOverride?.status??status,search:filterOverride?.search??appliedSearch.current,sortBy,sortDirection,hasShipment:selectedShipment==='all'?undefined:selectedShipment==='yes'}});if(request!==listRequest.current)return;const paged=get(response,'mainResults')??unwrapData(response);setRows(unwrapList(response));setTotalCount(Number(get(paged,'totalCount')||0));setPage(targetPage)}catch(e:any){if(request===listRequest.current)setListError(e?.message||'دریافت سفارش‌ها انجام نشد.')}finally{if(request===listRequest.current)setLoading(false)}};
  const loadReferences=async()=>{const [statusResult,overviewResult]=await Promise.allSettled([api('api/OrderStatus'),api('api/admin/operations/overview',{query:{orderCount:1,ticketCount:1}})]);if(statusResult.status==='fulfilled')setStatuses(unwrapList(statusResult.value));else show('دریافت وضعیت‌های سفارش انجام نشد.','error');if(overviewResult.status==='fulfilled'){const result=get(unwrapData(overviewResult.value),'carriers');setCarriers(Array.isArray(result)?result:[])}else show('فهرست پیک‌ها دریافت نشد؛ مدیریت سایر بخش‌های سفارش همچنان فعال است.','error')};
  useEffect(()=>{void load(1);void loadReferences();return()=>{listRequest.current++;detailRequest.current++;}},[]);
+ useEffect(()=>{
+   const nextSearch=search.trim();
+   if(nextSearch===appliedSearch.current)return;
+   const timer=setTimeout(()=>{appliedSearch.current=nextSearch;void load(1,{search:nextSearch})},350);
+   return()=>clearTimeout(timer);
+ },[search,status,sort,shipmentFilter]);
  const detail=async(id:any)=>{const request=++detailRequest.current;try{const order=unwrapData(await api(`api/admin/orders/${id}`));if(request!==detailRequest.current)return;setTracking([]);setTrackingState('loading');setSelected(order);const currentStatus=get(order,'orderStatusId')??get(order,'statusId')??statuses.find(s=>String(get(s,'code')??get(s,'title')??'').toLowerCase()===String(get(order,'status')??'').toLowerCase())?.orderStatusId;const shipment=get(order,'shipment')??get(order,'shipments')?.[0];const nextStatusId=currentStatus?String(currentStatus):'';const nextCarrierId=String(get(shipment,'shippingCarrierId')??0);draftBaseline.current={statusId:nextStatusId,carrierId:nextCarrierId};setStatusId(nextStatusId);setCarrierId(nextCarrierId);setReason('');}catch(e:any){if(request===detailRequest.current)show(e.message,'error')}};
  useEffect(()=>{const requestedOrderId=Number(new URLSearchParams(window.location.search).get('orderId'));if(Number.isInteger(requestedOrderId)&&requestedOrderId>0)void detail(requestedOrderId)},[]);
  const change=async()=>{if(!selected||!statusId||busy)return;setBusy(true);try{await api(`api/admin/orders/${get(selected,'orderId')}/status`,{method:'PATCH',body:{statusId:+statusId,carrierId:+carrierId||0}});show('وضعیت سفارش تغییر کرد.');await load(page);await detail(get(selected,'orderId'))}catch(e:any){show(e.message,'error')}finally{setBusy(false)}};
@@ -92,7 +98,6 @@ export function OrdersManager(){
      }}>
        <label><Search size={17} aria-hidden="true" /><input type="search" value={search} onChange={event => setSearch(event.target.value)}
          placeholder="شماره سفارش، نام یا تلفن" aria-label="شماره سفارش، نام یا تلفن" /></label>
-       <button className="ghost" type="submit">جست‌وجو</button>
        {(search || appliedSearch.current) && <button className="ghost" type="button" onClick={() => {
          setSearch(''); appliedSearch.current = ''; void load(1);
        }}>پاک‌کردن</button>}
