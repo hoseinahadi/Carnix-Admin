@@ -62,9 +62,7 @@ export function MechanicScheduleWorkspace({ view }: { view: View }) {
   const [query, setQuery] = useState('');
   const [selected, setSelected] = useState<Booking | null>(null);
   const [loading, setLoading] = useState(true);
-  const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const [notice, setNotice] = useState('');
 
   const todayKey = dateKey(new Date());
   const weekStart = useMemo(() => saturdayOf(anchor), [anchor]);
@@ -93,18 +91,6 @@ export function MechanicScheduleWorkspace({ view }: { view: View }) {
     const timer = window.setTimeout(() => void load(controller.signal), query ? 250 : 0);
     return () => { window.clearTimeout(timer); controller.abort(); };
   }, [load, view]);
-
-  const changeStatus = async (booking: Booking, status: string) => {
-    setBusy(true); setNotice('');
-    try {
-      await api(`api/admin/mechanic-bookings/${booking.mechanicBookingId}/status`, { method: 'PATCH', body: { status } });
-      setNotice('وضعیت نوبت ذخیره شد.');
-      setSelected(current => current?.mechanicBookingId === booking.mechanicBookingId ? { ...current, status } : current);
-      setItems(current => current.map(item => item.mechanicBookingId === booking.mechanicBookingId ? { ...item, status } : item));
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'ذخیرهٔ وضعیت نوبت ناموفق بود.');
-    } finally { setBusy(false); }
-  };
 
   const grouped = useMemo(() => {
     const map = new Map<string, Booking[]>();
@@ -140,7 +126,6 @@ export function MechanicScheduleWorkspace({ view }: { view: View }) {
         </div>}
       </div>
       <label className={styles.search}><span aria-hidden="true">⌕</span><input value={query} onChange={event => setQuery(event.target.value)} placeholder="جست‌وجوی مشتری، خودرو، خدمت یا تعمیرگاه" aria-label="جست‌وجوی نوبت‌ها" /></label>
-      {notice && <p className={styles.notice} role="status">{notice}</p>}
       {error && <p className={styles.error} role="alert">{error}<button type="button" onClick={() => void load()}>تلاش دوباره</button></p>}
 
       {view === 'today' ? <div className={styles.todayGrid}>
@@ -164,8 +149,7 @@ export function MechanicScheduleWorkspace({ view }: { view: View }) {
 
     {selected && <div className={styles.backdrop} role="presentation" onMouseDown={event => { if (event.target === event.currentTarget) setSelected(null); }}><section className={styles.dialog} role="dialog" aria-modal="true" aria-labelledby="booking-title">
       <header><div><span>جزئیات رزرو</span><h2 id="booking-title">{selected.service}</h2></div><button type="button" onClick={() => setSelected(null)} aria-label="بستن">×</button></header>
-      <dl><div><dt>تاریخ نوبت</dt><dd>{displayDate(selected.appointmentDate)}</dd></div><div><dt>خودرو</dt><dd>{selected.vehicle}</dd></div><div><dt>مشتری</dt><dd>{selected.customerName || `کاربر ${selected.userId}`}</dd></div><div><dt>شماره تماس</dt><dd>{selected.customerPhone || 'ثبت نشده'}</dd></div><div><dt>تعمیرگاه</dt><dd>{selected.mechanicShop || selected.mechanicName}</dd></div><div><dt>وضعیت</dt><dd>{statusOf(selected.status)}</dd></div><div><dt>منبع رزرو</dt><dd>سایت</dd></div></dl>
-      <footer>{selected.customerPhone && <a href={`tel:${selected.customerPhone}`}>تماس با مشتری</a>}<button type="button" disabled={busy || selected.status === 'confirmed'} onClick={() => void changeStatus(selected, 'confirmed')}>تأیید نوبت</button><button type="button" disabled={busy || selected.status === 'cancelled'} onClick={() => void changeStatus(selected, 'cancelled')}>لغو نوبت</button></footer>
+      <dl><div><dt>تاریخ و ساعت</dt><dd>{displayDate(selected.appointmentDate)}</dd></div><div><dt>خودرو</dt><dd>{selected.vehicle}</dd></div><div><dt>مشتری</dt><dd>{selected.customerName || `کاربر ${selected.userId}`}</dd></div><div><dt>وضعیت</dt><dd>{statusOf(selected.status)}</dd></div><div><dt>منبع رزرو</dt><dd>سایت</dd></div></dl>
     </section></div>}
   </main>;
 }
