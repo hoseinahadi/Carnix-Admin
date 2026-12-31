@@ -12,6 +12,9 @@ import styles from './Dashboard.module.css';
 type Json = Record<string, unknown> | unknown[] | null;
 type OperationsOverview = { orders: any[]; tickets: any[]; carriers: any[]; openTicketCount: number | null };
 
+const localDateParam = (date = new Date()) =>
+  `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+
 function settleWithin<T>(request: Promise<T>, timeoutMs = 12000): Promise<T> {
   return new Promise<T>((resolve, reject) => {
     const timer = window.setTimeout(
@@ -67,6 +70,7 @@ export function Dashboard() {
   const [updatedAt, setUpdatedAt] = useState('—');
   const [operationsAvailable, setOperationsAvailable] = useState(false);
   const [operations, setOperations] = useState<OperationsOverview>({ orders: [], tickets: [], carriers: [], openTicketCount: null });
+  const [todayBookingCount, setTodayBookingCount] = useState<number | null>(null);
   const [carrierSelections, setCarrierSelections] = useState<Record<number, string>>({});
   const [invitingOrderId, setInvitingOrderId] = useState<number | null>(null);
   const [selectedTicket, setSelectedTicket] = useState<any>(null);
@@ -93,10 +97,12 @@ export function Dashboard() {
     setError('');
     setWarning('');
     try {
-      const [statsResult, trendsResult, operationsResult] = await Promise.allSettled([
+      const today = localDateParam();
+      const [statsResult, trendsResult, operationsResult, bookingsResult] = await Promise.allSettled([
         settleWithin(api('api/dashboard/stats')),
         settleWithin(api('api/dashboard/trends')),
         settleWithin(api('api/admin/operations/overview', { query: { orderCount: 5, ticketCount: 6 } })),
+        settleWithin(api('api/admin/mechanic-bookings', { query: { from: today, to: today } })),
       ]);
       if (sequence !== loadSequence.current) return;
       const failures: string[] = [];
@@ -121,7 +127,17 @@ export function Dashboard() {
         setOperations({ orders: [], tickets: [], carriers: [], openTicketCount: null });
         failures.push('عملیات سفارش و پشتیبانی');
       }
-      const successCount = 3 - failures.length;
+      if (bookingsResult.status === 'fulfilled') {
+        const value = unwrapData(bookingsResult.value) as Json;
+        const items = get(value, 'items');
+        setTodayBookingCount(Array.isArray(items)
+          ? items.filter(item => String(get(item, 'status') ?? '').toLowerCase() === 'pending').length
+          : null);
+      } else {
+        setTodayBookingCount(null);
+        failures.push('رزروهای تعمیرگاه');
+      }
+      const successCount = 4 - failures.length;
       if (!successCount) setError('ارتباط با سرویس‌های داشبورد برقرار نشد.');
       else if (failures.length) setWarning(`بخش‌های ${failures.join('، ')} موقتاً دریافت نشدند؛ سایر بخش‌ها همچنان قابل استفاده‌اند.`);
     } catch (cause) {
@@ -198,11 +214,11 @@ export function Dashboard() {
   const growth = todayRevenue !== null && yesterdayRevenue !== null && yesterdayRevenue > 0
     ? ((todayRevenue - yesterdayRevenue) / yesterdayRevenue) * 100 : null;
   const cards = [
-    { label: 'فروش امروز', value: todayRevenue, currency: true, icon: CircleDollarSign,
+    { label: 'فروش امروز', value: todayRevenue, currency: true, icon: CircleDollarSign, tone: 'blue',
       detail: growth === null ? 'پرداخت‌های موفق امروز' : growth.toLocaleString('fa-IR', { maximumFractionDigits: 1, signDisplay: 'exceptZero' }) + '٪ نسبت به دیروز' },
-    { label: 'فروش ماه جاری', value: metric(stats, 'monthlyRevenue'), currency: true, icon: Activity, detail: 'ماه میلادی جاری' },
-    { label: 'سفارش امروز', value: metric(stats, 'ordersToday') ?? metric(stats, 'todayOrders'), currency: false, icon: ShoppingCart },
-    { label: 'کل کاربران', value: metric(stats, 'totalUsers'), currency: false, icon: Users },
+    { label: 'فروش ماه جاری', value: metric(stats, 'monthlyRevenue'), currency: true, icon: Activity, tone: 'green', detail: 'ماه میلادی جاری' },
+    { label: 'سفارش امروز', value: metric(stats, 'ordersToday') ?? metric(stats, 'todayOrders'), currency: false, icon: ShoppingCart, tone: 'violet' },
+    { label: 'کل کاربران', value: metric(stats, 'totalUsers'), currency: false, icon: Users, tone: 'amber' },
   ];
   const outOfStock = metric(stats, 'outOfStockCount');
   const limitedStock = metric(stats, 'limitedStockCount');
@@ -216,6 +232,7 @@ export function Dashboard() {
     { label: operations.openTicketCount === null ? 'تیکت باز در موارد اخیر' : 'تیکت باز',
       value: operations.openTicketCount ?? (operationsAvailable ? operations.tickets.filter(ticket => get(ticket, 'status') === 'open').length : null),
       href: '/admin/tickets', tone: 'blue' },
+    { label: 'رزرو جدید امروز', value: todayBookingCount, href: '/admin/repair-today', tone: 'blue' },
   ];
 
   return (
@@ -229,8 +246,8 @@ export function Dashboard() {
       </header>
       {error ? <div className="error-state card"><b>داشبورد در دسترس نیست</b><span>{error}</span><button className="primary" type="button" onClick={() => void load()}>تلاش دوباره</button></div> : loading ? <DashboardSkeleton /> : <>
         {warning && <div className="dashboard-warning" role="status">{warning}</div>}
-        <div className={styles.metrics}>{cards.map(({ label, value, currency, icon: Icon, detail }) =>
-          <article className={styles.metric} key={label}>
+        <div className={styles.metrics}>{cards.map(({ label, value, currency, icon: Icon, detail, tone }) =>
+          <article className={styles.metric} data-tone={tone} key={label}>
             <header><span>{label}</span><i><Icon size={18} aria-hidden="true" /></i></header>
             <div className={styles.value}>{money(value)}{currency && value !== null && <small> ریال</small>}</div>
             {detail && <small>{detail}</small>}

@@ -44,8 +44,8 @@ export const navGroups = [
  {title:'نمای کلی',icon:'dashboard',items:[['dashboard','نمای کلی']]},
  {title:'کاتالوگ',icon:'products',items:[['products','قطعات'],['categories','دسته‌بندی‌ها'],['brands','برندها'],['features','ویژگی‌ها'],['featureOptions','گزینه‌های ویژگی'],['categoryFeatures','ویژگی‌های دسته'],['featureValues','مقادیر محصول'],['tags','برچسب‌ها'],['skus','تنوع و SKU'],['images','تصاویر'],['media','فایل و رسانه'],['videos','ویدیوها'],['views360','نمای ۳۶۰ درجه'],['warranties','گارانتی'],['productTools','ابزار پیشرفته محصول']]},
  {title:'فروش و انبار',icon:'orders',items:[['orders','سفارش‌ها'],['carrierAssignments','پیگیری پیک'],['tickets','تیکت‌های پشتیبانی'],['orderStatuses','چرخه وضعیت سفارش'],['carts','سبدهای خرید'],['productDiscounts','تخفیف محصولات'],['bundles','بسته‌های فروش'],['shippingMethods','روش‌های ارسال'],['paymentMethods','روش‌های پرداخت'],['inventory','عملیات موجودی'],['warehouses','تعریف انبارها'],['isaco-sync','همگام‌سازی ایساکو'],['supplier-prices','قیمت تأمین‌کننده‌ها'],['priceHistory','تاریخچه قیمت']]},
+ {title:'تعمیرگاه',icon:'repair-today',items:[['repair-today','برنامه امروز'],['repair-calendar','تقویم هفتگی']]},
  {title:'خودرو و عیب‌یابی',icon:'vehiclesModels',items:[['vehiclesModels','مدل‌های خودرو'],['vehiclesMakes','خودروسازها'],['diagnostic-ai','هوش مصنوعی عیب‌یابی'],['api-center','ابزارهای سیستم و مرکز API']]},
  {title:'محتوا و سایت',icon:'contents',items:[['contents','مقاله‌ها'],['reviews','نظرات و پرسش‌ها'],['site-pages','صفحات ثابت'],['faqs','پرسش‌های متداول'],['site-settings','تنظیمات سایت'],['contact-requests','درخواست‌های تماس']]},
  {title:'کاربران و دسترسی',icon:'users',items:[['users','حساب‌های کاربری'],['roles','تعریف نقش‌ها'],['permissions','تنظیم دسترسی‌ها']]},
- {title:'تعمیرگاه',icon:'repair-today',items:[['repair-today','برنامه امروز'],['repair-calendar','تقویم هفتگی']]},
  ] as const;
