@@ -1524,12 +1524,12 @@ function RoleCatalogTable({
         const title = String(row.displayName ?? row.roleName ?? row.name ?? "نقش بدون عنوان");
         const permissionCount = row.permissionCount ?? row.permissionsCount ?? row.actionCount;
         return <tr key={id}>
-          <td><div className="role-catalog-name"><span aria-hidden="true">{title.trim().charAt(0) || "ن"}</span><b>{title}</b></div></td>
-          <td><code dir="ltr">{row.roleName || "—"}</code></td>
-          <td>{row.roleLevel ?? "—"}</td>
-          <td>{permissionCount == null ? "—" : Number(permissionCount).toLocaleString("fa-IR")}</td>
-          <td>{format(row.isActive, "boolean")}</td>
-          <td><div className="catalog-actions">
+          <td data-label="عنوان"><div className="role-catalog-name"><span aria-hidden="true">{title.trim().charAt(0) || "ن"}</span><b>{title}</b></div></td>
+          <td data-label="نام فنی"><code dir="ltr">{row.roleName || "—"}</code></td>
+          <td data-label="سطح">{row.roleLevel ?? "—"}</td>
+          <td data-label="مجوزها">{permissionCount == null ? "—" : Number(permissionCount).toLocaleString("fa-IR")}</td>
+          <td data-label="وضعیت">{format(row.isActive, "boolean")}</td>
+          <td data-label="عملیات"><div className="catalog-actions">
             <Link href={`/admin/permissions?roleId=${encodeURIComponent(String(id))}`} className="role-permissions-link" aria-label={`تنظیم دسترسی‌های ${title}`}><SlidersHorizontal size={16}/></Link>
             <button type="button" onClick={() => onEdit(row)} aria-label={`ویرایش نقش ${title}`}><Pencil size={17}/></button>
             <button type="button" onClick={() => onDetails(row)} aria-label={`جزئیات نقش ${title}`}><Eye size={17}/></button>
