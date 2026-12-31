@@ -196,14 +196,14 @@ export function SupplierPricesWorkspace() {
         <div className={styles.scroll}><table>
           <thead><tr>{['تأمین‌کننده', 'کد قطعه', 'شرح کالا', 'مبلغ', 'واحد', 'صفحه', 'وضعیت', ...(!hasLocalUpload ? ['عملیات'] : [])].map(title => <th key={title} scope="col">{title}</th>)}</tr></thead>
           <tbody>{filtered.map((row, index) => <tr key={index}>
-            <td>{suppliers[row.supplier] ?? row.supplier}</td>
-            <td dir="ltr">{row.supplier_code || '—'}</td>
-            <td>{row.description || '—'}</td>
-            <td>{row.amount?.trim() ? Number(row.amount).toLocaleString('fa-IR') : '—'}</td>
-            <td>{row.currency === 'IRR' ? 'ریال' : row.currency === 'IRT' ? 'تومان' : '—'}</td>
-            <td>{row.page}</td>
-            <td><span className={styles.status}>{statuses[row.status] ?? row.status}</span></td>
-            {!hasLocalUpload && <td><button type="button" className={styles.delete} disabled={!row.id || deletingId !== ''} onClick={() => void deleteDraft(row)}><Trash2 size={15} aria-hidden="true" />{deletingId === row.id ? 'در حال حذف…' : 'حذف'}</button></td>}
+            <td data-label="تأمین‌کننده">{suppliers[row.supplier] ?? row.supplier}</td>
+            <td data-label="کد قطعه" dir="ltr">{row.supplier_code || '—'}</td>
+            <td data-label="شرح کالا">{row.description || '—'}</td>
+            <td data-label="مبلغ">{row.amount?.trim() ? Number(row.amount).toLocaleString('fa-IR') : '—'}</td>
+            <td data-label="واحد">{row.currency === 'IRR' ? 'ریال' : row.currency === 'IRT' ? 'تومان' : '—'}</td>
+            <td data-label="صفحه">{row.page}</td>
+            <td data-label="وضعیت"><span className={styles.status}>{statuses[row.status] ?? row.status}</span></td>
+            {!hasLocalUpload && <td data-label="عملیات"><button type="button" className={styles.delete} disabled={!row.id || deletingId !== ''} onClick={() => void deleteDraft(row)}><Trash2 size={15} aria-hidden="true" />{deletingId === row.id ? 'در حال حذف…' : 'حذف'}</button></td>}
           </tr>)}</tbody>
         </table></div>
         {filtered.length === 0 && <p>ردیفی با این فیلتر پیدا نشد.</p>}
