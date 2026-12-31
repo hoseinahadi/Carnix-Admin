@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { createPortal } from "react-dom";
-import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import {
   Users,
   Tag,
@@ -13,6 +13,8 @@ import {
   Pencil,
   Trash2,
   Eye,
+  EyeOff,
+  KeyRound,
   Check,
   ChevronDown,
   FileImage,
@@ -1306,6 +1308,7 @@ function UserAccountsTable({
   sortBy: "newest" | "name" | "last-login";
   onSortChange: (value: "newest" | "name" | "last-login") => void;
 }) {
+  const [passwordUser, setPasswordUser] = useState<AnyRecord | null>(null);
   const segments = [
     ["all", "همه کاربران"],
     ["admins", "مدیران"],
@@ -1395,6 +1398,13 @@ function UserAccountsTable({
                     <Eye size={18} />
                   </button>
                   <button
+                    onClick={() => setPasswordUser(row)}
+                    aria-label={`تغییر رمز کاربر ${row.userName}`}
+                    title="تغییر رمز"
+                  >
+                    <KeyRound size={17} />
+                  </button>
+                  <button
                     className="delete"
                     onClick={() => onDelete(row)}
                     aria-label={`حذف کاربر ${row.userName}`}
@@ -1415,11 +1425,84 @@ function UserAccountsTable({
             <header><div className="account-identity"><span>{String(title).charAt(0)}</span><div><b>{title}</b><small>{row.userName} · #{row.userId}</small></div></div>{format(row.isActive, "boolean")}</header>
             <div className="user-account-card-meta"><span><small>نقش</small><b>{row.roleName || "بدون نقش"}</b></span><span><small>آخرین ورود</small><b>{format(row.lastLoginAt, "date")}</b></span></div>
             <div className="user-account-card-contact"><span dir="ltr">{row.phoneNumber || "شماره ثبت نشده"}</span><small dir="ltr">{row.email || "ایمیل ثبت نشده"}</small></div>
-            <footer><button type="button" onClick={() => onEdit(row)}><Pencil size={15}/>ویرایش</button><button type="button" onClick={() => onDetails(row)}><Eye size={15}/>جزئیات</button><button type="button" className="danger" onClick={() => onDelete(row)}><Trash2 size={15}/>حذف</button></footer>
+            <footer><button type="button" onClick={() => onEdit(row)}><Pencil size={15}/>ویرایش</button><button type="button" onClick={() => onDetails(row)}><Eye size={15}/>جزئیات</button><button type="button" onClick={() => setPasswordUser(row)}><KeyRound size={15}/>تغییر رمز</button><button type="button" className="danger" onClick={() => onDelete(row)}><Trash2 size={15}/>حذف</button></footer>
           </article>;
         })}
       </div>
+      {passwordUser && <ChangeUserPasswordDialog user={passwordUser} onClose={() => setPasswordUser(null)} />}
     </div>
+  );
+}
+
+function ChangeUserPasswordDialog({ user, onClose }: { user: AnyRecord; onClose: () => void }) {
+  const { show } = useToast();
+  const dialogRef = useRef<HTMLElement>(null);
+  const [password, setPassword] = useState("");
+  const [confirmation, setConfirmation] = useState("");
+  const [visible, setVisible] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+  const closeRef = useRef(onClose);
+  const savingRef = useRef(saving);
+  closeRef.current = onClose;
+  savingRef.current = saving;
+  const name = [user.name, user.family].filter(Boolean).join(" ") || user.userName || "کاربر";
+
+  useEffect(() => {
+    const previous = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const first = dialogRef.current?.querySelector<HTMLElement>("input");
+    first?.focus();
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape" && !savingRef.current) { event.preventDefault(); closeRef.current(); return; }
+      if (event.key !== "Tab") return;
+      const dialog = dialogRef.current;
+      if (!dialog) return;
+      const focusable = [...dialog.querySelectorAll<HTMLElement>('button:not([disabled]), input:not([disabled]), [tabindex]:not([tabindex="-1"])')];
+      if (!focusable.length) { event.preventDefault(); dialog.focus(); return; }
+      const firstFocusable = focusable[0];
+      const lastFocusable = focusable[focusable.length - 1];
+      if (event.shiftKey && document.activeElement === firstFocusable) { event.preventDefault(); lastFocusable.focus(); }
+      else if (!event.shiftKey && document.activeElement === lastFocusable) { event.preventDefault(); firstFocusable.focus(); }
+    };
+    document.addEventListener("keydown", onKeyDown);
+    return () => { document.removeEventListener("keydown", onKeyDown); previous?.focus(); };
+  }, []);
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setError("");
+    if (!/^[A-Za-z0-9]{8,1024}$/.test(password)) {
+      setError("رمز باید حداقل ۸ نویسه و فقط شامل حروف انگلیسی و عدد باشد.");
+      return;
+    }
+    if (password !== confirmation) { setError("رمز جدید و تکرار آن یکسان نیستند."); return; }
+    setSaving(true);
+    try {
+      await api(`api/Users/ChangePassword/${encodeURIComponent(String(user.userId))}`, {
+        method: "PUT",
+        body: { newPassword: password, confirmPassword: confirmation },
+      });
+      show(`رمز عبور ${name} تغییر کرد. رمز تازه را از راه امن به کاربر برسانید.`, "ok");
+      onClose();
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "تغییر رمز انجام نشد.");
+    } finally { setSaving(false); }
+  }
+
+  return createPortal(
+    <div className="modal-layer user-password-modal-layer" role="presentation" onMouseDown={event => { if (event.target === event.currentTarget && !saving) onClose(); }}>
+      <section ref={dialogRef} className="modal user-password-modal" role="dialog" aria-modal="true" aria-labelledby="user-password-title" tabIndex={-1}>
+        <header><div><strong id="user-password-title">تغییر رمز عبور</strong><span>{name} · {user.userName}</span></div><button type="button" className="ghost" disabled={saving} onClick={onClose} aria-label="بستن"><X size={18}/></button></header>
+        <form onSubmit={event => void submit(event)}>
+          <p>رمز جدید فقط به‌صورت هش ذخیره می‌شود. پس از ثبت، آن را از راه امن در اختیار کاربر بگذارید.</p>
+          <label><span>رمز جدید</span><div className="user-password-input"><input autoComplete="new-password" dir="ltr" type={visible ? "text" : "password"} value={password} onChange={event => setPassword(event.target.value)} minLength={8} maxLength={1024} required/><button type="button" onClick={() => setVisible(value => !value)} aria-label={visible ? "پنهان کردن رمز" : "نمایش رمز"}>{visible ? <EyeOff size={17}/> : <Eye size={17}/>}</button></div></label>
+          <label><span>تکرار رمز جدید</span><input autoComplete="new-password" dir="ltr" type={visible ? "text" : "password"} value={confirmation} onChange={event => setConfirmation(event.target.value)} minLength={8} maxLength={1024} required/></label>
+          <small>حداقل ۸ نویسه؛ فقط حروف انگلیسی و عدد.</small>
+          {error && <div className="user-password-error" role="alert">{error}</div>}
+          <footer><button type="button" className="ghost" disabled={saving} onClick={onClose}>انصراف</button><button type="submit" className="primary" disabled={saving}>{saving ? "در حال ذخیره…" : "ثبت رمز جدید"}</button></footer>
+        </form>
+      </section>
+    </div>, document.body
   );
 }
 function RoleCatalogTable({
