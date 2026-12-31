@@ -2,7 +2,8 @@
 
 import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { api } from '@/lib/api';
+import { api, unwrapList } from '@/lib/api';
+import { AdminImage } from './AdminImage';
 import styles from './MechanicScheduleWorkspace.module.css';
 
 type Booking = {
@@ -21,6 +22,7 @@ type Booking = {
 };
 
 type View = 'today' | 'week';
+type VehicleImage = { name: string; makeName: string; imageUrl: string };
 const faDate = new Intl.DateTimeFormat('fa-IR-u-ca-persian', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
 const shortDate = new Intl.DateTimeFormat('fa-IR-u-ca-persian', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' });
 const faTime = new Intl.DateTimeFormat('fa-IR', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone: 'UTC' });
@@ -55,16 +57,50 @@ function appointmentTime(value: string) {
 function statusOf(value: string) {
   return statusLabels[value.toLowerCase()] ?? value;
 }
+function vehicleImageFor(vehicle: string, options: VehicleImage[]) {
+  const normalize = (value: string) => value.toLocaleLowerCase('fa-IR').replace(/[\s\u200c_\-ـ]+/g, '').replace(/[()،,]/g, '');
+  const normalizedVehicle = normalize(vehicle);
+  return options.map(option => {
+    const model = normalize(option.name);
+    const makeAndModel = normalize(`${option.makeName}${option.name}`);
+    const score = makeAndModel.length > 0 && normalizedVehicle.includes(makeAndModel)
+      ? makeAndModel.length + 100
+      : model.length > 1 && normalizedVehicle.includes(model) ? model.length : 0;
+    return { score, imageUrl: option.imageUrl };
+  }).filter(item => item.score > 0).sort((a, b) => b.score - a.score)[0]?.imageUrl ?? '';
+}
 
 export function MechanicScheduleWorkspace({ view }: { view: View }) {
   const [anchor, setAnchor] = useState(() => new Date());
   const [items, setItems] = useState<Booking[]>([]);
   const [query, setQuery] = useState('');
   const [selected, setSelected] = useState<Booking | null>(null);
+  const [vehicleImages, setVehicleImages] = useState<VehicleImage[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
   const todayKey = dateKey(new Date());
+
+  useEffect(() => {
+    let active = true;
+    void Promise.allSettled([
+      api('api/admin/catalog-settings/vehicle-models'),
+      api('api/admin/catalog-settings/vehicle-makes'),
+    ]).then(([modelsResult, makesResult]) => {
+      if (!active || modelsResult.status !== 'fulfilled' || makesResult.status !== 'fulfilled') return;
+      const makes = new Map(unwrapList(makesResult.value).map((make: Record<string, unknown>) => [
+        Number(make.vehicleMakeId ?? make.VehicleMakeId), String(make.name ?? make.Name ?? ''),
+      ]));
+      const images = unwrapList(modelsResult.value).flatMap((model: Record<string, unknown>) => {
+        const name = String(model.name ?? model.Name ?? '').trim();
+        const imageUrl = String(model.imageUrl ?? model.ImageUrl ?? '').trim();
+        const makeName = makes.get(Number(model.vehicleMakeId ?? model.VehicleMakeId));
+        return name && imageUrl ? [{ name, makeName: String(makeName ?? ''), imageUrl }] : [];
+      });
+      if (active) setVehicleImages(images);
+    });
+    return () => { active = false; };
+  }, []);
   const weekStart = useMemo(() => saturdayOf(anchor), [anchor]);
   const weekDays = useMemo(() => Array.from({ length: 5 }, (_, index) => shiftDate(weekStart, index)), [weekStart]);
   const fromDate = view === 'today' ? todayKey : dateKey(weekDays[0]);
@@ -149,6 +185,7 @@ export function MechanicScheduleWorkspace({ view }: { view: View }) {
 
     {selected && <div className={styles.backdrop} role="presentation" onMouseDown={event => { if (event.target === event.currentTarget) setSelected(null); }}><section className={styles.dialog} role="dialog" aria-modal="true" aria-labelledby="booking-title">
       <header><div><span>جزئیات رزرو</span><h2 id="booking-title">{selected.service}</h2></div><button type="button" onClick={() => setSelected(null)} aria-label="بستن">×</button></header>
+      <div className={styles.bookingVehicleImage}><AdminImage src={vehicleImageFor(selected.vehicle, vehicleImages)} alt={`تصویر ${selected.vehicle}`} fallbackLabel="تصویر خودرو ثبت نشده" /></div>
       <dl><div><dt>تاریخ و ساعت</dt><dd>{displayDate(selected.appointmentDate)}</dd></div><div><dt>خودرو</dt><dd>{selected.vehicle}</dd></div><div><dt>مشتری</dt><dd>{selected.customerName || `کاربر ${selected.userId}`}</dd></div><div><dt>وضعیت</dt><dd>{statusOf(selected.status)}</dd></div><div><dt>منبع رزرو</dt><dd>سایت</dd></div></dl>
     </section></div>}
   </main>;
