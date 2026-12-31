@@ -162,6 +162,8 @@
   .summaryHeading { align-items:stretch; flex-direction:column; }
   .summaryGrid,.limitsGrid { grid-template-columns:1fr; }
   .usageSummaryGrid { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .tabs { gap:.2rem; padding:.25rem; }
+  .tabs button { flex:1 1 0; min-width:0; padding:.45rem .25rem; font-size:.76rem; white-space:normal; }
   .limitsActions { align-items:stretch; flex-direction:column; }
   .modelBrowser .scroll { overflow:visible; }
   .modelBrowser table,.modelBrowser tbody { display:block; width:100%; }
