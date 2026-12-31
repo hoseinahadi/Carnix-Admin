@@ -1,7 +1,9 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import { Pencil } from 'lucide-react';
 import { api } from '@/lib/api';
+import { useDialogFocus } from '@/hooks/useDialogFocus';
 import { useAdminUnsavedChanges } from './AdminUnsavedChanges';
 import formStyles from './DiagnosticAiWorkspace.module.css';
 import styles from './SupplierPricesWorkspace.module.css';
@@ -16,7 +18,7 @@ type Usage = { id: number; isGuest: boolean; userId?: number; model: string; out
 type UsagePage = { items: Usage[]; nextBeforeId: number | null };
 type Limits = { guestWindow:number;memberWindow:number;guestDaily:number;memberDaily:number;concurrent:number;siteMinute:number;siteDaily:number;challengeAfter:number;networkWindow:number;budgetMicros:number;requestMicros:number };
 type LimitsSnapshot = { limits: Limits; usage: null | { attempts:number;completed:number;failed:number;averageMs:number|null;recent:number;input:number;output:number;tokenReports:number;reserved:number }; model:string;day:string;challengeReady:boolean;proxyConfigured:boolean };
-type AiTab = 'models' | 'connection' | 'prompt' | 'usage';
+type AiTab = 'models' | 'prompt' | 'usage';
 const dateFormat = new Intl.DateTimeFormat('fa-IR', { dateStyle: 'medium', timeStyle: 'short' });
 const dayFormat = new Intl.DateTimeFormat('fa-IR', { dateStyle:'long', timeZone:'UTC' });
 const outcomes: Record<string, string> = {
@@ -80,9 +82,11 @@ export function DiagnosticAiWorkspace() {
   const [saving, setSaving] = useState(false);
   const [promptExpanded, setPromptExpanded] = useState(false);
   const [activeTab, setActiveTab] = useState<AiTab>('models');
+  const [connectionOpen, setConnectionOpen] = useState(false);
   const [settingsError, setSettingsError] = useState('');
   const [usageError, setUsageError] = useState('');
   const [message, setMessage] = useState('');
+  const connectionDialogRef = useDialogFocus<HTMLDivElement>(connectionOpen, () => setConnectionOpen(false));
   const visibleModels = settings?.providerName === 'huggingface' && freeOnly ? models.filter(model => model.isFree) : models;
   const modelQuery = modelSearch.trim().toLowerCase();
   const matchingModels = visibleModels.filter(model =>
@@ -202,8 +206,8 @@ export function DiagnosticAiWorkspace() {
     finally { setLoadingModels(false); }
   }
 
-  async function save(event: React.FormEvent) {
-    event.preventDefault();
+  async function save(event?: React.FormEvent) {
+    event?.preventDefault();
     if (!settingsLoaded || saving) return;
     if (settings.enabled && !settings.model) {
       setSettingsError('برای فعال‌کردن تحلیل، یک مدل از جدول انتخاب کنید.');
@@ -216,7 +220,7 @@ export function DiagnosticAiWorkspace() {
     setSaving(true); setMessage(''); setSettingsError('');
     try {
       await api(endpoint + '/settings', { method: 'PUT', body: {
-        enabled: settings.enabled, model: settings.model, prompt: settings.prompt,
+        enabled: clearApiKey ? false : settings.enabled, model: settings.model, prompt: settings.prompt,
         providerName: settings.providerName, providerEndpoint: settings.providerEndpoint,
         apiKey, clearApiKey: clearApiKey || (!apiKey && settings.apiKeyConfigured && !sameSavedConnection),
       } });
@@ -227,36 +231,17 @@ export function DiagnosticAiWorkspace() {
   }
 
   return <section className={`${styles.workspace} ${formStyles.page}`} dir="rtl">
-    <header className={styles.hero}><div><h1>هوش مصنوعی عیب‌یابی</h1>
-      <p>انتخاب مدل از Hugging Face یا سرویس‌دهنده‌های OpenAI-compatible و مدیریت سوابق مصرف.</p></div></header>
-    <section className={formStyles.usageSummary} aria-labelledby="diagnostic-ai-today-heading">
-      <div className={formStyles.summaryHeading}><div><h2 id="diagnostic-ai-today-heading">مصرف امروز</h2><p>{limitsSnapshot ? dayFormat.format(new Date(limitsSnapshot.day)) + ' · بر اساس UTC' : loadingLimits ? 'در حال دریافت آمار…' : 'آمار دریافت نشد'}</p></div><button type="button" disabled={loadingLimits} onClick={() => void loadLimits()}>بازخوانی</button></div>
-      {limitsError && <p role="alert" className={formStyles.error}>{limitsError}</p>}
-      {limitsSnapshot?.usage ? <>
-        <div className={formStyles.summaryGrid}>
-          <div><small>تلاش‌های پذیرفته‌شده</small><strong>{limitsSnapshot.usage.attempts.toLocaleString('fa-IR')}</strong></div>
-          <div><small>تحلیل موفق</small><strong>{limitsSnapshot.usage.completed.toLocaleString('fa-IR')}</strong></div>
-          <div><small>شکست / ناتمام</small><strong>{limitsSnapshot.usage.failed.toLocaleString('fa-IR')}</strong></div>
-          <div><small>در حال اجرا (تقریبی)</small><strong>{Math.max(0, limitsSnapshot.usage.attempts-limitsSnapshot.usage.completed-limitsSnapshot.usage.failed).toLocaleString('fa-IR')}</strong></div>
-          <div><small>تلاش در دقیقهٔ اخیر</small><strong>{limitsSnapshot.usage.recent.toLocaleString('fa-IR')}</strong></div>
-          <div><small>میانگین زمان</small><strong>{limitsSnapshot.usage.averageMs == null ? '—' : `${Math.round(limitsSnapshot.usage.averageMs).toLocaleString('fa-IR')} ms`}</strong></div>
-          <div><small>توکن ورودی / خروجی</small><strong>{limitsSnapshot.usage.input.toLocaleString('fa-IR')} / {limitsSnapshot.usage.output.toLocaleString('fa-IR')}</strong><small>{limitsSnapshot.usage.tokenReports < limitsSnapshot.usage.attempts ? 'گزارش ناقص' : 'گزارش کامل'}</small></div>
-          <div><small>مبلغ رزروشده</small><strong>{dollars(limitsSnapshot.usage.reserved)}</strong></div>
-        </div>
-        <div className={formStyles.readinessRow}><span>مدل: <bdi>{limitsSnapshot.model || 'انتخاب نشده'}</bdi></span><span>پیکربندی کپچا: {limitsSnapshot.challengeReady ? 'آماده' : 'تنظیم نشده'}</span><span>پراکسی قابل اعتماد: {limitsSnapshot.proxyConfigured ? 'تنظیم شده' : 'تنظیم نشده'}</span></div>
-        {[
-          limitsSnapshot.usage.attempts >= limitsSnapshot.limits.siteDaily*.8 ? 'مصرف روزانهٔ کل سایت به ۸۰٪ سقف رسیده است.' : '',
-          limitsSnapshot.usage.recent >= limitsSnapshot.limits.siteMinute*.8 ? 'تعداد تلاش‌های دقیقهٔ اخیر به ۸۰٪ سقف رسیده است.' : '',
-          limitsSnapshot.limits.budgetMicros > 0 && limitsSnapshot.usage.reserved >= limitsSnapshot.limits.budgetMicros*.8 ? 'مبلغ رزروشدهٔ امروز به ۸۰٪ بودجه رسیده است.' : '',
-        ].filter(Boolean).map(alert => <p key={alert} role="status" className={formStyles.warning}>{alert}</p>)}
-      </> : !loadingLimits && !limitsError && <p>امروز هنوز درخواستی ثبت نشده است.</p>}
+    <section className={formStyles.savedConnection} aria-label="وضعیت تنظیمات هوش مصنوعی">
+      <header><div><strong>تنظیمات ذخیره‌شده</strong><span className={savedSettings?.providerReady ? formStyles.readyBadge : formStyles.notReadyBadge}>{savedSettings?.enabled ? 'تحلیل فعال' : 'تحلیل غیرفعال'}</span></div><span>{savedSettings?.providerReady ? 'آمادهٔ تحلیل' : savedSettings ? 'نیازمند بررسی تنظیمات' : loadingSettings ? 'در حال دریافت تنظیمات…' : 'تنظیمات دریافت نشد'}</span></header>
+      <div className={formStyles.savedConnectionGrid}><div><small>سرویس‌دهنده</small><b>{providers.find(item => item.id === savedSettings?.providerName)?.name || savedSettings?.providerName || 'انتخاب نشده'}</b></div><div><small>مدل تحلیل</small><bdi>{savedSettings?.model || 'انتخاب نشده'}</bdi></div><div><small>کلید API</small><b>{savedSettings?.apiKeyConfigured ? 'ثبت شده' : 'ثبت نشده'}</b></div><button type="button" disabled={!settingsLoaded || saving} onClick={() => setConnectionOpen(true)}>تنظیم اتصال <Pencil size={15}/></button></div>
+      {!!savedSettings?.readinessIssues?.length && <ul className={formStyles.savedIssues} aria-label="پیش‌نیازهای تحلیل">{savedSettings.readinessIssues.map(issue => <li key={issue}>{issue}</li>)}</ul>}
     </section>
     <nav className={formStyles.tabs} role="tablist" aria-label="بخش‌های هوش مصنوعی عیب‌یابی">
-      {([['models', 'مدل‌ها و قیمت‌ها'], ['connection', 'تنظیم اتصال'], ['prompt', 'دستور تحلیل'], ['usage', 'سوابق مصرف']] as const).map(([id, label]) =>
+      {([['models', 'مدل‌ها و قیمت‌ها'], ['prompt', 'دستور تحلیل'], ['usage', 'سوابق مصرف']] as const).map(([id, label]) =>
         <button key={id} type="button" role="tab" aria-selected={activeTab === id} className={activeTab === id ? formStyles.activeTab : ''} onClick={() => setActiveTab(id)}>{label}</button>)}
     </nav>
     <div className={styles.panel}>
-      <h2>{activeTab === 'models' ? 'مدل‌ها و قیمت‌ها' : activeTab === 'connection' ? 'اتصال به سرویس‌دهنده' : activeTab === 'prompt' ? 'دستور تحلیل' : 'سوابق مصرف'}</h2>
+      <h2>{activeTab === 'models' ? 'مدل‌ها و قیمت‌ها' : activeTab === 'prompt' ? 'دستور تحلیل' : 'سوابق مصرف'}</h2>
       {settingsError && <p role="alert" className={styles.error}>{settingsError}</p>}
       {message && <p role="status">{message}</p>}
       {!settingsLoaded && <p role="status">{loadingSettings
@@ -275,28 +260,6 @@ export function DiagnosticAiWorkspace() {
             {savedSettings.readinessIssues.map(issue => <li key={issue}>{issue}</li>)}
           </ul>}
           <fieldset disabled={!settingsLoaded || saving || loadingModels} className={formStyles.fields}>
-            {activeTab === 'connection' && <>
-            <label>سرویس‌دهنده<select value={settings.providerName} onChange={event => selectProvider(event.target.value)}>
-              <option value="">انتخاب سایت سرویس‌دهنده</option>
-              {providers.map(provider => <option key={provider.id} value={provider.id}>{provider.name}</option>)}
-            </select></label>
-            <label>آدرس پایهٔ API<input dir="ltr" type="url" required value={settings.providerEndpoint}
-              placeholder="https://example.com/v1" onChange={event => {
-                setSettings({ ...settings, providerEndpoint: event.target.value, model: '' });
-                setApiKey(''); setModels([]); setModelsLoaded(false); setModelSearch(''); setModelPage(1); setMessage('');
-              }} />
-              <small>بک‌اند مسیر `/models` و `/chat/completions` را به آدرس پایه اضافه می‌کند. فقط HTTPS عمومی پذیرفته می‌شود.</small>
-            </label>
-            <label>کلید API<input dir="ltr" type="password" autoComplete="new-password" value={apiKey}
-              placeholder={settings.apiKeyConfigured && sameSavedConnection ? 'کلید ذخیره‌شده؛ برای نگه‌داشتن خالی بگذارید' : 'ابتدا کلید API همین سرویس‌دهنده را وارد کنید'}
-              onChange={event => { setApiKey(event.target.value); setClearApiKey(false); }} />
-              {settings.apiKeyConfigured && sameSavedConnection && <button type="button" onClick={() => { setClearApiKey(!clearApiKey); setApiKey(''); }}>
-                {clearApiKey ? 'حذف کلید لغو شود' : 'حذف کلید ذخیره‌شده'}
-              </button>}
-              {clearApiKey && <small role="status">کلید ذخیره‌شده پس از ذخیرهٔ تنظیمات حذف می‌شود.</small>}
-              <small>برای دریافت مدل‌ها، کلید را از پنل همین سرویس‌دهنده بسازید و اینجا وارد کنید. شارژ و اعتبار در حساب همان سرویس مدیریت می‌شود؛ Carnix درخواست‌ها را با این کلید می‌فرستد. رمز حساب کاربری را وارد نکنید.</small>
-            </label>
-            </>}
             {activeTab === 'models' && <>
             <div className={styles.toolbar}>
               <button type="button" disabled={loadingModels || !settings.providerEndpoint} onClick={() => void loadModels()}>
@@ -348,7 +311,6 @@ export function DiagnosticAiWorkspace() {
               <p>در فهرست زندهٔ فعلی، مسیر رایگان علامت‌گذاری نشده است. برای دیدن مدل‌های هزینه‌دار، «فقط مسیرهای رایگان» را خاموش کنید و پیش از فعال‌سازی قیمت هر مسیر را بررسی کنید.</p>}
             </>}
             {activeTab === 'prompt' && <>
-            <label className={formStyles.toggle}><input type="checkbox" checked={settings.enabled} onChange={event => setSettings({ ...settings, enabled: event.target.checked })} /> تحلیل هوش مصنوعی فعال باشد</label>
             <details className={formStyles.promptEditor} open={promptExpanded} onToggle={event => setPromptExpanded(event.currentTarget.open)}>
               <summary><b>دستور تحلیل</b><small>{settings.prompt ? `${settings.prompt.length.toLocaleString('fa-IR')} نویسه` : 'هنوز دستوری ثبت نشده'}</small></summary>
               <button type="button" disabled={!savedSettings} onClick={() => { setSettings(current => ({ ...current, prompt: savedSettings?.prompt ?? '' })); setPromptExpanded(true); }}>بازگردانی متن ذخیره‌شده</button>
@@ -356,11 +318,38 @@ export function DiagnosticAiWorkspace() {
                 required={settings.enabled} onChange={event => setSettings({ ...settings, prompt: event.target.value })} /></label>
             </details>
             </>}
-            <button className={formStyles.primary} type="submit" disabled={!settingsLoaded || (settings.enabled && !settings.model)}>{saving ? 'در حال ذخیره…' : 'ذخیره تنظیمات'}</button>
           </fieldset>
         </form>}
+      {activeTab === 'usage' && <>
+        <div className={formStyles.usageMeta}><b>{limitsSnapshot ? dayFormat.format(new Date(limitsSnapshot.day)) : 'آمار امروز'}</b><span>{limitsSnapshot?.usage ? `${limitsSnapshot.usage.completed.toLocaleString('fa-IR')} تحلیل موفق · ${limitsSnapshot.usage.failed.toLocaleString('fa-IR')} خطا` : loadingLimits ? 'در حال دریافت آمار…' : limitsError || 'هنوز درخواستی ثبت نشده'}</span><button type="button" disabled={loadingLimits} onClick={() => { void loadLimits(); void loadUsage(); }}>بازخوانی</button></div>
+        {usageError && <p role="alert" className={styles.error}>{usageError}</p>}
+        {usage.length ? <div className={styles.scroll}><table>
+          <thead><tr>{['زمان تهران', 'مدل', 'توکن ورودی', 'توکن خروجی', 'نتیجه'].map(label => <th key={label} scope="col">{label}</th>)}</tr></thead>
+          <tbody>{usage.map(row => <tr key={row.id}><td>{dateFormat.format(new Date(row.startedAt))}</td><td><bdi>{row.model}</bdi></td><td>{row.inputTokens == null ? '—' : row.inputTokens.toLocaleString('fa-IR')}</td><td>{row.outputTokens == null ? '—' : row.outputTokens.toLocaleString('fa-IR')}</td><td><span className={styles.status}>{outcomes[row.outcome] ?? row.outcome}</span></td></tr>)}</tbody>
+        </table></div> : !usageError && <p>{loadingUsage ? 'در حال دریافت سوابق…' : 'سابقه‌ای پیدا نشد.'}</p>}
+        {cursor !== null && <button type="button" disabled={loadingUsage} onClick={() => void loadUsage(cursor)}>سوابق بیشتر</button>}
+      </>}
     </div>
-    {activeTab !== 'usage' && <section className={formStyles.limitsPanel} aria-labelledby="diagnostic-ai-limits-heading">
+    <section className={formStyles.saveBar} aria-label="ذخیره تنظیمات تحلیل">
+      <label className={formStyles.toggle}><input type="checkbox" checked={settings.enabled} disabled={!settingsLoaded || saving} onChange={event => setSettings(current => ({ ...current, enabled: event.target.checked }))}/>تحلیل فعال باشد</label>
+      <div><small>{dirty ? 'تغییرات ذخیره‌نشده دارید.' : 'همهٔ تغییرات ثبت شده‌اند.'}</small><button type="button" className={formStyles.primary} disabled={!settingsLoaded || saving || (settings.enabled && !settings.model)} onClick={() => void save()}>{saving ? 'در حال ذخیره…' : 'ذخیره تنظیمات'}</button></div>
+    </section>
+    {connectionOpen && <div className={formStyles.connectionBackdrop} role="presentation" onMouseDown={event => { if (event.target === event.currentTarget) setConnectionOpen(false); }}>
+      <section ref={connectionDialogRef} tabIndex={-1} className={formStyles.connectionDialog} role="dialog" aria-modal="true" aria-labelledby="diagnostic-ai-connection-title">
+        <header><h2 id="diagnostic-ai-connection-title">اتصال به سرویس تحلیل</h2><button type="button" onClick={() => setConnectionOpen(false)} aria-label="بستن">×</button></header>
+        <form onSubmit={event => { event.preventDefault(); setConnectionOpen(false); setMessage('اتصال در پیش‌نویس قرار گرفت؛ برای ذخیرهٔ نهایی، دکمهٔ پایین صفحه را بزنید.'); }}>
+          <label>سرویس‌دهنده<select value={settings.providerName} onChange={event => selectProvider(event.target.value)}><option value="">انتخاب سایت سرویس‌دهنده</option>{providers.map(provider => <option key={provider.id} value={provider.id}>{provider.name}</option>)}</select></label>
+          <label>آدرس پایهٔ API<input dir="ltr" type="url" required value={settings.providerEndpoint} placeholder="https://example.com/v1" onChange={event => { setSettings(current => ({ ...current, providerEndpoint: event.target.value, model: '' })); setApiKey(''); setModels([]); setModelsLoaded(false); setModelSearch(''); setModelPage(1); setMessage(''); }}/><small>مسیرهای `/models` و `/chat/completions` به آدرس پایه اضافه می‌شوند. فقط HTTPS عمومی پذیرفته می‌شود.</small></label>
+          <label>کلید API<input dir="ltr" type="password" autoComplete="new-password" value={apiKey} placeholder={settings.apiKeyConfigured && sameSavedConnection ? 'کلید ثبت شده؛ برای نگه‌داشتن خالی بگذارید' : 'کلید API این سرویس‌دهنده'} onChange={event => { setApiKey(event.target.value); setClearApiKey(false); }}/><small>کلید را از پنل همان سرویس‌دهنده بگیرید. شارژ حساب و اعتبار هم آنجا مدیریت می‌شود؛ رمز حساب کاربری را وارد نکنید.</small></label>
+          {settings.apiKeyConfigured && sameSavedConnection && <label className={formStyles.toggle}><input type="checkbox" checked={clearApiKey} onChange={event => { setClearApiKey(event.target.checked); if (event.target.checked) setApiKey(''); }}/>کلید ذخیره‌شده حذف شود و تحلیل غیرفعال بماند</label>}
+          {clearApiKey && <p role="status" className={formStyles.warning}>با ذخیرهٔ تغییرها، کلید حذف و تحلیل غیرفعال می‌شود.</p>}
+          <footer><button type="button" onClick={() => setConnectionOpen(false)}>انصراف</button><button type="submit" className={formStyles.primary}>اعمال در پیش‌نویس</button></footer>
+        </form>
+      </section>
+    </div>}
+    <details className={formStyles.limitsDisclosure}>
+      <summary>سهمیه‌ها و کنترل هزینه</summary>
+      <section className={formStyles.limitsPanel} aria-labelledby="diagnostic-ai-limits-heading">
       <div className={formStyles.summaryHeading}><div><h2 id="diagnostic-ai-limits-heading">سهمیه‌ها و کنترل هزینه</h2><p>مقادیر واقعی از سرور خوانده می‌شوند؛ سقف سایت و هزینهٔ رزرو به ازای درخواست تنظیم کنید.</p></div><button type="button" disabled={loadingLimits || savingLimits} onClick={() => void loadLimits()}>بازخوانی سهمیه‌ها</button></div>
       {limitsError && <p role="alert" className={formStyles.error}>{limitsError}</p>}
       {limitsMessage && <p role="status" className={formStyles.success}>{limitsMessage}</p>}
@@ -380,19 +369,7 @@ export function DiagnosticAiWorkspace() {
           <div className={formStyles.limitsActions}><p>تغییر نرخ، محاسبهٔ رزروهای گذشته را تغییر نمی‌دهد. رزرو جای سقف صورتحساب ارائه‌دهنده را نمی‌گیرد.</p><button className={formStyles.primary} type="submit">{savingLimits ? 'در حال ذخیره…' : 'ذخیره سهمیه‌ها'}</button></div>
         </fieldset>
       </form>}
-    </section>}
-    {activeTab === 'usage' && <div className={styles.panel}>
-      <div className={styles.toolbar}><h2>سوابق مصرف</h2><button type="button" disabled={loadingUsage} onClick={() => void loadUsage()}>به‌روزرسانی</button></div>
-      {usageError && <p role="alert" className={styles.error}>{usageError}</p>}
-      {usage.length ? <div className={styles.scroll}><table>
-        <thead><tr>{['زمان', 'کاربر', 'مدل', 'نتیجه', 'مدت (میلی‌ثانیه)', 'توکن ورودی', 'توکن خروجی', 'مبلغ رزروشده'].map(label => <th key={label} scope="col">{label}</th>)}</tr></thead>
-        <tbody>{usage.map(row => <tr key={row.id}><td>{dateFormat.format(new Date(row.startedAt))}</td>
-          <td>{row.isGuest ? 'مهمان' : row.userId}</td><td>{row.model}</td>
-          <td><span className={styles.status}>{outcomes[row.outcome] ?? row.outcome}</span></td><td>{row.durationMs ?? '—'}</td>
-          <td>{row.inputTokens == null ? '—' : row.inputTokens.toLocaleString('fa-IR')}</td><td>{row.outputTokens == null ? '—' : row.outputTokens.toLocaleString('fa-IR')}</td><td>{dollars(row.reservedMicros ?? 0)}</td>
-        </tr>)}</tbody>
-      </table></div> : !usageError && <p>{loadingUsage ? 'در حال دریافت سوابق…' : 'سابقه‌ای پیدا نشد.'}</p>}
-      {cursor !== null && <button type="button" disabled={loadingUsage} onClick={() => void loadUsage(cursor)}>سوابق بیشتر</button>}
-    </div>}
+      </section>
+    </details>
   </section>;
 }
