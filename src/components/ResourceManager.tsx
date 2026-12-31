@@ -1294,7 +1294,9 @@ function UserAccountsTable({
   query,
   onQuery,
   onCreate,
-  onRefresh,
+  roleFilter,
+  roleOptions,
+  onRoleFilter,
   onEdit,
   onDetails,
   onDelete,
@@ -1308,7 +1310,9 @@ function UserAccountsTable({
   query: string;
   onQuery: (value: string) => void;
   onCreate: () => void;
-  onRefresh: () => void;
+  roleFilter: string;
+  roleOptions: string[];
+  onRoleFilter: (value: string) => void;
   onEdit: (row: AnyRecord) => void;
   onDetails: (row: AnyRecord) => void;
   onDelete: (row: AnyRecord) => void;
@@ -1319,6 +1323,7 @@ function UserAccountsTable({
   onSortChange: (value: "newest" | "name" | "last-login") => void;
 }) {
   const [passwordUser, setPasswordUser] = useState<AnyRecord | null>(null);
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const segments = [
     ["all", "همه کاربران"],
     ["admins", "مدیران"],
@@ -1351,7 +1356,13 @@ function UserAccountsTable({
           {query && <button type="button" onClick={() => onQuery("")} aria-label="پاک کردن جست‌وجو"><X size={15}/></button>}
         </label>
         <button type="button" className="user-accounts-tool-button" onClick={() => onSortChange(sortBy === "newest" ? "name" : sortBy === "name" ? "last-login" : "newest")} aria-label={`مرتب‌سازی کاربران: ${sortBy === "newest" ? "جدیدترین" : sortBy === "name" ? "نام کاربر" : "آخرین ورود"}`} title={`مرتب‌سازی: ${sortBy === "newest" ? "جدیدترین" : sortBy === "name" ? "نام کاربر" : "آخرین ورود"}`}><ArrowDownUp size={17}/></button>
-        <button type="button" className="user-accounts-tool-button" onClick={onRefresh} aria-label="بازخوانی فهرست کاربران" title="بازخوانی"><RefreshCw size={17}/></button>
+        <div className="user-accounts-filter-wrap">
+          <button type="button" className={`user-accounts-tool-button${roleFilter ? " active" : ""}`} aria-label="فیلتر نقش کاربران" aria-expanded={filtersOpen} title="فیلتر نقش" onClick={() => setFiltersOpen(open => !open)}><SlidersHorizontal size={17}/></button>
+          {filtersOpen && <div className="user-accounts-filter-menu">
+            <label><span>نقش کاربر</span><select value={roleFilter} onChange={event => onRoleFilter(event.target.value)}><option value="">همه نقش‌ها</option>{roleOptions.map(role => <option key={role} value={role}>{role}</option>)}</select></label>
+            {roleFilter && <button type="button" onClick={() => onRoleFilter("")}>پاک‌کردن فیلتر</button>}
+          </div>}
+        </div>
         <button type="button" className="primary user-accounts-create" onClick={onCreate}><Plus size={16}/>کاربر جدید</button>
       </div>
       <div className="table-wrap">
@@ -2476,6 +2487,7 @@ export function ResourceManager({ config, onAssignBrand, scopeProductId }: {
   const [query, setQuery] = useState("");
   const [userSegment, setUserSegment] = useState<"all" | "admins" | "active" | "inactive">("all");
   const [userSort, setUserSort] = useState<"newest" | "name" | "last-login">("newest");
+  const [userRoleFilter, setUserRoleFilter] = useState("");
   const [roleSort, setRoleSort] = useState<"asc" | "desc">("asc");
   const [roleStatusFilter, setRoleStatusFilter] = useState<"all" | "active" | "inactive">("all");
   const [roleFilterOpen, setRoleFilterOpen] = useState(false);
@@ -3745,14 +3757,14 @@ export function ResourceManager({ config, onAssignBrand, scopeProductId }: {
     const matchingRows = rows.filter(row => !term || Object.values(row).some(value => value != null && typeof value !== "object" &&
       String(value).toLocaleLowerCase().includes(term)));
     if (config.key !== "users") return matchingRows;
-    const filtered = matchingRows.filter(row => userSegment === "all" ||
-      (userSegment === "admins" ? isAdminAccount(row) : isActiveAccount(row) === (userSegment === "active")));
+    const filtered = matchingRows.filter(row => (!userRoleFilter || String(row.roleName ?? row.role ?? "") === userRoleFilter) && (userSegment === "all" ||
+      (userSegment === "admins" ? isAdminAccount(row) : isActiveAccount(row) === (userSegment === "active"))));
     return [...filtered].sort((a, b) => userSort === "name"
       ? String([a.name, a.family].filter(Boolean).join(" ") || a.userName || "").localeCompare(String([b.name, b.family].filter(Boolean).join(" ") || b.userName || ""), "fa")
       : userSort === "last-login"
         ? new Date(b.lastLoginAt || 0).getTime() - new Date(a.lastLoginAt || 0).getTime()
         : Number(b.userId || 0) - Number(a.userId || 0));
-  }, [rows, query, config.key, isProduct, isRoleCatalog, roleStatusFilter, roleSort, isReferenceList, isVehicleCatalog, isVehicleModel, isWarehouse, isCategoryFeature, isOrderStatus, config.idKey, referenceRows, categoryFilters, userSegment, userSort, vehicleMakeFilter, vehicleMakeOptions]);
+  }, [rows, query, config.key, isProduct, isRoleCatalog, roleStatusFilter, roleSort, isReferenceList, isVehicleCatalog, isVehicleModel, isWarehouse, isCategoryFeature, isOrderStatus, config.idKey, referenceRows, categoryFilters, userSegment, userSort, userRoleFilter, vehicleMakeFilter, vehicleMakeOptions]);
   const categoryLocal = isReferenceList || isVehicleCatalog;
   const pagedRows =
     serverPaged && !categoryLocal
@@ -4408,7 +4420,9 @@ export function ResourceManager({ config, onAssignBrand, scopeProductId }: {
             query={query}
             onQuery={next => { setQuery(next); setPage(1); }}
             onCreate={openCreate}
-            onRefresh={() => void load()}
+            roleFilter={userRoleFilter}
+            roleOptions={[...new Set(rows.map(row => String(row.roleName ?? row.role ?? "").trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, "fa"))}
+            onRoleFilter={value => { setUserRoleFilter(value); setPage(1); }}
             onEdit={(row) => void openEdit(row)}
             onDetails={(row) => void openDetails(row)}
             onDelete={(row) => void remove(row)}
