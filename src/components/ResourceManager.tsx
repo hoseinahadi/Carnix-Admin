@@ -25,6 +25,7 @@ import {
   X,
   PackageOpen,
   SlidersHorizontal,
+  ArrowDownUp,
 } from "lucide-react";
 import type { FieldDef, ResourceConfig } from "@/lib/types";
 import { api, fillPath, unwrapData, unwrapList } from "@/lib/api";
@@ -1518,19 +1519,17 @@ function RoleCatalogTable({
 }) {
   return <div className="table-wrap">
     <table className="role-catalog-table">
-      <thead><tr><th>عنوان نقش</th><th>شناسه سیستمی</th><th>سطح</th><th>دسترسی‌ها</th><th>وضعیت</th><th>عملیات</th></tr></thead>
+      <thead><tr><th>عنوان</th><th>نام فنی</th><th>سطح</th><th>وضعیت</th><th>مجوزها</th><th>عملیات</th></tr></thead>
       <tbody>{rows.map(row => {
         const id = Number(row.roleId ?? row.id);
         const title = String(row.displayName ?? row.roleName ?? row.name ?? "نقش بدون عنوان");
-        const permissionCount = row.permissionCount ?? row.permissionsCount ?? row.actionCount;
         return <tr key={id}>
-          <td data-label="عنوان"><div className="role-catalog-name"><span aria-hidden="true">{title.trim().charAt(0) || "ن"}</span><b>{title}</b></div></td>
+          <td data-label="عنوان"><div className="role-catalog-name"><b>{title}</b></div></td>
           <td data-label="نام فنی"><code dir="ltr">{row.roleName || "—"}</code></td>
           <td data-label="سطح">{row.roleLevel ?? "—"}</td>
-          <td data-label="مجوزها">{permissionCount == null ? "—" : Number(permissionCount).toLocaleString("fa-IR")}</td>
           <td data-label="وضعیت">{format(row.isActive, "boolean")}</td>
+          <td data-label="مجوزها"><Link href={`/admin/permissions?roleId=${encodeURIComponent(String(id))}`} className="role-permissions-link" aria-label={`تنظیم دسترسی‌های ${title}`}><SlidersHorizontal size={16}/></Link></td>
           <td data-label="عملیات"><div className="catalog-actions">
-            <Link href={`/admin/permissions?roleId=${encodeURIComponent(String(id))}`} className="role-permissions-link" aria-label={`تنظیم دسترسی‌های ${title}`}><SlidersHorizontal size={16}/></Link>
             <button type="button" onClick={() => onEdit(row)} aria-label={`ویرایش نقش ${title}`}><Pencil size={17}/></button>
             <button type="button" onClick={() => onDetails(row)} aria-label={`جزئیات نقش ${title}`}><Eye size={17}/></button>
             <button type="button" className="delete" onClick={() => onDelete(row)} aria-label={`حذف نقش ${title}`}><Trash2 size={16}/></button>
@@ -2467,7 +2466,11 @@ export function ResourceManager({ config, onAssignBrand, scopeProductId }: {
   const [query, setQuery] = useState("");
   const [userSegment, setUserSegment] = useState<"all" | "admins" | "active" | "inactive">("all");
   const [userSort, setUserSort] = useState<"newest" | "name" | "last-login">("newest");
+  const [roleSort, setRoleSort] = useState<"asc" | "desc">("asc");
+  const [roleStatusFilter, setRoleStatusFilter] = useState<"all" | "active" | "inactive">("all");
+  const [roleFilterOpen, setRoleFilterOpen] = useState(false);
   const isProduct = config.key === "products";
+  const isRoleCatalog = config.key === "roles";
   const isCategory = config.key === "categories";
   const isBrand = config.key === "brands";
   const isVehicleMake = config.key === "vehiclesMakes";
@@ -3677,6 +3680,15 @@ export function ResourceManager({ config, onAssignBrand, scopeProductId }: {
   const warehouseActiveCount = rows.filter(row => Boolean(norm(row, "isActive"))).length;
   const warehouseCounts = { "": rows.length, active: warehouseActiveCount, inactive: rows.length - warehouseActiveCount };
   const filteredRows = useMemo(() => {
+    if (isRoleCatalog) {
+      const term = query.trim().toLocaleLowerCase();
+      return [...rows].filter(row => {
+        if (roleStatusFilter !== "all" && Boolean(norm(row, "isActive")) !== (roleStatusFilter === "active")) return false;
+        return !term || [norm(row, "displayName"), norm(row, "roleName"), norm(row, "description"), norm(row, "roleLevel")]
+          .some(value => value != null && String(value).toLocaleLowerCase().includes(term));
+      }).sort((a, b) => String(norm(a, "displayName") ?? norm(a, "roleName") ?? "")
+        .localeCompare(String(norm(b, "displayName") ?? norm(b, "roleName") ?? ""), "fa") * (roleSort === "asc" ? 1 : -1));
+    }
     if (isReferenceList) {
       const result = referenceRows.filter(row => !categoryFilters.active ||
         Boolean(norm(row, "isActive")) === (categoryFilters.active === "active"));
@@ -3725,7 +3737,7 @@ export function ResourceManager({ config, onAssignBrand, scopeProductId }: {
       : userSort === "last-login"
         ? new Date(b.lastLoginAt || 0).getTime() - new Date(a.lastLoginAt || 0).getTime()
         : Number(b.userId || 0) - Number(a.userId || 0));
-  }, [rows, query, config.key, isProduct, isReferenceList, isVehicleCatalog, isVehicleModel, isWarehouse, isCategoryFeature, isOrderStatus, config.idKey, referenceRows, categoryFilters, userSegment, userSort, vehicleMakeFilter, vehicleMakeOptions]);
+  }, [rows, query, config.key, isProduct, isRoleCatalog, roleStatusFilter, roleSort, isReferenceList, isVehicleCatalog, isVehicleModel, isWarehouse, isCategoryFeature, isOrderStatus, config.idKey, referenceRows, categoryFilters, userSegment, userSort, vehicleMakeFilter, vehicleMakeOptions]);
   const categoryLocal = isReferenceList || isVehicleCatalog;
   const pagedRows =
     serverPaged && !categoryLocal
@@ -4219,7 +4231,7 @@ export function ResourceManager({ config, onAssignBrand, scopeProductId }: {
         createDisabled={isFeatureOptions && !optionFeatureId}
       /> : <>
 
-      <div className="page-head">
+      {!isRoleCatalog && <div className="page-head">
         <div>
           <div className="eyebrow">{config.group}</div>
           <h1>{config.title}</h1>
@@ -4230,9 +4242,23 @@ export function ResourceManager({ config, onAssignBrand, scopeProductId }: {
             ＋ افزودن {config.singular}
           </button>
         )}
-      </div>
+      </div>}
       {(isVehicleCatalog || isWarehouse) && <nav className="vehicle-catalog-status" aria-label={`فیلتر وضعیت ${config.title}`}>{([['','همه'],['active','فعال'],['inactive','غیرفعال']] as const).map(([value,label])=><button key={value || 'all'} type="button" aria-pressed={categoryFilters.active===value} className={categoryFilters.active===value?'active':''} onClick={()=>{setPage(1);setCategoryFilters(current=>({...current,active:value}));}}><span>{label}</span><b>{(isWarehouse ? warehouseCounts : vehicleCounts)[value].toLocaleString('fa-IR')}</b></button>)}</nav>}
-      <div
+      {isRoleCatalog ? <div className="role-catalog-toolbar">
+        <label className="searchbox">
+          <Search size={16} aria-hidden="true" />
+          <input ref={searchInputRef} value={query} onChange={event => { setQuery(event.target.value); setPage(1); }} placeholder="جست‌وجوی نقش" aria-label="جست‌وجوی نقش" aria-keyshortcuts="/" />
+          {query && <button type="button" className="search-clear" onClick={() => { setQuery(""); setPage(1); }} aria-label="پاک کردن جست‌وجو">×</button>}
+        </label>
+        <div className="role-catalog-toolbar-actions">
+          <button type="button" className="primary" onClick={openCreate}>＋ نقش جدید</button>
+          <button type="button" className="role-catalog-icon-button" onClick={() => setRoleSort(value => value === "asc" ? "desc" : "asc")} aria-label={roleSort === "asc" ? "مرتب‌سازی عنوان از الف تا ی" : "مرتب‌سازی عنوان از ی تا الف"} title={roleSort === "asc" ? "مرتب‌سازی از الف تا ی" : "مرتب‌سازی از ی تا الف"}><ArrowDownUp size={17}/></button>
+          <div className="role-catalog-filter-wrap">
+            <button type="button" className={`role-catalog-icon-button${roleStatusFilter !== "all" ? " active" : ""}`} aria-label="فیلتر وضعیت نقش‌ها" aria-expanded={roleFilterOpen} onClick={() => setRoleFilterOpen(value => !value)}><SlidersHorizontal size={17}/></button>
+            {roleFilterOpen && <div className="role-catalog-filter-menu" role="group" aria-label="وضعیت نقش‌ها">{([['all','همه نقش‌ها'],['active','فعال'],['inactive','غیرفعال']] as const).map(([value, label]) => <button type="button" key={value} aria-pressed={roleStatusFilter === value} onClick={() => { setRoleStatusFilter(value); setPage(1); setRoleFilterOpen(false); }}>{label}</button>)}</div>}
+          </div>
+        </div>
+      </div> : <div
         className={`toolbar ${config.key === "products" || config.key === "categories" ? "products-toolbar" : ""}`}
       >
         <div className="searchbox">
@@ -4276,7 +4302,7 @@ export function ResourceManager({ config, onAssignBrand, scopeProductId }: {
           {Number(visibleTotal || 0).toLocaleString("fa-IR")}{" "}
           {config.key === "categories" ? "دسته" : "رکورد"}
         </div>
-      </div>
+      </div>}
       </>}
       {isCategory && <nav className={categoryStyles.crumbs} aria-label="مسیر دسته‌بندی">
         <button type="button" aria-current={!categoryBrowsePath.length ? "location" : undefined} onClick={() => browseCategory("")}>ریشه</button>
