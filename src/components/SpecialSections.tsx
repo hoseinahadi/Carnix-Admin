@@ -35,6 +35,8 @@ export function Permissions() {
   const [busy, setBusy] = useState(false);
   const [query, setQuery] = useState('');
   const [dirty, setDirty] = useState(false);
+  const [reviewOpen, setReviewOpen] = useState(false);
+  const baseline = useRef<Map<number, boolean>>(new Map());
   useAdminUnsavedChanges('permissions-editor', dirty, 'ویرایش دسترسی‌ها');
   const loadSequence = useRef(0);
 
@@ -62,6 +64,8 @@ export function Permissions() {
     return () => window.removeEventListener('beforeunload', preventExit);
   }, [dirty]);
 
+  const hasChanges = (nextTree: Controller[]) => nextTree.some(controller => controller.actions.some(action => baseline.current.has(action.projectActionId) && baseline.current.get(action.projectActionId) !== !!action.isAccess));
+
   const load = async (selectedRole = roleId) => {
     if (!selectedRole) return;
     const request = ++loadSequence.current;
@@ -73,10 +77,12 @@ export function Permissions() {
       const response = await api(`api/Permissions/GetProjectStructure/${selectedRole}`);
       if (request !== loadSequence.current) return;
       const controllers = unwrapList(response) as Controller[];
-      setTree(controllers.map((controller) => ({
+      const normalizedControllers = controllers.map((controller) => ({
         ...controller,
         actions: Array.from(new Map((controller.actions ?? []).map((action) => [action.projectActionId, action])).values()),
-      })));
+      }));
+      setTree(normalizedControllers);
+      baseline.current = new Map(normalizedControllers.flatMap(controller => controller.actions.map(action => [action.projectActionId, !!action.isAccess] as const)));
       setTreeLoaded(true);
       setDirty(false);
     } catch (cause: any) {
@@ -102,8 +108,9 @@ export function Permissions() {
       confirmLabel: 'فعال‌کردن دسترسی',
       danger: true,
     }))) return;
-    setTree((current) => current.map((controller) => ({ ...controller, actions: controller.actions.map((action) => action.projectActionId === actionId ? { ...action, isAccess: allowed } : action) })));
-    setDirty(true);
+    const nextTree = tree.map((controller) => ({ ...controller, actions: controller.actions.map((action) => action.projectActionId === actionId ? { ...action, isAccess: allowed } : action) }));
+    setTree(nextTree);
+    setDirty(hasChanges(nextTree));
   };
   const changeController = async (controllerId: number, allowed: boolean) => {
     const controller = tree.find((item) => item.projectControllerId === controllerId);
@@ -114,8 +121,9 @@ export function Permissions() {
       confirmLabel: 'فعال‌کردن دسترسی کامل',
       danger: true,
     }))) return;
-    setTree((current) => current.map((controller) => controller.projectControllerId === controllerId ? { ...controller, actions: controller.actions.map((action) => ({ ...action, isAccess: allowed })) } : controller));
-    setDirty(true);
+    const nextTree = tree.map((item) => item.projectControllerId === controllerId ? { ...item, actions: item.actions.map((action) => ({ ...action, isAccess: allowed })) } : item);
+    setTree(nextTree);
+    setDirty(hasChanges(nextTree));
   };
   const changeVisible = async (allowed: boolean) => {
     if (busy || loading) return;
@@ -127,11 +135,12 @@ export function Permissions() {
       confirmLabel: 'فعال‌کردن نتایج',
       danger: true,
     }))) return;
-    setTree((current) => current.map((controller) => ({
+    const nextTree = tree.map((controller) => ({
       ...controller,
       actions: controller.actions.map((action) => visibleIds.has(action.projectActionId) ? { ...action, isAccess: allowed } : action),
-    })));
-    setDirty(true);
+    }));
+    setTree(nextTree);
+    setDirty(hasChanges(nextTree));
   };
   const selectRole = async (nextRoleId: string) => {
     if (busy) return;
@@ -153,7 +162,9 @@ export function Permissions() {
       const permissions = tree.flatMap((controller) => controller.actions.map((action) => ({ projectActionId: action.projectActionId, isAccess: action.isAccess })));
       await api('api/Permissions/UpdateRolePermissions', { method: 'POST', body: { roleId: Number(roleId), permissions } });
       show('دسترسی‌های نقش ذخیره شد.');
+      baseline.current = new Map(tree.flatMap(controller => controller.actions.map(action => [action.projectActionId, !!action.isAccess] as const)));
       setDirty(false);
+      setReviewOpen(false);
     } catch (cause: any) { show(cause.message, 'error'); }
     finally { setBusy(false); }
   };
@@ -173,6 +184,10 @@ export function Permissions() {
   const activeCount = useMemo(() => allActions.filter((action) => action.isAccess).length, [allActions]);
   const visibleActions = useMemo(() => filtered.flatMap((controller) => controller.actions), [filtered]);
   const visibleActiveCount = useMemo(() => visibleActions.filter((action) => action.isAccess).length, [visibleActions]);
+  const changedActions = useMemo(() => tree.flatMap(controller => controller.actions
+    .filter(action => baseline.current.has(action.projectActionId) && baseline.current.get(action.projectActionId) !== !!action.isAccess)
+    .map(action => ({ controllerName: controller.controllerName, action }))), [tree]);
+  const sensitiveChangeCount = changedActions.filter(item => item.action.isSensitive && item.action.isAccess).length;
   const selectedRole = roles.find((role) => String(pick(role, 'roleId', 'id')) === roleId);
   const selectedRoleName = selectedRole ? pick(selectedRole, 'displayName', 'roleName', 'name', 'title') : null;
 
@@ -181,13 +196,14 @@ export function Permissions() {
     <section className="card permission-role-bar">
       <label><span>نقش موردنظر</span><select value={roleId} onChange={(event) => selectRole(event.target.value)}><option value="">یک نقش انتخاب کنید</option>{roles.map((role, index) => <option key={pick(role, 'roleId', 'id') ?? index} value={pick(role, 'roleId', 'id')}>{pick(role, 'displayName', 'roleName', 'name', 'title') ?? `نقش ${index + 1}`}</option>)}</select></label>
       <div className="permission-role-summary"><ShieldCheck size={22}/><div><b>{selectedRoleName ?? 'هنوز نقشی انتخاب نشده'}</b><span>{tree.length ? `${activeCount.toLocaleString('fa-IR')} دسترسی فعال از ${allActions.length.toLocaleString('fa-IR')}` : 'برای شروع، نقش را انتخاب کنید'}</span></div></div>
-      {dirty && <div className="permission-unsaved"><AlertTriangle size={17}/><span>تغییرات ذخیره‌نشده دارید</span></div>}
+      {dirty && <div className="permission-unsaved"><AlertTriangle size={17}/><span>{changedActions.length.toLocaleString('fa-IR')} تغییر ذخیره‌نشده{changedActions.length === 1 ? '' : ' دارید'}{sensitiveChangeCount > 0 ? ` · ${sensitiveChangeCount.toLocaleString('fa-IR')} مورد حساس` : ''}</span><button type="button" onClick={() => setReviewOpen(true)}>مرور تغییرات</button></div>}
       {tree.length > 0 && <button className="primary permission-save" type="button" disabled={!dirty || busy || loading} onClick={() => void save()}>{busy ? 'در حال ذخیره…' : 'ذخیره دسترسی‌ها'}</button>}
     </section>
     {rolesLoading && <div className="loading card" role="status"><i/><span>در حال دریافت فهرست نقش‌ها…</span></div>}
     {!rolesLoading && rolesError && <div className="error-state card" role="alert"><b>دریافت نقش‌ها ناموفق بود</b><span>{rolesError}</span><button type="button" className="ghost" onClick={() => void loadRoles()}>تلاش مجدد</button></div>}
     {tree.length > 0 && <div className="permission-tools"><div className="searchbox"><Search size={16}/><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="جست‌وجوی نام بخش، عملیات یا مسیر API" aria-label="جست‌وجوی مجوزها"/></div><div className="permission-visible-summary"><CheckCircle2 size={16}/><span>{visibleActiveCount.toLocaleString('fa-IR')} فعال از {visibleActions.length.toLocaleString('fa-IR')} نتیجه</span></div><div className="permission-bulk"><button type="button" onClick={() => changeVisible(true)} disabled={busy || loading || !visibleActions.length || visibleActiveCount === visibleActions.length}>فعال‌کردن نتایج</button><button type="button" onClick={() => changeVisible(false)} disabled={busy || loading || !visibleActiveCount}>غیرفعال‌کردن نتایج</button></div></div>}
     {loading ? <div className="loading card"><i/><span>در حال دریافت دسترسی‌های نقش…</span></div> : treeError ? <div className="error-state card" role="alert"><b>دریافت دسترسی‌ها ناموفق بود</b><span>{treeError}</span><button type="button" className="ghost" onClick={() => void load()}>تلاش مجدد</button></div> : tree.length === 0 ? <div className="empty card"><ShieldCheck size={32}/><b>{roleId && treeLoaded ? 'برای این نقش دسترسی‌ای ثبت نشده است' : 'مدیریت دسترسی از انتخاب نقش شروع می‌شود'}</b><span>{roleId && treeLoaded ? 'برای افزودن عملیات جدید، ساختار سیستم را همگام‌سازی کنید.' : 'نقش را انتخاب کنید؛ دسترسی‌ها خودکار بارگذاری می‌شوند.'}</span></div> : <div className="permission-controller-list">{filtered.map((controller) => { const active = controller.actions.filter((action) => action.isAccess).length; return <section className="card permission-controller" key={controller.projectControllerId}><header><div><b>{controller.controllerName}</b><span>{controller.moduleName ?? controller.areaName ?? 'عمومی'}</span><small>{active.toLocaleString('fa-IR')} فعال از {controller.actions.length.toLocaleString('fa-IR')}</small></div><label className="permission-switch"><input type="checkbox" disabled={busy || loading} checked={controller.actions.length > 0 && active === controller.actions.length} onChange={(event) => changeController(controller.projectControllerId, event.target.checked)}/><i/><span>دسترسی کامل بخش</span></label></header><div className="permission-action-list">{controller.actions.map((action) => { const title = String(action.description || action.actionName); const apiInfo = `${action.actionName} · ${action.httpMethod} ${action.route}`; return <label className={`permission-action ${action.isAccess ? 'allowed' : ''}`} key={action.projectActionId} title={apiInfo} aria-label={`${title}. ${apiInfo}${action.isSensitive ? ' · حساس' : ''}`}><input type="checkbox" disabled={busy || loading} checked={!!action.isAccess} onChange={(event) => changeAction(action.projectActionId, event.target.checked)}/><i aria-hidden="true"/><span><b>{title}</b></span>{action.isSensitive && <em className="permission-sensitive">حساس</em>}</label>; })}</div></section>; })}{filtered.length === 0 && <div className="empty card small">هیچ دسترسی‌ای با این عبارت پیدا نشد.</div>}</div>}
+    {reviewOpen && <div className="permission-review-overlay" role="presentation" onMouseDown={event => { if (event.target === event.currentTarget && !busy) setReviewOpen(false); }}><section className="permission-review card" role="dialog" aria-modal="true" aria-labelledby="permission-review-title"><header><div><h2 id="permission-review-title">مرور تغییرهای دسترسی</h2><p>{selectedRoleName} · {changedActions.length.toLocaleString('fa-IR')} تغییر{ sensitiveChangeCount ? ` · ${sensitiveChangeCount.toLocaleString('fa-IR')} مجوز حساس برای فعال‌سازی` : ''}</p></div><button type="button" aria-label="بستن" disabled={busy} onClick={() => setReviewOpen(false)}>×</button></header><div className="permission-review-list">{changedActions.map(({ controllerName, action }) => <article key={action.projectActionId}><div><b>{action.description || action.actionName}</b><small>{controllerName} · {action.httpMethod} {action.route}</small></div><span className={action.isAccess ? 'grant' : 'revoke'}>{action.isAccess ? 'فعال می‌شود' : 'غیرفعال می‌شود'}</span>{action.isSensitive && <em>حساس</em>}</article>)}</div><footer><button type="button" className="ghost" disabled={busy} onClick={() => setReviewOpen(false)}>بازگشت به ویرایش</button><button type="button" className="primary" disabled={!changedActions.length || busy} onClick={() => void save()}>{busy ? 'در حال ذخیره…' : 'تأیید و ذخیره'}</button></footer></section></div>}
   </>;
 }
 
