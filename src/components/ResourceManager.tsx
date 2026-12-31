@@ -1824,18 +1824,18 @@ function ProductCatalogTable({
                     <SlidersHorizontal size={18} />
                   </button>
                   <button
-                    onClick={() => onEdit(row)}
-                    aria-label={`ویرایش ${row.productName}`}
-                    title="ویرایش"
-                  >
-                    <Pencil size={18} />
-                  </button>
-                  <button
                     onClick={() => onDetails(row)}
                     aria-label={`جزئیات ${row.productName}`}
                     title="جزئیات"
                   >
                     <Eye size={18} />
+                  </button>
+                  <button
+                    onClick={() => onEdit(row)}
+                    aria-label={`ویرایش ${row.productName}`}
+                    title="ویرایش"
+                  >
+                    <Pencil size={18} />
                   </button>
                   <button
                     className="delete"
@@ -2494,7 +2494,11 @@ export function ResourceManager({ config, onAssignBrand, scopeProductId }: {
   const isCatalogList = isProduct || isReferenceList || isVehicleCatalog;
   const [referenceFilter, setReferenceFilter] = useState("");
   const [vehicleMakeFilter, setVehicleMakeFilter] = useState("");
-  const [catalogColumns, setCatalogColumns] = useState<ProductColumn[]>(() => productColumns.map(([key]) => key));
+  // The Figma default table keeps the primary scan columns visible; vehicle
+  // compatibility remains available from the column picker when needed.
+  const [catalogColumns, setCatalogColumns] = useState<ProductColumn[]>(() =>
+    productColumns.map(([key]) => key).filter((key) => key !== "vehicles"),
+  );
   const searchInputRef = useRef<HTMLInputElement>(null);
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(() => isReferenceList || isVehicleCatalog ? 10 : Number(config.list.defaultQuery?.pageSize || 25));
