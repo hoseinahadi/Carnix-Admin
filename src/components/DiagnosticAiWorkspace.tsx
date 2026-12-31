@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { Pencil } from 'lucide-react';
-import { api } from '@/lib/api';
+import { api, unwrapData } from '@/lib/api';
 import { useDialogFocus } from '@/hooks/useDialogFocus';
 import { useAdminUnsavedChanges } from './AdminUnsavedChanges';
 import formStyles from './DiagnosticAiWorkspace.module.css';
@@ -95,6 +95,16 @@ export function DiagnosticAiWorkspace() {
   const currentModelPage = Math.min(modelPage, modelPageCount);
   const modelPageStart = (currentModelPage - 1) * modelPageSize;
   const pageModels = matchingModels.slice(modelPageStart, modelPageStart + modelPageSize);
+  const todayUsage = limitsSnapshot?.usage ?? null;
+  const inFlightToday = todayUsage ? Math.max(0, todayUsage.attempts - todayUsage.completed - todayUsage.failed) : 0;
+  const usageWarnings = limitsSnapshot && todayUsage ? [
+    ...(limitsSnapshot.limits.siteDaily > 0 && todayUsage.attempts >= limitsSnapshot.limits.siteDaily * 0.8
+      ? ['مصرف روزانهٔ سایت به ۸۰٪ سقف تنظیم‌شده رسیده است.'] : []),
+    ...(limitsSnapshot.limits.siteMinute > 0 && todayUsage.recent >= limitsSnapshot.limits.siteMinute * 0.8
+      ? ['تعداد درخواست‌های ۶۰ ثانیهٔ اخیر به ۸۰٪ سقف دقیقه‌ای رسیده است.'] : []),
+    ...(limitsSnapshot.limits.budgetMicros > 0 && todayUsage.reserved >= limitsSnapshot.limits.budgetMicros * 0.8
+      ? ['مبلغ رزروشدهٔ امروز به ۸۰٪ بودجهٔ روزانه رسیده است.'] : []),
+  ] : [];
   const sameSavedConnection = !!settings && !!savedConnection && settings.providerName === savedConnection.providerName &&
     settings.providerEndpoint.trim().replace(/\/+$/, '').toLowerCase() === savedConnection.providerEndpoint.trim().replace(/\/+$/, '').toLowerCase();
   const dirty = settingsLoaded && !!savedSettings && (
@@ -112,7 +122,10 @@ export function DiagnosticAiWorkspace() {
     setLoadingSettings(true);
     setSettingsError('');
     try {
-      const result = await api<Settings>(endpoint + '/settings');
+      const result = unwrapData(await api<Settings | { data?: Settings; result?: Settings }>(endpoint + '/settings')) as Settings;
+      if (!result || typeof result !== 'object' || typeof result.providerEndpoint !== 'string') {
+        throw new Error('ساختار پاسخ تنظیمات قابل‌خواندن نیست.');
+      }
       setSettings(result);
       setSavedSettings(result);
       setSettingsLoaded(true);
@@ -133,7 +146,8 @@ export function DiagnosticAiWorkspace() {
   async function loadUsage(beforeId: number | null = null) {
     setLoadingUsage(true); setUsageError('');
     try {
-      const page = await api<UsagePage>(endpoint + '/usage?take=30' + (beforeId === null ? '' : '&beforeId=' + beforeId));
+      const page = unwrapData(await api<UsagePage | { data?: UsagePage; result?: UsagePage }>(endpoint + '/usage?take=30' + (beforeId === null ? '' : '&beforeId=' + beforeId))) as UsagePage;
+      if (!Array.isArray(page?.items)) throw new Error('ساختار پاسخ سوابق قابل‌خواندن نیست.');
       setUsage(current => beforeId === null ? page.items : [...current, ...page.items]); setCursor(page.nextBeforeId);
     } catch (error) {
       const status = (error as { status?: number }).status;
@@ -149,7 +163,8 @@ export function DiagnosticAiWorkspace() {
   async function loadLimits() {
     setLoadingLimits(true); setLimitsError('');
     try {
-      const result = await api<LimitsSnapshot>(endpoint + '/limits');
+      const result = unwrapData(await api<LimitsSnapshot | { data?: LimitsSnapshot; result?: LimitsSnapshot }>(endpoint + '/limits')) as LimitsSnapshot;
+      if (!result?.limits || typeof result.limits !== 'object') throw new Error('ساختار پاسخ سهمیه‌ها قابل‌خواندن نیست.');
       setLimitsSnapshot(result); setLimitsForm(result.limits);
     } catch (error) {
       const status = (error as {status?:number}).status;
@@ -193,9 +208,9 @@ export function DiagnosticAiWorkspace() {
     if (!settings || loadingModels) return;
     setLoadingModels(true); setSettingsError(''); setMessage('');
     try {
-      const result = await api<{ models: Model[] }>(endpoint + '/models', { method: 'POST', body: {
+      const result = unwrapData(await api<{ models: Model[] } | { data?: { models: Model[] }; result?: { models: Model[] } }>(endpoint + '/models', { method: 'POST', body: {
         providerEndpoint: connection.providerEndpoint, apiKey: key, useSavedKey,
-      } });
+      } })) as { models: Model[] };
       if (!Array.isArray(result?.models)) throw new Error('پاسخ سرویس فهرست مدل قابل‌خواندن نیست. آدرس پایه و کلید API را بررسی کنید.');
       setModels(result.models);
       setModelsLoaded(true);
@@ -232,9 +247,23 @@ export function DiagnosticAiWorkspace() {
 
   return <section className={`${styles.workspace} ${formStyles.page}`} dir="rtl">
     <section className={formStyles.savedConnection} aria-label="وضعیت تنظیمات هوش مصنوعی">
-      <header><div><strong>تنظیمات ذخیره‌شده</strong><span className={savedSettings?.providerReady ? formStyles.readyBadge : formStyles.notReadyBadge}>{savedSettings?.enabled ? 'تحلیل فعال' : 'تحلیل غیرفعال'}</span></div><span>{savedSettings?.providerReady ? 'آمادهٔ تحلیل' : savedSettings ? 'نیازمند بررسی تنظیمات' : loadingSettings ? 'در حال دریافت تنظیمات…' : 'تنظیمات دریافت نشد'}</span></header>
+      <header><div><strong>تنظیمات ذخیره‌شده</strong><span className={savedSettings?.providerReady ? formStyles.readyBadge : formStyles.notReadyBadge}>{savedSettings?.enabled ? 'تحلیل فعال' : 'تحلیل غیرفعال'}</span></div><span>{savedSettings?.providerReady ? 'پیش‌نیازهای پیکربندی کامل‌اند' : savedSettings ? 'نیازمند بررسی تنظیمات' : loadingSettings ? 'در حال دریافت تنظیمات…' : 'تنظیمات دریافت نشد'}</span></header>
       <div className={formStyles.savedConnectionGrid}><div><small>سرویس‌دهنده</small><b>{providers.find(item => item.id === savedSettings?.providerName)?.name || savedSettings?.providerName || 'انتخاب نشده'}</b></div><div><small>مدل تحلیل</small><bdi>{savedSettings?.model || 'انتخاب نشده'}</bdi></div><div><small>کلید API</small><b>{savedSettings?.apiKeyConfigured ? 'ثبت شده' : 'ثبت نشده'}</b></div><button type="button" disabled={!settingsLoaded || saving} onClick={() => setConnectionOpen(true)}>تنظیم اتصال <Pencil size={15}/></button></div>
       {!!savedSettings?.readinessIssues?.length && <ul className={formStyles.savedIssues} aria-label="پیش‌نیازهای تحلیل">{savedSettings.readinessIssues.map(issue => <li key={issue}>{issue}</li>)}</ul>}
+    </section>
+    <section className={formStyles.usageSummary} aria-label="خلاصهٔ مصرف امروز">
+      <header className={formStyles.summaryHeading}><div><h2>مصرف امروز</h2><p>{limitsSnapshot ? dayFormat.format(new Date(limitsSnapshot.day)) + ' · روز بر اساس UTC' : 'آمار درخواست‌های پذیرفته‌شده'}</p></div><button type="button" disabled={loadingLimits} onClick={() => void loadLimits()}>بازخوانی</button></header>
+      {limitsError && <p role="alert" className={formStyles.error}>{limitsError}</p>}
+      {loadingLimits && !limitsSnapshot ? <p role="status">در حال دریافت آمار مصرف…</p> : limitsSnapshot && !todayUsage ? <p role="status">امروز هنوز درخواستی ثبت نشده است.</p> : todayUsage && <>
+        <div className={formStyles.usageSummaryGrid}>
+          <article><span>تلاش پذیرفته‌شده</span><b>{todayUsage.attempts.toLocaleString('fa-IR')}</b><small>{todayUsage.recent.toLocaleString('fa-IR')} در ۶۰ ثانیهٔ اخیر</small></article>
+          <article><span>تحلیل موفق</span><b>{todayUsage.completed.toLocaleString('fa-IR')}</b><small>در حال اجرا: {inFlightToday.toLocaleString('fa-IR')}</small></article>
+          <article><span>ناموفق یا ناتمام</span><b>{todayUsage.failed.toLocaleString('fa-IR')}</b><small>میانگین زمان: {todayUsage.averageMs == null ? '—' : `${todayUsage.averageMs.toLocaleString('fa-IR')} میلی‌ثانیه`}</small></article>
+          <article><span>توکن ورودی / خروجی</span><b>{todayUsage.input.toLocaleString('fa-IR')} / {todayUsage.output.toLocaleString('fa-IR')}</b><small>{todayUsage.tokenReports < todayUsage.completed ? 'گزارش ناقص' : `${todayUsage.tokenReports.toLocaleString('fa-IR')} گزارش توکن`}</small></article>
+          <article><span>مبلغ رزروشده</span><b>{dollars(todayUsage.reserved)}</b><small>{limitsSnapshot?.limits.budgetMicros ? `از ${dollars(limitsSnapshot.limits.budgetMicros)} بودجهٔ روزانه` : 'کنترل بودجه غیرفعال است'}</small></article>
+        </div>
+        {!!usageWarnings.length && <ul className={formStyles.usageWarnings} aria-label="هشدارهای مصرف">{usageWarnings.map(warning => <li key={warning}>{warning}</li>)}</ul>}
+      </>}
     </section>
     <nav className={formStyles.tabs} role="tablist" aria-label="بخش‌های هوش مصنوعی عیب‌یابی">
       {([['models', 'مدل‌ها و قیمت‌ها'], ['prompt', 'دستور تحلیل'], ['usage', 'سوابق مصرف']] as const).map(([id, label]) =>
@@ -253,7 +282,7 @@ export function DiagnosticAiWorkspace() {
       {activeTab !== 'usage' &&
         <form className={formStyles.form} onSubmit={save}>
           <p>{settingsLoaded ? savedSettings?.providerReady
-            ? 'تنظیمات ذخیره‌شده آمادهٔ تحلیل است.'
+            ? 'پیش‌نیازهای پیکربندی ثبت شده‌اند؛ این وضعیت اتصال زنده به سرویس‌دهنده را تأیید نمی‌کند.'
             : 'پیش‌نیازهای تنظیمات ذخیره‌شده را بررسی کنید.' : 'در انتظار دریافت تنظیمات ذخیره‌شده.'}</p>
           {dirty && <p className={formStyles.unsaved} role="status">تغییرات هنوز ذخیره نشده‌اند؛ وضعیت آمادگی مربوط به تنظیمات ذخیره‌شده است.</p>}
           {!!savedSettings?.readinessIssues?.length && <ul aria-label="پیش‌نیازهای تحلیل">
@@ -324,8 +353,8 @@ export function DiagnosticAiWorkspace() {
         <div className={formStyles.usageMeta}><b>{limitsSnapshot ? dayFormat.format(new Date(limitsSnapshot.day)) : 'آمار امروز'}</b><span>{limitsSnapshot?.usage ? `${limitsSnapshot.usage.completed.toLocaleString('fa-IR')} تحلیل موفق · ${limitsSnapshot.usage.failed.toLocaleString('fa-IR')} خطا` : loadingLimits ? 'در حال دریافت آمار…' : limitsError || 'هنوز درخواستی ثبت نشده'}</span><button type="button" disabled={loadingLimits} onClick={() => { void loadLimits(); void loadUsage(); }}>بازخوانی</button></div>
         {usageError && <p role="alert" className={styles.error}>{usageError}</p>}
         {usage.length ? <div className={styles.scroll}><table>
-          <thead><tr>{['زمان تهران', 'مدل', 'توکن ورودی', 'توکن خروجی', 'نتیجه'].map(label => <th key={label} scope="col">{label}</th>)}</tr></thead>
-          <tbody>{usage.map(row => <tr key={row.id}><td>{dateFormat.format(new Date(row.startedAt))}</td><td><bdi>{row.model}</bdi></td><td>{row.inputTokens == null ? '—' : row.inputTokens.toLocaleString('fa-IR')}</td><td>{row.outputTokens == null ? '—' : row.outputTokens.toLocaleString('fa-IR')}</td><td><span className={styles.status}>{outcomes[row.outcome] ?? row.outcome}</span></td></tr>)}</tbody>
+          <thead><tr>{['زمان تهران', 'مدل', 'توکن ورودی', 'توکن خروجی', 'مبلغ رزروشده', 'نتیجه'].map(label => <th key={label} scope="col">{label}</th>)}</tr></thead>
+          <tbody>{usage.map(row => <tr key={row.id}><td>{dateFormat.format(new Date(row.startedAt))}</td><td><bdi>{row.model}</bdi></td><td>{row.inputTokens == null ? '—' : row.inputTokens.toLocaleString('fa-IR')}</td><td>{row.outputTokens == null ? '—' : row.outputTokens.toLocaleString('fa-IR')}</td><td>{row.reservedMicros == null ? '—' : dollars(row.reservedMicros)}</td><td><span className={styles.status}>{outcomes[row.outcome] ?? row.outcome}</span></td></tr>)}</tbody>
         </table></div> : !usageError && <p>{loadingUsage ? 'در حال دریافت سوابق…' : 'سابقه‌ای پیدا نشد.'}</p>}
         {cursor !== null && <button type="button" disabled={loadingUsage} onClick={() => void loadUsage(cursor)}>سوابق بیشتر</button>}
       </>}
@@ -351,6 +380,7 @@ export function DiagnosticAiWorkspace() {
       <summary>سهمیه‌ها و کنترل هزینه</summary>
       <section className={formStyles.limitsPanel} aria-labelledby="diagnostic-ai-limits-heading">
       <div className={formStyles.summaryHeading}><div><h2 id="diagnostic-ai-limits-heading">سهمیه‌ها و کنترل هزینه</h2><p>مقادیر واقعی از سرور خوانده می‌شوند؛ سقف سایت و هزینهٔ رزرو به ازای درخواست تنظیم کنید.</p></div><button type="button" disabled={loadingLimits || savingLimits} onClick={() => void loadLimits()}>بازخوانی سهمیه‌ها</button></div>
+      {limitsSnapshot && <div className={formStyles.readinessRow} aria-label="وضعیت پیکربندی محافظت"><span>پیکربندی کپچا: {limitsSnapshot.challengeReady ? 'ثبت شده' : 'ثبت نشده'}</span><span>پراکسی لبه: {limitsSnapshot.proxyConfigured ? 'تنظیم شده' : 'تنظیم نشده'}</span><small>این نشانگرها فقط وضعیت تنظیمات را گزارش می‌کنند، نه اتصال زنده یا اعتبار کلیدها.</small></div>}
       {limitsError && <p role="alert" className={formStyles.error}>{limitsError}</p>}
       {limitsMessage && <p role="status" className={formStyles.success}>{limitsMessage}</p>}
       {!limitsSnapshot ? <p role="status">{loadingLimits ? 'در حال دریافت سهمیه‌ها…' : 'سهمیه‌ها در دسترس نیستند؛ ابتدا دوباره دریافت کنید.'}</p> : <form onSubmit={saveLimits}>
