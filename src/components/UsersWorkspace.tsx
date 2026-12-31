@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { ArrowDownUp, Check, ChevronLeft, Eye, KeyRound, LoaderCircle, Pencil, Plus, RefreshCw, Search, ShieldCheck, SlidersHorizontal, Trash2, UserRound, UsersRound, X } from 'lucide-react';
+import { ArrowDownUp, Check, ChevronLeft, Eye, EyeOff, KeyRound, LoaderCircle, Pencil, Plus, RefreshCw, Search, ShieldCheck, SlidersHorizontal, Trash2, UserRound, UsersRound, X } from 'lucide-react';
 import { api, unwrapList } from '@/lib/api';
 import { useConfirm } from './ConfirmProvider';
 import { useToast } from './Toast';
@@ -64,6 +64,8 @@ export function UsersWorkspace() {
   const [passwordUser, setPasswordUser] = useState<UserRow | null>(null);
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
+  const [showNewPassword, setShowNewPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [passwordError, setPasswordError] = useState('');
   const [passwordSaving, setPasswordSaving] = useState(false);
   const [draft, setDraft] = useState<Draft>(blankDraft);
@@ -74,6 +76,8 @@ export function UsersWorkspace() {
     setPasswordUser(null);
     setNewPassword('');
     setConfirmPassword('');
+    setShowNewPassword(false);
+    setShowConfirmPassword(false);
     setPasswordError('');
   };
   const passwordDialogRef = useDialogFocus(Boolean(passwordUser), () => { if (!passwordSaving) closePasswordDialog(); });
@@ -304,8 +308,8 @@ export function UsersWorkspace() {
         <header><div><span className={styles.dialogIcon}><KeyRound size={19}/></span><div><h2 id="users-password-title">تغییر رمز عبور</h2><p>{fullName(passwordUser)} · {passwordUser.userName}</p></div></div><button type="button" onClick={closePasswordDialog} disabled={passwordSaving} aria-label="بستن"><X size={19}/></button></header>
         <form onSubmit={event => void changePassword(event)}>
           <p>رمز تازه به‌صورت امن ذخیره می‌شود. آن را از راه امن در اختیار کاربر بگذارید.</p>
-          <label>رمز جدید<input autoFocus type="password" autoComplete="new-password" dir="ltr" minLength={8} maxLength={1024} required value={newPassword} onChange={event => setNewPassword(event.target.value)}/></label>
-          <label>تکرار رمز جدید<input type="password" autoComplete="new-password" dir="ltr" minLength={8} maxLength={1024} required value={confirmPassword} onChange={event => setConfirmPassword(event.target.value)}/></label>
+          <label>رمز جدید<div className={styles.passwordInput}><input autoFocus type={showNewPassword ? 'text' : 'password'} autoComplete="new-password" minLength={8} maxLength={1024} required value={newPassword} onChange={event => setNewPassword(event.target.value)}/><button type="button" onClick={() => setShowNewPassword(value => !value)} aria-label={showNewPassword ? 'پنهان کردن رمز جدید' : 'نمایش رمز جدید'} aria-pressed={showNewPassword}>{showNewPassword ? <EyeOff size={17}/> : <Eye size={17}/>}</button></div></label>
+          <label>تکرار رمز جدید<div className={styles.passwordInput}><input type={showConfirmPassword ? 'text' : 'password'} autoComplete="new-password" minLength={8} maxLength={1024} required value={confirmPassword} onChange={event => setConfirmPassword(event.target.value)}/><button type="button" onClick={() => setShowConfirmPassword(value => !value)} aria-label={showConfirmPassword ? 'پنهان کردن تکرار رمز' : 'نمایش تکرار رمز'} aria-pressed={showConfirmPassword}>{showConfirmPassword ? <EyeOff size={17}/> : <Eye size={17}/>}</button></div></label>
           <small>حداقل ۸ نویسه؛ فقط حروف انگلیسی و عدد.</small>
           {passwordError && <div className={styles.passwordError} role="alert">{passwordError}</div>}
           <footer><button type="button" className={styles.cancel} disabled={passwordSaving} onClick={closePasswordDialog}>انصراف</button><button type="submit" className={styles.submit} disabled={passwordSaving}>{passwordSaving ? <LoaderCircle size={16} className={styles.spinning}/> : <KeyRound size={16}/>}{passwordSaving ? 'در حال ذخیره…' : 'ثبت رمز جدید'}</button></footer>
