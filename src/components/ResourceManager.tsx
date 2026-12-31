@@ -1548,24 +1548,6 @@ function RoleCatalogTable({
     </table>
   </div>;
 }
-function BrandLogo({ brand }: { brand: AnyRecord }) {
-  const [failed, setFailed] = useState(false);
-  return (
-    <span className="brand-library-logo">
-      {brand.logoUrl && !failed ? (
-        <img
-          src={resolveImageUrl(brand.logoUrl)}
-          alt={`لوگوی ${brand.name}`}
-          loading="lazy"
-          decoding="async"
-          onError={() => setFailed(true)}
-        />
-      ) : (
-        <Tag size={28} />
-      )}
-    </span>
-  );
-}
 function DiscountCampaignCards({
   rows,
   onEdit,
@@ -4452,7 +4434,6 @@ export function ResourceManager({ config, onAssignBrand, scopeProductId }: {
             rows={visibleRows.map(row => ({
               id: Number(norm(row, "brandId")), name: String(norm(row, "name")),
               active: Boolean(norm(row, "isActive")), summary: String(norm(row, "countryOfOrigin") || "—"),
-              icon: <BrandLogo key={String(norm(row, "logoUrl") ?? "")} brand={row} />,
             }))}
             onEdit={id => { const row = rowForId(id); if (row) void openEdit(row); }}
             onDetails={id => { const row = rowForId(id); if (row) void openDetails(row); }}

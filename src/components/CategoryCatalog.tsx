@@ -106,7 +106,7 @@ export function CategoryCatalogTable({ rows, variant = 'category', onBrowse, onE
     <thead><tr><th scope="col">{labels[0]}</th><th scope="col">{summaryLabel}</th>{(optionList || orderStatusList) && <th scope="col">ترتیب</th>}{skuList && <><th scope="col">قیمت (ریال)</th><th scope="col">موجودی</th></>}{variant !== 'tag' && <th scope="col">{orderStatusList ? 'وضعیت نهایی' : 'وضعیت'}</th>}<th scope="col"><span className={catalog.srOnly}>عملیات</span></th></tr></thead>
     <tbody>{rows.map(row => <tr key={row.id}>
       <td className={styles.identity}><button type="button" className={styles.open} onClick={() => row.hasChildren && onBrowse ? onBrowse(row.id) : onDetails(row.id)}>
-        {row.icon ?? <span className={styles.icon}><FolderTree size={20} aria-hidden="true" /></span>}
+        {row.icon ?? (variant !== 'brand' && <span className={styles.icon}><FolderTree size={20} aria-hidden="true" /></span>)}
         <span><b dir={skuList ? 'ltr' : undefined}>{row.name}</b>{!skuList && !orderStatusList && <small>شناسه {row.id.toLocaleString('fa-IR')}</small>}</span>
         {row.hasChildren && <ChevronLeft size={16} aria-hidden="true" />}
       </button></td>
