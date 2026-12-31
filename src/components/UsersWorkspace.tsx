@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Check, ChevronLeft, LoaderCircle, Pencil, Plus, RefreshCw, Search, ShieldCheck, Trash2, UserRound, UsersRound, X } from 'lucide-react';
+import { Check, ChevronLeft, KeyRound, LoaderCircle, Pencil, Plus, RefreshCw, Search, ShieldCheck, Trash2, UserRound, UsersRound, X } from 'lucide-react';
 import { api, unwrapList } from '@/lib/api';
 import { useConfirm } from './ConfirmProvider';
 import { useToast } from './Toast';
@@ -51,10 +51,45 @@ export function UsersWorkspace() {
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
   const [editing, setEditing] = useState<UserRow | null>(null);
+  const [passwordUser, setPasswordUser] = useState<UserRow | null>(null);
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [passwordError, setPasswordError] = useState('');
+  const [passwordSaving, setPasswordSaving] = useState(false);
   const [draft, setDraft] = useState<Draft>(blankDraft);
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
   const dialogRef = useDialogFocus(Boolean(editing), () => { if (!saving) setEditing(null); });
+  const closePasswordDialog = () => {
+    setPasswordUser(null);
+    setNewPassword('');
+    setConfirmPassword('');
+    setPasswordError('');
+  };
+  const passwordDialogRef = useDialogFocus(Boolean(passwordUser), () => { if (!passwordSaving) closePasswordDialog(); });
+  const changePassword = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!passwordUser || passwordSaving) return;
+    if (!/^[A-Za-z0-9]{8,1024}$/.test(newPassword)) {
+      setPasswordError('رمز باید حداقل ۸ نویسه و فقط شامل حروف انگلیسی و عدد باشد.');
+      return;
+    }
+    if (newPassword !== confirmPassword) {
+      setPasswordError('رمز جدید و تکرار آن یکسان نیستند.');
+      return;
+    }
+    setPasswordSaving(true);
+    setPasswordError('');
+    try {
+      await api(`api/Users/ChangePassword/${encodeURIComponent(String(passwordUser.userId))}`, {
+        method: 'PUT', body: { newPassword, confirmPassword },
+      });
+      show(`رمز عبور ${fullName(passwordUser)} تغییر کرد. رمز تازه را از راه امن به کاربر برسانید.`);
+      closePasswordDialog();
+    } catch (cause) {
+      setPasswordError(cause instanceof Error ? cause.message : 'تغییر رمز انجام نشد.');
+    } finally { setPasswordSaving(false); }
+  };
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -203,7 +238,7 @@ export function UsersWorkspace() {
                 <td data-label="موبایل" dir="ltr">{user.phoneNumber || '—'}</td>
                 <td data-label="نقش"><span className={styles.role}><ShieldCheck size={14} />{user.roleName || 'بدون نقش'}</span></td>
                 <td data-label="وضعیت"><button type="button" className={`${styles.status} ${user.isActive ? styles.active : styles.inactive}`} onClick={() => void toggleActive(user)} aria-label={`${statusText(user)}؛ تغییر وضعیت ${fullName(user)}`}><span />{statusText(user)}</button></td>
-                <td data-label="عملیات"><div className={styles.actions}><button type="button" onClick={() => startEdit(user)} aria-label={`ویرایش ${fullName(user)}`}><Pencil size={15} /><span>ویرایش</span></button><button type="button" className={styles.delete} onClick={() => void remove(user)} aria-label={`حذف ${fullName(user)}`}><Trash2 size={15} /><span>حذف</span></button></div></td>
+                <td data-label="عملیات"><div className={styles.actions}><button type="button" onClick={() => startEdit(user)} aria-label={`ویرایش ${fullName(user)}`} title="ویرایش"><Pencil size={15} /><span>ویرایش</span></button><button type="button" onClick={() => setPasswordUser(user)} aria-label={`تغییر رمز ${fullName(user)}`} title="تغییر رمز"><KeyRound size={15} /><span>تغییر رمز</span></button><button type="button" className={styles.delete} onClick={() => void remove(user)} aria-label={`حذف ${fullName(user)}`} title="حذف"><Trash2 size={15} /><span>حذف</span></button></div></td>
               </tr>)}</tbody>
             </table>
           </div>
@@ -225,6 +260,19 @@ export function UsersWorkspace() {
           {editing.userId > 0 && <label className={styles.activeField}><input type="checkbox" checked={draft.isActive} onChange={event => setDraft(value => ({ ...value, isActive: event.target.checked }))} /> حساب فعال باشد</label>}
         </div>
         <footer><button type="button" className={styles.cancel} disabled={saving} onClick={() => setEditing(null)}>انصراف</button><button type="button" className={styles.submit} disabled={saving || !draft.roleName} onClick={() => void save()}>{saving ? <LoaderCircle size={16} className={styles.spinning} /> : <Check size={16} />}{saving ? 'در حال ذخیره…' : editing.userId ? 'ذخیره تغییرات' : 'ثبت کاربر'}</button></footer>
+      </section>
+    </div>}
+    {passwordUser && <div className={styles.overlay} role="presentation" onMouseDown={event => { if (event.target === event.currentTarget && !passwordSaving) closePasswordDialog(); }}>
+      <section ref={passwordDialogRef} tabIndex={-1} className={styles.passwordDialog} role="dialog" aria-modal="true" aria-labelledby="users-password-title">
+        <header><div><span className={styles.dialogIcon}><KeyRound size={19}/></span><div><h2 id="users-password-title">تغییر رمز عبور</h2><p>{fullName(passwordUser)} · {passwordUser.userName}</p></div></div><button type="button" onClick={closePasswordDialog} disabled={passwordSaving} aria-label="بستن"><X size={19}/></button></header>
+        <form onSubmit={event => void changePassword(event)}>
+          <p>رمز تازه به‌صورت امن ذخیره می‌شود. آن را از راه امن در اختیار کاربر بگذارید.</p>
+          <label>رمز جدید<input autoFocus type="password" autoComplete="new-password" dir="ltr" minLength={8} maxLength={1024} required value={newPassword} onChange={event => setNewPassword(event.target.value)}/></label>
+          <label>تکرار رمز جدید<input type="password" autoComplete="new-password" dir="ltr" minLength={8} maxLength={1024} required value={confirmPassword} onChange={event => setConfirmPassword(event.target.value)}/></label>
+          <small>حداقل ۸ نویسه؛ فقط حروف انگلیسی و عدد.</small>
+          {passwordError && <div className={styles.passwordError} role="alert">{passwordError}</div>}
+          <footer><button type="button" className={styles.cancel} disabled={passwordSaving} onClick={closePasswordDialog}>انصراف</button><button type="submit" className={styles.submit} disabled={passwordSaving}>{passwordSaving ? <LoaderCircle size={16} className={styles.spinning}/> : <KeyRound size={16}/>}{passwordSaving ? 'در حال ذخیره…' : 'ثبت رمز جدید'}</button></footer>
+        </form>
       </section>
     </div>}
   </main>;

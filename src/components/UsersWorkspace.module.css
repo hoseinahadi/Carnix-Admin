@@ -113,3 +113,19 @@
   .dialog { max-height: 95dvh; border-radius: 12px; }
   .form { grid-template-columns: 1fr; gap: 11px; padding: 15px; }
 }
+.passwordDialog { display:flex; flex-direction:column; width:min(500px,100%); max-height:min(88dvh,680px); overflow:hidden; border:1px solid #dce4ef; border-radius:14px; outline:0; background:#fff; box-shadow:0 24px 70px #17294424; }
+.passwordDialog > header { display:flex; align-items:center; justify-content:space-between; gap:14px; padding:17px 20px; border-bottom:1px solid #dce4ef; }
+.passwordDialog > header > div { display:flex; align-items:center; gap:11px; }
+.passwordDialog h2 { margin:0; color:#172944; font-size:16px; }
+.passwordDialog header p { margin:3px 0 0; color:#607084; font-size:11px; }
+.passwordDialog > header > button { display:grid; place-items:center; width:36px; height:36px; border:1px solid #dce4ef; border-radius:8px; background:#fff; color:#536987; }
+.passwordDialog form { display:grid; gap:13px; padding:20px; }
+.passwordDialog form > p { margin:0 0 3px; color:#607084; font-size:12px; line-height:1.8; }
+.passwordDialog form > label { display:grid; gap:6px; color:#394e6a; font-size:12px; font-weight:700; }
+.passwordDialog form > label > input { min-height:42px; padding:0 11px; border:1px solid #dce4ef; border-radius:8px; outline:0; color:#172944; }
+.passwordDialog form > label > input:focus { border-color:#2456ce; box-shadow:0 0 0 3px #eff4ff; }
+.passwordDialog form > small { color:#607084; font-size:11px; }
+.passwordDialog form > footer { display:flex; justify-content:flex-end; gap:8px; margin:4px -20px -20px; padding:14px 20px; border-top:1px solid #dce4ef; }
+.passwordError { padding:10px 12px; border:1px solid #f2c9ce; border-radius:8px; background:#fff5f6; color:#a52636; font-size:12px; }
+.actions { flex-wrap:wrap; }
+@media(max-width:760px){.passwordDialog{max-height:95dvh}.passwordDialog form{padding:15px}.passwordDialog form > footer{margin:4px -15px -15px;padding:12px 15px}}
