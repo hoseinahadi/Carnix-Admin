@@ -246,11 +246,6 @@ export function DiagnosticAiWorkspace() {
   }
 
   return <section className={`${styles.workspace} ${formStyles.page}`} dir="rtl">
-    <section className={formStyles.savedConnection} aria-label="وضعیت تنظیمات هوش مصنوعی">
-      <header><div><strong>تنظیمات ذخیره‌شده</strong><span className={savedSettings?.providerReady ? formStyles.readyBadge : formStyles.notReadyBadge}>{savedSettings?.enabled ? 'تحلیل فعال' : 'تحلیل غیرفعال'}</span></div><span>{savedSettings?.providerReady ? 'پیش‌نیازهای پیکربندی کامل‌اند' : savedSettings ? 'نیازمند بررسی تنظیمات' : loadingSettings ? 'در حال دریافت تنظیمات…' : 'تنظیمات دریافت نشد'}</span></header>
-      <div className={formStyles.savedConnectionGrid}><div><small>سرویس‌دهنده</small><b>{providers.find(item => item.id === savedSettings?.providerName)?.name || savedSettings?.providerName || 'انتخاب نشده'}</b></div><div><small>مدل تحلیل</small><bdi>{savedSettings?.model || 'انتخاب نشده'}</bdi></div><div><small>کلید API</small><b>{savedSettings?.apiKeyConfigured ? 'ثبت شده' : 'ثبت نشده'}</b></div><button type="button" disabled={!settingsLoaded || saving} onClick={() => setConnectionOpen(true)}>تنظیم اتصال <Pencil size={15}/></button></div>
-      {!!savedSettings?.readinessIssues?.length && <ul className={formStyles.savedIssues} aria-label="پیش‌نیازهای تحلیل">{savedSettings.readinessIssues.map(issue => <li key={issue}>{issue}</li>)}</ul>}
-    </section>
     <section className={formStyles.usageSummary} aria-label="خلاصهٔ مصرف امروز">
       <header className={formStyles.summaryHeading}><div><h2>مصرف امروز</h2><p>{limitsSnapshot ? dayFormat.format(new Date(limitsSnapshot.day)) + ' · روز بر اساس UTC' : 'آمار درخواست‌های پذیرفته‌شده'}</p></div><button type="button" disabled={loadingLimits} onClick={() => void loadLimits()}>بازخوانی</button></header>
       {limitsError && <p role="alert" className={formStyles.error}>{limitsError}</p>}
@@ -264,6 +259,11 @@ export function DiagnosticAiWorkspace() {
         </div>
         {!!usageWarnings.length && <ul className={formStyles.usageWarnings} aria-label="هشدارهای مصرف">{usageWarnings.map(warning => <li key={warning}>{warning}</li>)}</ul>}
       </>}
+    </section>
+    <section className={formStyles.savedConnection} aria-label="وضعیت تنظیمات هوش مصنوعی">
+      <header><div><strong>تنظیمات ذخیره‌شده</strong><span className={savedSettings?.providerReady ? formStyles.readyBadge : formStyles.notReadyBadge}>{savedSettings?.enabled ? 'تحلیل فعال' : 'تحلیل غیرفعال'}</span></div><span>{savedSettings?.providerReady ? 'پیش‌نیازهای پیکربندی کامل‌اند' : savedSettings ? 'نیازمند بررسی تنظیمات' : loadingSettings ? 'در حال دریافت تنظیمات…' : 'تنظیمات دریافت نشد'}</span></header>
+      <div className={formStyles.savedConnectionGrid}><div><small>سرویس‌دهنده</small><b>{providers.find(item => item.id === savedSettings?.providerName)?.name || savedSettings?.providerName || 'انتخاب نشده'}</b></div><div><small>مدل تحلیل</small><bdi>{savedSettings?.model || 'انتخاب نشده'}</bdi></div><div><small>کلید API</small><b>{savedSettings?.apiKeyConfigured ? 'ثبت شده' : 'ثبت نشده'}</b></div><button type="button" disabled={!settingsLoaded || saving} onClick={() => setConnectionOpen(true)}>تنظیم اتصال <Pencil size={15}/></button></div>
+      {!!savedSettings?.readinessIssues?.length && <ul className={formStyles.savedIssues} aria-label="پیش‌نیازهای تحلیل">{savedSettings.readinessIssues.map(issue => <li key={issue}>{issue}</li>)}</ul>}
     </section>
     <nav className={formStyles.tabs} role="tablist" aria-label="بخش‌های هوش مصنوعی عیب‌یابی">
       {([['models', 'مدل‌ها و قیمت‌ها'], ['prompt', 'دستور تحلیل'], ['usage', 'سوابق مصرف']] as const).map(([id, label]) =>
