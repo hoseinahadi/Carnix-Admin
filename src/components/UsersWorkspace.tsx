@@ -25,6 +25,7 @@ type Role = { roleId: number; roleName: string; displayName?: string; roleLevel?
 type TabKey = 'all' | 'admins' | 'active' | 'inactive';
 type SortKey = 'id' | 'name' | 'lastLogin';
 type Draft = { userName: string; name: string; family: string; phoneNumber: string; email: string; roleName: string; password: string; confirmPassword: string; isActive: boolean };
+type RoleDraft = { roleName: string; displayName: string; description: string };
 
 const blankDraft: Draft = { userName: '', name: '', family: '', phoneNumber: '', email: '', roleName: '', password: '', confirmPassword: '', isActive: true };
 const tabs: Array<{ key: TabKey; label: string }> = [
@@ -51,6 +52,10 @@ export function UsersWorkspace() {
   const [roleFilter, setRoleFilter] = useState('');
   const [sortBy, setSortBy] = useState<SortKey>('id');
   const [catalogDialog, setCatalogDialog] = useState<'filter' | 'sort' | null>(null);
+  const [roleDialogOpen, setRoleDialogOpen] = useState(false);
+  const [roleDraft, setRoleDraft] = useState<RoleDraft>({ roleName: '', displayName: '', description: '' });
+  const [roleSaving, setRoleSaving] = useState(false);
+  const [roleError, setRoleError] = useState('');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
@@ -64,7 +69,7 @@ export function UsersWorkspace() {
   const [draft, setDraft] = useState<Draft>(blankDraft);
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
-  const dialogRef = useDialogFocus(Boolean(editing), () => { if (!saving) setEditing(null); });
+  const dialogRef = useDialogFocus(Boolean(editing) && !roleDialogOpen, () => { if (!saving) setEditing(null); });
   const closePasswordDialog = () => {
     setPasswordUser(null);
     setNewPassword('');
@@ -74,6 +79,7 @@ export function UsersWorkspace() {
   const passwordDialogRef = useDialogFocus(Boolean(passwordUser), () => { if (!passwordSaving) closePasswordDialog(); });
   const detailDialogRef = useDialogFocus(Boolean(detailUser), () => setDetailUser(null));
   const catalogDialogRef = useDialogFocus(Boolean(catalogDialog), () => setCatalogDialog(null));
+  const roleDialogRef = useDialogFocus(roleDialogOpen, () => { if (!roleSaving) setRoleDialogOpen(false); });
   const changePassword = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (!passwordUser || passwordSaving) return;
@@ -220,6 +226,31 @@ export function UsersWorkspace() {
   };
 
   const statusText = (user: UserRow) => user.isActive ? 'فعال' : 'غیرفعال';
+  const createRole = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (roleSaving) return;
+    const roleName = roleDraft.roleName.trim();
+    const displayName = roleDraft.displayName.trim();
+    if (!/^[A-Za-z][A-Za-z0-9._-]{1,49}$/.test(roleName)) {
+      setRoleError('نام فنی نقش باید با حرف انگلیسی شروع شود و فقط حروف، عدد، نقطه، خط تیره یا زیرخط داشته باشد.');
+      return;
+    }
+    if (!displayName) { setRoleError('عنوان نمایشی نقش را وارد کنید.'); return; }
+    setRoleSaving(true); setRoleError('');
+    try {
+      await api('api/Roles/Create', { method: 'POST', body: {
+        roleName, displayName, description: roleDraft.description.trim(), isActive: true, roleLevel: null,
+      } });
+      const availableRoles = unwrapList(await api('api/Roles/GetAll')) as Role[];
+      setRoles(availableRoles.filter(role => role.isActive !== false));
+      setDraft(current => ({ ...current, roleName }));
+      setRoleDialogOpen(false);
+      setRoleDraft({ roleName: '', displayName: '', description: '' });
+      show(`نقش «${displayName}» ساخته و برای این کاربر انتخاب شد.`);
+    } catch (cause) {
+      setRoleError(cause instanceof Error ? cause.message : 'ساخت نقش انجام نشد.');
+    } finally { setRoleSaving(false); }
+  };
 
   return <main className={styles.page}>
     <header className={styles.heading}>
@@ -265,7 +296,7 @@ export function UsersWorkspace() {
           <label>نام خانوادگی<input autoComplete="family-name" value={draft.family} onChange={event => setDraft(value => ({ ...value, family: event.target.value }))} /></label>
           <label>موبایل<input dir="ltr" inputMode="tel" autoComplete="tel" value={draft.phoneNumber} onChange={event => setDraft(value => ({ ...value, phoneNumber: event.target.value }))} /></label>
           <label>ایمیل<input dir="ltr" type="email" autoComplete="email" value={draft.email} onChange={event => setDraft(value => ({ ...value, email: event.target.value }))} /></label>
-          <label>نقش *<select value={draft.roleName} onChange={event => setDraft(value => ({ ...value, roleName: event.target.value }))}><option value="">انتخاب نقش</option>{roles.map(role => <option key={role.roleId} value={role.roleName}>{role.displayName || role.roleName}</option>)}</select>{!roles.length && <small className={styles.help}>فهرست نقش‌ها دریافت نشد؛ برای ثبت تغییر نقش، فهرست نقش‌ها را بررسی کنید.</small>}</label>
+          <div className={styles.roleField}><label>نقش *<select value={draft.roleName} onChange={event => setDraft(value => ({ ...value, roleName: event.target.value }))}><option value="">انتخاب نقش</option>{roles.map(role => <option key={role.roleId} value={role.roleName}>{role.displayName || role.roleName}</option>)}</select>{!roles.length && <small className={styles.help}>فهرست نقش‌ها دریافت نشد؛ برای ثبت تغییر نقش، فهرست نقش‌ها را بررسی کنید.</small>}</label><button type="button" className={styles.roleCreateButton} onClick={() => { setRoleError(''); setRoleDialogOpen(true); }}><Plus size={14}/>نقش جدید</button></div>
           {!editing.userId && <><label>رمز عبور *<input type="password" autoComplete="new-password" value={draft.password} onChange={event => setDraft(value => ({ ...value, password: event.target.value }))} /></label><label>تکرار رمز عبور *<input type="password" autoComplete="new-password" value={draft.confirmPassword} onChange={event => setDraft(value => ({ ...value, confirmPassword: event.target.value }))} /></label></>}
           {editing.userId > 0 && <label className={styles.activeField}><input type="checkbox" checked={draft.isActive} onChange={event => setDraft(value => ({ ...value, isActive: event.target.checked }))} /> حساب فعال باشد</label>}
         </div>
@@ -282,6 +313,19 @@ export function UsersWorkspace() {
           <small>حداقل ۸ نویسه؛ فقط حروف انگلیسی و عدد.</small>
           {passwordError && <div className={styles.passwordError} role="alert">{passwordError}</div>}
           <footer><button type="button" className={styles.cancel} disabled={passwordSaving} onClick={closePasswordDialog}>انصراف</button><button type="submit" className={styles.submit} disabled={passwordSaving}>{passwordSaving ? <LoaderCircle size={16} className={styles.spinning}/> : <KeyRound size={16}/>}{passwordSaving ? 'در حال ذخیره…' : 'ثبت رمز جدید'}</button></footer>
+        </form>
+      </section>
+    </div>}
+    {roleDialogOpen && <div className={`${styles.overlay} ${styles.roleOverlay}`} role="presentation" onMouseDown={event => { if (event.target === event.currentTarget && !roleSaving) setRoleDialogOpen(false); }}>
+      <section ref={roleDialogRef} tabIndex={-1} className={styles.roleDialog} role="dialog" aria-modal="true" aria-labelledby="users-role-title">
+        <header><div><span className={styles.dialogIcon}><ShieldCheck size={19}/></span><div><h2 id="users-role-title">ساخت نقش جدید</h2><p>نقش بعد از ساخت در همین فرم انتخاب می‌شود.</p></div></div><button type="button" onClick={() => setRoleDialogOpen(false)} disabled={roleSaving} aria-label="بستن"><X size={19}/></button></header>
+        <form onSubmit={event => void createRole(event)}>
+          <label>نام فنی نقش *<input autoFocus dir="ltr" autoComplete="off" maxLength={50} placeholder="مثلاً ContentEditor" value={roleDraft.roleName} onChange={event => setRoleDraft(current => ({ ...current, roleName: event.target.value }))}/><small>با حرف انگلیسی شروع شود؛ از این شناسه در دسترسی‌های سیستم استفاده می‌شود.</small></label>
+          <label>عنوان نمایشی *<input maxLength={100} placeholder="مثلاً ویراستار محتوا" value={roleDraft.displayName} onChange={event => setRoleDraft(current => ({ ...current, displayName: event.target.value }))}/></label>
+          <label>توضیحات<input maxLength={500} value={roleDraft.description} onChange={event => setRoleDraft(current => ({ ...current, description: event.target.value }))}/></label>
+          <p className={styles.roleNote}>این نقش بدون دسترسی اختصاصی ساخته می‌شود؛ دسترسی‌های آن را می‌توانید بعداً از صفحهٔ «تنظیم دسترسی‌ها» تعریف کنید.</p>
+          {roleError && <div className={styles.passwordError} role="alert">{roleError}</div>}
+          <footer><button type="button" className={styles.cancel} disabled={roleSaving} onClick={() => setRoleDialogOpen(false)}>انصراف</button><button type="submit" className={styles.submit} disabled={roleSaving || !roleDraft.roleName.trim() || !roleDraft.displayName.trim()}>{roleSaving ? <LoaderCircle size={16} className={styles.spinning}/> : <Plus size={16}/>} {roleSaving ? 'در حال ساخت…' : 'ساخت و انتخاب نقش'}</button></footer>
         </form>
       </section>
     </div>}
