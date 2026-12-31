@@ -38,6 +38,9 @@ const ProductAssetsWorkspace = dynamicWorkspace(() =>
 const AccessWorkspace = dynamicWorkspace(() =>
   import('@/components/AccessWorkspace').then(module => ({ default: module.AccessWorkspace })),
 );
+const UsersWorkspace = dynamicWorkspace(() =>
+  import('@/components/UsersWorkspace').then(module => ({ default: module.UsersWorkspace })),
+);
 const SalesWorkspace = dynamicWorkspace(() =>
   import('@/components/SalesWorkspace').then(module => ({ default: module.SalesWorkspace })),
 );
@@ -79,6 +82,7 @@ export default function Page() {
   const withWorkspace = (content: ReactNode) => <><WorkspaceNav section={section} />{content}</>;
 
   if (section === 'permissions' || section === 'roles') return <AccessWorkspace section={section}/>;
+  if (section === 'users') return <UsersWorkspace />;
   if (section === 'productTools') return <ProductTools />;
   if (section === 'featureValues') return <FeatureValuesWorkspace />;
   if (section === 'skus') return <SkuWorkspace />;
