@@ -2353,6 +2353,9 @@ export function ResourceManager({ config, onAssignBrand, scopeProductId }: {
   const isProduct = config.key === "products";
   const isCategory = config.key === "categories";
   const isBrand = config.key === "brands";
+  const isVehicleMake = config.key === "vehiclesMakes";
+  const isVehicleModel = config.key === "vehiclesModels";
+  const isVehicleCatalog = isVehicleMake || isVehicleModel;
   const isFeature = config.key === "features";
   const isCategoryFeature = config.key === "categoryFeatures";
   const isFeatureOptions = config.key === "featureOptions";
@@ -2367,12 +2370,13 @@ export function ResourceManager({ config, onAssignBrand, scopeProductId }: {
   const isPaymentMethod = config.key === "paymentMethods";
   const isFlatReference = isBrand || isFeatureList || isTag || isScopedSku || isOrderStatus;
   const isReferenceList = isCategory || isFlatReference;
-  const isCatalogList = isProduct || isReferenceList;
+  const isCatalogList = isProduct || isReferenceList || isVehicleCatalog;
   const [referenceFilter, setReferenceFilter] = useState("");
+  const [vehicleMakeFilter, setVehicleMakeFilter] = useState("");
   const [catalogColumns, setCatalogColumns] = useState<ProductColumn[]>(() => productColumns.map(([key]) => key));
   const searchInputRef = useRef<HTMLInputElement>(null);
   const [page, setPage] = useState(1);
-  const [pageSize, setPageSize] = useState(() => isReferenceList ? 10 : Number(config.list.defaultQuery?.pageSize || 25));
+  const [pageSize, setPageSize] = useState(() => isReferenceList || isVehicleCatalog ? 10 : Number(config.list.defaultQuery?.pageSize || 25));
   const [productFilters, setProductFilters] = useState({
     brandId: "",
     categoryId: "",
@@ -2583,7 +2587,7 @@ export function ResourceManager({ config, onAssignBrand, scopeProductId }: {
     setSelected(null);
     setEditing(null);
     setPage(1);
-    setPageSize(isReferenceList ? 10 : Number(config.list.defaultQuery?.pageSize || 25));
+    setPageSize(isReferenceList || isVehicleCatalog ? 10 : Number(config.list.defaultQuery?.pageSize || 25));
     setQuery("");
     setProductFilters({
       brandId: "",
@@ -3550,6 +3554,8 @@ export function ResourceManager({ config, onAssignBrand, scopeProductId }: {
   }, [isCategory, isReferenceList, categoryRows, rows, query, referenceFilter, isBrand, isCategoryFeature, isFeatureOptions, optionFeatureId, isScopedSku, isOrderStatus, config.idKey]);
   const activeReferenceCount = referenceRows.filter(row => Boolean(norm(row, "isActive"))).length;
   const referenceCounts = { "": referenceRows.length, active: activeReferenceCount, inactive: referenceRows.length - activeReferenceCount };
+  const vehicleActiveCount = rows.filter(row => Boolean(norm(row, "isActive"))).length;
+  const vehicleCounts = { "": rows.length, active: vehicleActiveCount, inactive: rows.length - vehicleActiveCount };
   const filteredRows = useMemo(() => {
     if (isReferenceList) {
       const result = referenceRows.filter(row => !categoryFilters.active ||
@@ -3560,6 +3566,24 @@ export function ResourceManager({ config, onAssignBrand, scopeProductId }: {
         ? String(norm(a, nameKey) ?? "").localeCompare(String(norm(b, nameKey) ?? ""), "fa")
         : categoryFilters.sortBy === "newest" ? id(b) - id(a)
         : Number(norm(a, "displayOrder") ?? 0) - Number(norm(b, "displayOrder") ?? 0) || id(a) - id(b));
+    }
+    if (isVehicleCatalog) {
+      const term = normalizeCategorySearch(query);
+      const result = rows.filter(row => {
+        if (categoryFilters.active && Boolean(norm(row, "isActive")) !== (categoryFilters.active === "active")) return false;
+        if (isVehicleModel && vehicleMakeFilter && String(norm(row, "vehicleMakeId")) !== vehicleMakeFilter) return false;
+        if (!term) return true;
+        const makeName = isVehicleModel
+          ? vehicleMakeOptions.find(option => option.value === String(norm(row, "vehicleMakeId")))?.label ?? ""
+          : "";
+        const searchable = [norm(row, "name"), norm(row, "countryOfOrigin"), norm(row, "bodyType"), makeName, norm(row, config.idKey)]
+          .filter(value => value !== undefined && value !== null).join(" ");
+        return normalizeCategorySearch(searchable).includes(term);
+      });
+      const id = (row: AnyRecord) => Number(norm(row, config.idKey));
+      return result.sort((a, b) => categoryFilters.sortBy === "name"
+        ? String(norm(a, "name") ?? "").localeCompare(String(norm(b, "name") ?? ""), "fa")
+        : categoryFilters.sortBy === "newest" ? id(b) - id(a) : id(a) - id(b));
     }
     if (isProduct) return rows;
     const term = query.trim().toLocaleLowerCase();
@@ -3573,8 +3597,8 @@ export function ResourceManager({ config, onAssignBrand, scopeProductId }: {
       : userSort === "last-login"
         ? new Date(b.lastLoginAt || 0).getTime() - new Date(a.lastLoginAt || 0).getTime()
         : Number(b.userId || 0) - Number(a.userId || 0));
-  }, [rows, query, config.key, isProduct, isReferenceList, isCategoryFeature, isOrderStatus, config.idKey, referenceRows, categoryFilters, userSegment, userSort]);
-  const categoryLocal = isReferenceList;
+  }, [rows, query, config.key, isProduct, isReferenceList, isVehicleCatalog, isVehicleModel, isCategoryFeature, isOrderStatus, config.idKey, referenceRows, categoryFilters, userSegment, userSort, vehicleMakeFilter, vehicleMakeOptions]);
+  const categoryLocal = isReferenceList || isVehicleCatalog;
   const pagedRows =
     serverPaged && !categoryLocal
       ? filteredRows
@@ -3602,11 +3626,11 @@ export function ResourceManager({ config, onAssignBrand, scopeProductId }: {
   const listLoading = isCategory ? categoryLoading : loading;
   const listError = isCategory ? categoryError : error;
   useEffect(() => {
-    if (isReferenceList && !listLoading && !listError) {
+    if (categoryLocal && !listLoading && !listError) {
       const last = Math.max(1, Math.ceil(filteredRows.length / pageSize));
       if (page > last) setPage(last);
     }
-  }, [isReferenceList, listLoading, listError, filteredRows.length, page, pageSize]);
+  }, [categoryLocal, listLoading, listError, filteredRows.length, page, pageSize]);
   const hasNext =
     serverPaged && !categoryLocal
       ? Number(total) > page * pageSize ||
@@ -3627,7 +3651,8 @@ export function ResourceManager({ config, onAssignBrand, scopeProductId }: {
       (config.key === "categories" &&
         (categoryFilters.active ||
           categoryFilters.sortBy !== "order" ||
-          categoryBrowsePath.length)),
+          categoryBrowsePath.length)) ||
+      (isVehicleCatalog && (categoryFilters.active || categoryFilters.sortBy !== "order" || Boolean(vehicleMakeFilter))),
   );
   const clearActiveFilters = () => {
     setQuery("");
@@ -3640,6 +3665,7 @@ export function ResourceManager({ config, onAssignBrand, scopeProductId }: {
     });
     setCategoryFilters({ active: "", sortBy: "order" });
     setCategoryBrowsePath([]);
+    setVehicleMakeFilter("");
     window.requestAnimationFrame(() => searchInputRef.current?.focus());
   };
 
@@ -4077,6 +4103,7 @@ export function ResourceManager({ config, onAssignBrand, scopeProductId }: {
           </button>
         )}
       </div>
+      {isVehicleCatalog && <nav className="vehicle-catalog-status" aria-label={`فیلتر وضعیت ${config.title}`}>{([['','همه'],['active','فعال'],['inactive','غیرفعال']] as const).map(([value,label])=><button key={value || 'all'} type="button" aria-pressed={categoryFilters.active===value} className={categoryFilters.active===value?'active':''} onClick={()=>{setPage(1);setCategoryFilters(current=>({...current,active:value}));}}><span>{label}</span><b>{vehicleCounts[value].toLocaleString('fa-IR')}</b></button>)}</nav>}
       <div
         className={`toolbar ${config.key === "products" || config.key === "categories" ? "products-toolbar" : ""}`}
       >
@@ -4087,9 +4114,9 @@ export function ResourceManager({ config, onAssignBrand, scopeProductId }: {
             value={query}
             onChange={(event) => {
               setQuery(event.target.value);
-              if (config.key === "categories" || config.key === "users") setPage(1);
+              if (config.key === "categories" || config.key === "users" || isVehicleCatalog) setPage(1);
             }}
-            placeholder={config.searchKey ? "جست‌وجو..." : "فیلتر در نتایج..."}
+            placeholder={isVehicleMake ? "جست‌وجوی خودروساز یا کشور" : isVehicleModel ? "جست‌وجوی مدل، خودروساز یا نوع بدنه" : config.searchKey ? "جست‌وجو..." : "فیلتر در نتایج..."}
             aria-label={`جست‌وجوی ${config.title}`}
             aria-keyshortcuts="/"
           />
@@ -4104,6 +4131,7 @@ export function ResourceManager({ config, onAssignBrand, scopeProductId }: {
             </button>
           )}
         </div>
+        {isVehicleModel && <label className="vehicle-make-filter"><span>خودروساز</span><select value={vehicleMakeFilter} onChange={event=>{setVehicleMakeFilter(event.target.value);setPage(1);}}><option value="">همه خودروسازها</option>{vehicleMakeOptions.map(option=><option key={option.value} value={option.value}>{option.label}</option>)}</select></label>}
         <button type="button" onClick={() => void load()} className="ghost">
           ↻ بروزرسانی
         </button>
