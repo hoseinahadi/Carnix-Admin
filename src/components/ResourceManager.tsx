@@ -4359,7 +4359,7 @@ export function ResourceManager({ config, onAssignBrand, scopeProductId }: {
           />
         ) : (
           <div className="table-wrap">
-            <table>
+            <table className={`resource-data-table${isVehicleMake ? " resource-vehicle-makes" : ""}${isVehicleModel ? " resource-vehicle-models" : ""}`}>
               <thead>
                 <tr>
                   {config.columns.map((column) => (
@@ -4391,7 +4391,7 @@ export function ResourceManager({ config, onAssignBrand, scopeProductId }: {
                       tabIndex={0}
                     >
                       {config.columns.map((column) => (
-                        <td key={column.key}>
+                        <td key={column.key} data-label={column.label}>
                           {config.key === "categories" &&
                           column.key === "name" ? (
                             <div className="category-name-cell">
@@ -4459,6 +4459,7 @@ export function ResourceManager({ config, onAssignBrand, scopeProductId }: {
                       ))}
                       <td
                         className="actions"
+                        data-label="عملیات"
                         onClick={(event) => event.stopPropagation()}
                       >
                         {!config.readOnly && config.update && (
