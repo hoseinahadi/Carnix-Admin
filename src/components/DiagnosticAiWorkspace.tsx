@@ -14,6 +14,7 @@ type Settings = {
 };
 type Usage = { id: number; isGuest: boolean; userId?: number; model: string; outcome: string; startedAt: string; durationMs?: number };
 type UsagePage = { items: Usage[]; nextBeforeId: number | null };
+type AiTab = 'models' | 'connection' | 'prompt' | 'usage';
 const dateFormat = new Intl.DateTimeFormat('fa-IR', { dateStyle: 'medium', timeStyle: 'short' });
 const outcomes: Record<string, string> = {
   started: 'در حال اجرا', completed: 'موفق', incomplete: 'ناتمام', timeout: 'پایان مهلت',
@@ -54,6 +55,7 @@ export function DiagnosticAiWorkspace() {
   const [loadingModels, setLoadingModels] = useState(false);
   const [saving, setSaving] = useState(false);
   const [promptExpanded, setPromptExpanded] = useState(false);
+  const [activeTab, setActiveTab] = useState<AiTab>('models');
   const [settingsError, setSettingsError] = useState('');
   const [usageError, setUsageError] = useState('');
   const [message, setMessage] = useState('');
@@ -165,8 +167,12 @@ export function DiagnosticAiWorkspace() {
   return <section className={`${styles.workspace} ${formStyles.page}`} dir="rtl">
     <header className={styles.hero}><div><h1>هوش مصنوعی عیب‌یابی</h1>
       <p>انتخاب مدل از Hugging Face یا سرویس‌دهنده‌های OpenAI-compatible و مدیریت سوابق مصرف.</p></div></header>
+    <nav className={formStyles.tabs} role="tablist" aria-label="بخش‌های هوش مصنوعی عیب‌یابی">
+      {([['models', 'مدل‌ها و قیمت‌ها'], ['connection', 'تنظیم اتصال'], ['prompt', 'دستور تحلیل'], ['usage', 'سوابق مصرف']] as const).map(([id, label]) =>
+        <button key={id} type="button" role="tab" aria-selected={activeTab === id} className={activeTab === id ? formStyles.activeTab : ''} onClick={() => setActiveTab(id)}>{label}</button>)}
+    </nav>
     <div className={styles.panel}>
-      <h2>اتصال و تنظیم تحلیل</h2>
+      <h2>{activeTab === 'models' ? 'مدل‌ها و قیمت‌ها' : activeTab === 'connection' ? 'اتصال به سرویس‌دهنده' : activeTab === 'prompt' ? 'دستور تحلیل' : 'سوابق مصرف'}</h2>
       {settingsError && <p role="alert" className={styles.error}>{settingsError}</p>}
       {message && <p role="status">{message}</p>}
       {!settingsLoaded && <p role="status">{loadingSettings
@@ -175,7 +181,7 @@ export function DiagnosticAiWorkspace() {
       {!settingsLoaded && <button type="button" disabled={loadingSettings || loadingModels} onClick={() => void loadSettings()}>
         {loadingSettings ? 'در حال دریافت تنظیمات…' : 'دریافت دوبارهٔ تنظیمات ذخیره‌شده'}
       </button>}
-      {
+      {activeTab !== 'usage' &&
         <form className={formStyles.form} onSubmit={save}>
           <p>{settingsLoaded ? savedSettings?.providerReady
             ? 'تنظیمات ذخیره‌شده آمادهٔ تحلیل است.'
@@ -185,6 +191,7 @@ export function DiagnosticAiWorkspace() {
             {savedSettings.readinessIssues.map(issue => <li key={issue}>{issue}</li>)}
           </ul>}
           <fieldset disabled={!settingsLoaded || saving || loadingModels} className={formStyles.fields}>
+            {activeTab === 'connection' && <>
             <label>سرویس‌دهنده<select value={settings.providerName} onChange={event => selectProvider(event.target.value)}>
               <option value="">انتخاب سایت سرویس‌دهنده</option>
               {providers.map(provider => <option key={provider.id} value={provider.id}>{provider.name}</option>)}
@@ -205,6 +212,8 @@ export function DiagnosticAiWorkspace() {
               {clearApiKey && <small role="status">کلید ذخیره‌شده پس از ذخیرهٔ تنظیمات حذف می‌شود.</small>}
               <small>برای دریافت مدل‌ها، کلید را از پنل همین سرویس‌دهنده بسازید و اینجا وارد کنید. شارژ و اعتبار در حساب همان سرویس مدیریت می‌شود؛ Carnix درخواست‌ها را با این کلید می‌فرستد. رمز حساب کاربری را وارد نکنید.</small>
             </label>
+            </>}
+            {activeTab === 'models' && <>
             <div className={styles.toolbar}>
               <button type="button" disabled={loadingModels || !settings.providerEndpoint} onClick={() => void loadModels()}>
                 {loadingModels ? 'در حال دریافت مدل‌ها…' : 'بارگذاری مدل‌ها از سرویس‌دهنده'}
@@ -250,17 +259,21 @@ export function DiagnosticAiWorkspace() {
             </div>
             {settings.providerName === 'huggingface' && models.length > 0 && visibleModels.length === 0 &&
               <p>در فهرست زندهٔ فعلی، مسیر رایگان علامت‌گذاری نشده است. برای دیدن مدل‌های هزینه‌دار، «فقط مسیرهای رایگان» را خاموش کنید و پیش از فعال‌سازی قیمت هر مسیر را بررسی کنید.</p>}
+            </>}
+            {activeTab === 'prompt' && <>
             <label className={formStyles.toggle}><input type="checkbox" checked={settings.enabled} onChange={event => setSettings({ ...settings, enabled: event.target.checked })} /> تحلیل هوش مصنوعی فعال باشد</label>
             <details className={formStyles.promptEditor} open={promptExpanded} onToggle={event => setPromptExpanded(event.currentTarget.open)}>
-              <summary><b>دستور تحلیل</b><small>{settings.prompt ? `${settings.prompt.length.toLocaleString('fa-IR')} نویسهٔ ذخیره‌شده · برای بازکردن و ویرایش کلیک کنید` : 'هنوز دستوری ثبت نشده · برای نوشتن کلیک کنید'}</small></summary>
+              <summary><b>دستور تحلیل</b><small>{settings.prompt ? `${settings.prompt.length.toLocaleString('fa-IR')} نویسه` : 'هنوز دستوری ثبت نشده'}</small></summary>
+              <button type="button" disabled={!savedSettings} onClick={() => { setSettings(current => ({ ...current, prompt: savedSettings?.prompt ?? '' })); setPromptExpanded(true); }}>بازگردانی متن ذخیره‌شده</button>
               <label className={formStyles.wide}>متن دستور تحلیل<textarea rows={9} maxLength={8000} value={settings.prompt}
                 required={settings.enabled} onChange={event => setSettings({ ...settings, prompt: event.target.value })} /></label>
             </details>
+            </>}
             <button className={formStyles.primary} type="submit" disabled={!settingsLoaded || (settings.enabled && !settings.model)}>{saving ? 'در حال ذخیره…' : 'ذخیره تنظیمات'}</button>
           </fieldset>
         </form>}
     </div>
-    <div className={styles.panel}>
+    {activeTab === 'usage' && <div className={styles.panel}>
       <div className={styles.toolbar}><h2>سوابق مصرف</h2><button type="button" disabled={loadingUsage} onClick={() => void loadUsage()}>به‌روزرسانی</button></div>
       {usageError && <p role="alert" className={styles.error}>{usageError}</p>}
       {usage.length ? <div className={styles.scroll}><table>
@@ -271,6 +284,6 @@ export function DiagnosticAiWorkspace() {
         </tr>)}</tbody>
       </table></div> : !usageError && <p>{loadingUsage ? 'در حال دریافت سوابق…' : 'سابقه‌ای پیدا نشد.'}</p>}
       {cursor !== null && <button type="button" disabled={loadingUsage} onClick={() => void loadUsage(cursor)}>سوابق بیشتر</button>}
-    </div>
+    </div>}
   </section>;
 }

@@ -10,6 +10,10 @@
 }
 .page button:disabled { opacity: .55; cursor: not-allowed; }
 .page .primary { color: white; background: #2456ce; border-color: #2456ce; }
+.tabs { display:flex; gap:.45rem; margin:1.25rem 0 .8rem; padding:.4rem; overflow-x:auto; border:1px solid #e5dcf1; border-radius:13px; background:#fbf9fe; }
+.tabs button { flex:none; min-height:40px; padding:.55rem 1rem; border:1px solid transparent; border-radius:9px; background:transparent; color:#68568d; white-space:nowrap; }
+.tabs button:hover { background:#f1eafa; }
+.tabs .activeTab { border-color:#d8c8ef; background:#eee5fa; color:#5f438f; font-weight:700; }
 .form { display: grid; gap: 1rem; margin-top: 1rem; }
 .form .unsaved {
   padding: .7rem .9rem;
