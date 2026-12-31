@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Check, ChevronLeft, KeyRound, LoaderCircle, Pencil, Plus, RefreshCw, Search, ShieldCheck, Trash2, UserRound, UsersRound, X } from 'lucide-react';
+import { Check, ChevronLeft, Eye, KeyRound, LoaderCircle, Pencil, Plus, RefreshCw, Search, ShieldCheck, Trash2, UserRound, UsersRound, X } from 'lucide-react';
 import { api, unwrapList } from '@/lib/api';
 import { useConfirm } from './ConfirmProvider';
 import { useToast } from './Toast';
@@ -51,6 +51,7 @@ export function UsersWorkspace() {
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
   const [editing, setEditing] = useState<UserRow | null>(null);
+  const [detailUser, setDetailUser] = useState<UserRow | null>(null);
   const [passwordUser, setPasswordUser] = useState<UserRow | null>(null);
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
@@ -67,6 +68,7 @@ export function UsersWorkspace() {
     setPasswordError('');
   };
   const passwordDialogRef = useDialogFocus(Boolean(passwordUser), () => { if (!passwordSaving) closePasswordDialog(); });
+  const detailDialogRef = useDialogFocus(Boolean(detailUser), () => setDetailUser(null));
   const changePassword = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (!passwordUser || passwordSaving) return;
@@ -238,7 +240,7 @@ export function UsersWorkspace() {
                 <td data-label="موبایل" dir="ltr">{user.phoneNumber || '—'}</td>
                 <td data-label="نقش"><span className={styles.role}><ShieldCheck size={14} />{user.roleName || 'بدون نقش'}</span></td>
                 <td data-label="وضعیت"><button type="button" className={`${styles.status} ${user.isActive ? styles.active : styles.inactive}`} onClick={() => void toggleActive(user)} aria-label={`${statusText(user)}؛ تغییر وضعیت ${fullName(user)}`}><span />{statusText(user)}</button></td>
-                <td data-label="عملیات"><div className={styles.actions}><button type="button" onClick={() => startEdit(user)} aria-label={`ویرایش ${fullName(user)}`} title="ویرایش"><Pencil size={15} /><span>ویرایش</span></button><button type="button" onClick={() => setPasswordUser(user)} aria-label={`تغییر رمز ${fullName(user)}`} title="تغییر رمز"><KeyRound size={15} /><span>تغییر رمز</span></button><button type="button" className={styles.delete} onClick={() => void remove(user)} aria-label={`حذف ${fullName(user)}`} title="حذف"><Trash2 size={15} /><span>حذف</span></button></div></td>
+                <td data-label="عملیات"><div className={styles.actions}><button type="button" onClick={() => setDetailUser(user)} aria-label={`جزئیات ${fullName(user)}`} title="جزئیات"><Eye size={15} /><span>جزئیات</span></button><button type="button" onClick={() => startEdit(user)} aria-label={`ویرایش ${fullName(user)}`} title="ویرایش"><Pencil size={15} /><span>ویرایش</span></button><button type="button" onClick={() => setPasswordUser(user)} aria-label={`تغییر رمز ${fullName(user)}`} title="تغییر رمز"><KeyRound size={15} /><span>تغییر رمز</span></button><button type="button" className={styles.delete} onClick={() => void remove(user)} aria-label={`حذف ${fullName(user)}`} title="حذف"><Trash2 size={15} /><span>حذف</span></button></div></td>
               </tr>)}</tbody>
             </table>
           </div>
@@ -273,6 +275,13 @@ export function UsersWorkspace() {
           {passwordError && <div className={styles.passwordError} role="alert">{passwordError}</div>}
           <footer><button type="button" className={styles.cancel} disabled={passwordSaving} onClick={closePasswordDialog}>انصراف</button><button type="submit" className={styles.submit} disabled={passwordSaving}>{passwordSaving ? <LoaderCircle size={16} className={styles.spinning}/> : <KeyRound size={16}/>}{passwordSaving ? 'در حال ذخیره…' : 'ثبت رمز جدید'}</button></footer>
         </form>
+      </section>
+    </div>}
+    {detailUser && <div className={styles.overlay} role="presentation" onMouseDown={event => { if (event.target === event.currentTarget) setDetailUser(null); }}>
+      <section ref={detailDialogRef} tabIndex={-1} className={styles.detailDialog} role="dialog" aria-modal="true" aria-labelledby="users-detail-title">
+        <header><div><span className={styles.dialogIcon}><UserRound size={19}/></span><div><h2 id="users-detail-title">جزئیات حساب کاربری</h2><p>{fullName(detailUser)}</p></div></div><button type="button" onClick={() => setDetailUser(null)} aria-label="بستن"><X size={19}/></button></header>
+        <dl className={styles.detailGrid}><div><dt>شناسه</dt><dd>{detailUser.userId.toLocaleString('fa-IR')}</dd></div><div><dt>نام کاربری</dt><dd dir="ltr">{detailUser.userName || '—'}</dd></div><div><dt>نام و نام خانوادگی</dt><dd>{fullName(detailUser)}</dd></div><div><dt>موبایل</dt><dd dir="ltr">{detailUser.phoneNumber || '—'}</dd></div><div><dt>ایمیل</dt><dd dir="ltr">{detailUser.email || '—'}</dd></div><div><dt>نقش</dt><dd>{detailUser.roleName || 'بدون نقش'}</dd></div><div><dt>وضعیت</dt><dd>{statusText(detailUser)}</dd></div><div><dt>آخرین ورود</dt><dd>{detailUser.lastLoginAt ? new Date(detailUser.lastLoginAt).toLocaleString('fa-IR') : 'ثبت نشده'}</dd></div></dl>
+        <footer><button type="button" className={styles.cancel} onClick={() => setDetailUser(null)}>بستن</button><button type="button" className={styles.submit} onClick={() => { setDetailUser(null); startEdit(detailUser); }}><Pencil size={15}/>ویرایش حساب</button></footer>
       </section>
     </div>}
   </main>;
