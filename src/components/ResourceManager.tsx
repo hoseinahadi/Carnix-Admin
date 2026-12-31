@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { createPortal } from "react-dom";
-import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type MouseEvent } from "react";
 import {
   Users,
   Tag,
@@ -20,6 +20,7 @@ import {
   ChevronDown,
   FileImage,
   ImagePlus,
+  Copy,
   RefreshCw,
   Search,
   Upload,
@@ -1707,8 +1708,21 @@ function ProductCatalogTable({
   onDetails: (row: AnyRecord) => void;
   onDelete: (row: AnyRecord) => void;
 }) {
+  const { show } = useToast();
   const [quickEditRow, setQuickEditRow] = useState<AnyRecord | null>(null);
   const quickEditDialogRef = useRef<HTMLElement>(null);
+  const copyProductCode = async (event: MouseEvent<HTMLButtonElement>, value: unknown) => {
+    event.stopPropagation();
+    const productCode = String(value ?? '').trim();
+    if (!productCode) return;
+    try {
+      if (!navigator.clipboard?.writeText) throw new Error('clipboard unavailable');
+      await navigator.clipboard.writeText(productCode);
+      show('کد قطعه کپی شد.');
+    } catch {
+      show('کپی کد انجام نشد؛ دسترسی کلیپ‌بورد مرورگر را بررسی کنید.', 'error');
+    }
+  };
   useEffect(() => {
     if (!quickEditRow) return;
     const previousOverflow = document.body.style.overflow;
@@ -1759,18 +1773,20 @@ function ProductCatalogTable({
             <Fragment key={row.productId}>
             <tr className={catalogStyles.productRow}>
               <td className={catalogStyles.identity}>
-                <button
-                  className="catalog-product"
-                  onClick={() => onDetails(row)}
-                >
+                <div className="catalog-product">
                   <ProductThumbnail key={row.imageUrl} value={row.imageUrl} />
                   <span>
-                    <strong>{row.productName || row.name}</strong>
-                    <small>
-                      کد: {row.productCode || "—"} · شناسه {row.productId}
+                    <button type="button" className={catalogStyles.productName} onClick={() => onDetails(row)}>
+                      {row.productName || row.name}
+                    </button>
+                    <small className={catalogStyles.productCodeLine}>
+                      {row.productCode ? <>
+                        <bdi>{row.productCode}</bdi>
+                        <button type="button" className={catalogStyles.copyCode} onClick={event => void copyProductCode(event, row.productCode)} aria-label={`کپی کد قطعه ${row.productCode}`} title="کپی کد قطعه"><Copy size={13}/></button>
+                      </> : 'کد ثبت نشده'}
                     </small>
                   </span>
-                </button>
+                </div>
               </td>
               <td hidden={!columns.includes("category")} data-label="دسته‌بندی">
                 <span className="catalog-category">
