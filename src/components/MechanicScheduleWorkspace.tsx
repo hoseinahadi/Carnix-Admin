@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { api, unwrapList } from '@/lib/api';
+import { tehranDateKey } from '@/lib/tehran-date';
 import { AdminImage } from './AdminImage';
 import styles from './MechanicScheduleWorkspace.module.css';
 
@@ -29,15 +30,15 @@ const faTime = new Intl.DateTimeFormat('fa-IR', { hour: '2-digit', minute: '2-di
 const statusLabels: Record<string, string> = { pending: 'رزرو جدید', confirmed: 'تأییدشده', cancelled: 'لغوشده', completed: 'انجام‌شده' };
 
 function dateKey(date: Date) {
-  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+  return `${date.getUTCFullYear()}-${String(date.getUTCMonth() + 1).padStart(2, '0')}-${String(date.getUTCDate()).padStart(2, '0')}`;
 }
 function shiftDate(date: Date, days: number) {
   const result = new Date(date);
-  result.setDate(result.getDate() + days);
+  result.setUTCDate(result.getUTCDate() + days);
   return result;
 }
 function saturdayOf(date: Date) {
-  return shiftDate(date, -((date.getDay() + 1) % 7));
+  return shiftDate(date, -((date.getUTCDay() + 1) % 7));
 }
 function displayDate(value: string) {
   const key = value.slice(0, 10);
@@ -73,7 +74,7 @@ export function MechanicScheduleWorkspace({ view }: { view: View }) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
-  const todayKey = dateKey(new Date());
+  const todayKey = tehranDateKey();
 
   useEffect(() => {
     let active = true;
@@ -95,7 +96,7 @@ export function MechanicScheduleWorkspace({ view }: { view: View }) {
     });
     return () => { active = false; };
   }, []);
-  const weekStart = useMemo(() => saturdayOf(new Date()), []);
+  const weekStart = useMemo(() => saturdayOf(new Date(`${todayKey}T12:00:00Z`)), [todayKey]);
   const weekDays = useMemo(() => Array.from({ length: 5 }, (_, index) => shiftDate(weekStart, index)), [weekStart]);
   const fromDate = view === 'today' ? todayKey : dateKey(weekDays[0]);
   const toDate = view === 'today' ? todayKey : dateKey(weekDays[weekDays.length - 1]);

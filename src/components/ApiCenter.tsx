@@ -3,6 +3,7 @@
 import endpoints from '@/lib/endpoints.json';
 import { useMemo, useState } from 'react';
 import { api, fillPath } from '@/lib/api';
+import { formatTehranDateTime } from '@/lib/tehran-date';
 import { useToast } from './Toast';
 
 type Endpoint = { method: string; path: string; action: string; auth?: string; controller: string };
@@ -85,13 +86,13 @@ export function ApiCenter() {
         method: selected.method, query: parsedQuery, body: parsedBody,
       });
       setResult(response);
-      setHistory(current => [{ endpoint: selected, ranAt: new Date().toLocaleString('fa-IR'), ok: true, output: response }, ...current].slice(0, 30));
+      setHistory(current => [{ endpoint: selected, ranAt: formatTehranDateTime(new Date()), ok: true, output: response }, ...current].slice(0, 30));
       setActivePanel('response');
       show('درخواست با موفقیت اجرا شد.');
     } catch (cause: any) {
       const output = cause?.data ?? { error: cause?.message || 'اجرای درخواست ناموفق بود.' };
       setResult(output);
-      setHistory(current => [{ endpoint: selected, ranAt: new Date().toLocaleString('fa-IR'), ok: false, output }, ...current].slice(0, 30));
+      setHistory(current => [{ endpoint: selected, ranAt: formatTehranDateTime(new Date()), ok: false, output }, ...current].slice(0, 30));
       setActivePanel('response');
       show(cause?.message || 'اجرای درخواست ناموفق بود.', 'error');
     } finally { setBusy(false); }

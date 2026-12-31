@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowDownUp, Check, ChevronLeft, Eye, EyeOff, KeyRound, LoaderCircle, Pencil, Plus, RefreshCw, Search, ShieldCheck, SlidersHorizontal, Trash2, UserRound, UsersRound, X } from 'lucide-react';
 import { api, unwrapList } from '@/lib/api';
+import { formatTehranDateTime } from '@/lib/tehran-date';
 import { useConfirm } from './ConfirmProvider';
 import { useToast } from './Toast';
 import { useDialogFocus } from '@/hooks/useDialogFocus';
@@ -346,7 +347,7 @@ export function UsersWorkspace() {
     {detailUser && <div className={styles.overlay} role="presentation" onMouseDown={event => { if (event.target === event.currentTarget) setDetailUser(null); }}>
       <section ref={detailDialogRef} tabIndex={-1} className={styles.detailDialog} role="dialog" aria-modal="true" aria-labelledby="users-detail-title">
         <header><div><span className={styles.dialogIcon}><UserRound size={19}/></span><div><h2 id="users-detail-title">جزئیات حساب کاربری</h2><p>{fullName(detailUser)}</p></div></div><button type="button" onClick={() => setDetailUser(null)} aria-label="بستن"><X size={19}/></button></header>
-        <dl className={styles.detailGrid}><div><dt>شناسه</dt><dd>{detailUser.userId.toLocaleString('fa-IR')}</dd></div><div><dt>نام کاربری</dt><dd dir="ltr">{detailUser.userName || '—'}</dd></div><div><dt>نام و نام خانوادگی</dt><dd>{fullName(detailUser)}</dd></div><div><dt>موبایل</dt><dd dir="ltr">{detailUser.phoneNumber || '—'}</dd></div><div><dt>ایمیل</dt><dd dir="ltr">{detailUser.email || '—'}</dd></div><div><dt>نقش</dt><dd>{detailUser.roleName || 'بدون نقش'}</dd></div><div><dt>وضعیت</dt><dd>{statusText(detailUser)}</dd></div><div><dt>آخرین ورود</dt><dd>{detailUser.lastLoginAt ? new Date(detailUser.lastLoginAt).toLocaleString('fa-IR') : 'ثبت نشده'}</dd></div></dl>
+        <dl className={styles.detailGrid}><div><dt>شناسه</dt><dd>{detailUser.userId.toLocaleString('fa-IR')}</dd></div><div><dt>نام کاربری</dt><dd dir="ltr">{detailUser.userName || '—'}</dd></div><div><dt>نام و نام خانوادگی</dt><dd>{fullName(detailUser)}</dd></div><div><dt>موبایل</dt><dd dir="ltr">{detailUser.phoneNumber || '—'}</dd></div><div><dt>ایمیل</dt><dd dir="ltr">{detailUser.email || '—'}</dd></div><div><dt>نقش</dt><dd>{detailUser.roleName || 'بدون نقش'}</dd></div><div><dt>وضعیت</dt><dd>{statusText(detailUser)}</dd></div><div><dt>آخرین ورود</dt><dd>{detailUser.lastLoginAt ? formatTehranDateTime(detailUser.lastLoginAt) : 'ثبت نشده'}</dd></div></dl>
         <footer><button type="button" className={styles.cancel} onClick={() => setDetailUser(null)}>بستن</button><button type="button" className={styles.cancel} onClick={() => { setPasswordUser(detailUser); setDetailUser(null); }}><KeyRound size={15}/>تغییر رمز</button><button type="button" className={styles.submit} onClick={() => { setDetailUser(null); startEdit(detailUser); }}><Pencil size={15}/>ویرایش حساب</button></footer>
       </section>
     </div>}

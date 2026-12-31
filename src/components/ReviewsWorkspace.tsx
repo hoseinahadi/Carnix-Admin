@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowDownUp, Check, ChevronLeft, Flag, MessageCircle, Search, Send, SlidersHorizontal, Star, Trash2, X } from 'lucide-react';
 import { api } from '@/lib/api';
+import { formatTehranDate } from '@/lib/tehran-date';
 import { useToast } from './Toast';
 import { useConfirm } from './ConfirmProvider';
 import styles from './ReviewsWorkspace.module.css';
@@ -153,9 +154,7 @@ export function ReviewsWorkspace() {
     }
   };
 
-  const formatDate = (value: unknown) => value
-    ? new Date(String(value)).toLocaleDateString('fa-IR', { year: 'numeric', month: 'short', day: 'numeric' })
-    : '—';
+  const formatDate = (value: unknown) => formatTehranDate(value);
 
   const statusLabel = (row: FeedbackRow) => {
     if (tab === 'questions') return Number(pick(row, 'answerCount') ?? 0) > 0 ? 'پاسخ داده‌شده' : 'در انتظار پاسخ';

@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { ArrowDownUp, Check, FileText, Link2, Search, Save, SlidersHorizontal, Trash2, Upload, X } from 'lucide-react';
 import { api, unwrapList } from '@/lib/api';
+import { formatTehranDateTime } from '@/lib/tehran-date';
 import { useConfirm } from './ConfirmProvider';
 import styles from './SupplierPricesWorkspace.module.css';
 
@@ -228,7 +229,7 @@ export function SupplierPricesWorkspace() {
       </div>}
       {view === 'drafts' && <div className={styles.viewIntro}><strong>پیش‌نویس‌های ذخیره‌شده</strong><span>{stats.total.toLocaleString('fa-IR')} ردیف دریافت شد</span></div>}
       {view === 'history' && <div className={styles.importHistory}>
-        {loading ? <p role="status">در حال دریافت سوابق ورود…</p> : !importGroups.length ? <p>هنوز فایلی وارد نشده است.</p> : importGroups.map(group => <article key={group.sourceFile}><FileText size={19}/><div><strong>{group.sourceFile || 'فایل بدون نام'}</strong><small>{suppliers[group.supplier] ?? group.supplier} · {group.latest ? new Date(group.latest).toLocaleString('fa-IR') : 'تاریخ نامشخص'}</small></div><span>{group.items.length.toLocaleString('fa-IR')} ردیف</span></article>)}
+        {loading ? <p role="status">در حال دریافت سوابق ورود…</p> : !importGroups.length ? <p>هنوز فایلی وارد نشده است.</p> : importGroups.map(group => <article key={group.sourceFile}><FileText size={19}/><div><strong>{group.sourceFile || 'فایل بدون نام'}</strong><small>{suppliers[group.supplier] ?? group.supplier} · {group.latest ? formatTehranDateTime(group.latest) : 'تاریخ نامشخص'}</small></div><span>{group.items.length.toLocaleString('fa-IR')} ردیف</span></article>)}
       </div>}
     </section>
     {error && <p role="alert" className={styles.error}>{error}</p>}

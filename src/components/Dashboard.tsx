@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Activity, ArrowLeft, Boxes, CalendarDays, CircleDollarSign, MessageSquareText, Package, RefreshCw, Send, ShoppingCart, Truck, Users, X } from 'lucide-react';
 import { api, unwrapData } from '@/lib/api';
+import { tehranDateKey } from '@/lib/tehran-date';
 import { AdminImage } from './AdminImage';
 import { useToast } from './Toast';
 import { useConfirm } from './ConfirmProvider';
@@ -13,13 +14,7 @@ import styles from './Dashboard.module.css';
 type Json = Record<string, unknown> | unknown[] | null;
 type OperationsOverview = { orders: any[]; tickets: any[]; carriers: any[]; openTicketCount: number | null };
 
-const tehranDateParts = new Intl.DateTimeFormat('en-CA', {
-  timeZone: 'Asia/Tehran', year: 'numeric', month: '2-digit', day: '2-digit',
-});
-const localDateParam = (date = new Date()) => {
-  const parts = Object.fromEntries(tehranDateParts.formatToParts(date).map(part => [part.type, part.value]));
-  return `${parts.year}-${parts.month}-${parts.day}`;
-};
+const localDateParam = (date = new Date()) => tehranDateKey(date);
 
 function settleWithin<T>(request: Promise<T>, timeoutMs = 12000): Promise<T> {
   return new Promise<T>((resolve, reject) => {

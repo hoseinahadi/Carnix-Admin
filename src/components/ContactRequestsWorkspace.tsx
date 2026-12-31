@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Flag, Phone, Search, Trash2 } from 'lucide-react';
 import { api, unwrapData } from '@/lib/api';
+import { formatTehranDateTime } from '@/lib/tehran-date';
 import { useToast } from './Toast';
 import { useConfirm } from './ConfirmProvider';
 import styles from './ContactRequestsWorkspace.module.css';
@@ -13,7 +14,6 @@ const read = (item: ContactRequest, key: string) => {
   const actual = Object.keys(item).find(name => name.toLocaleLowerCase() === key.toLocaleLowerCase());
   return actual ? item[actual] : undefined;
 };
-const date = new Intl.DateTimeFormat('fa-IR', { dateStyle: 'medium', timeStyle: 'short' });
 
 export function ContactRequestsWorkspace() {
   const { show } = useToast();
@@ -73,7 +73,7 @@ export function ContactRequestsWorkspace() {
   const formatDate = (value: unknown) => {
     if (typeof value !== 'string' && typeof value !== 'number') return 'زمان ثبت نامشخص';
     const parsed = new Date(value);
-    return Number.isNaN(parsed.getTime()) ? 'زمان ثبت نامشخص' : date.format(parsed);
+    return Number.isNaN(parsed.getTime()) ? 'زمان ثبت نامشخص' : formatTehranDateTime(parsed);
   };
 
   const updateState = async (item: ContactRequest, update: { isRead?: boolean; isFollowed?: boolean }) => {

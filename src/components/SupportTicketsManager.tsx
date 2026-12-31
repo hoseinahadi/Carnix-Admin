@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Send } from 'lucide-react';
 import { api, unwrapData, unwrapList } from '@/lib/api';
+import { formatTehranDateTime } from '@/lib/tehran-date';
 import { useToast } from './Toast';
 import { useConfirm } from './ConfirmProvider';
 import { useAdminNavigationConfirmation, useAdminUnsavedChanges } from './AdminUnsavedChanges';
@@ -22,10 +23,7 @@ type Ticket = Summary & {
 };
 const statusLabel: Record<Status, string> = { open: 'باز', answered: 'پاسخ‌داده‌شده', closed: 'بسته' };
 const ticketApi = 'api/admin/operations/tickets';
-const date = (value: string) => {
-  const parsed = new Date(value);
-  return Number.isNaN(parsed.getTime()) ? '—' : parsed.toLocaleString('fa-IR', { dateStyle: 'short', timeStyle: 'short' });
-};
+const date = (value: string) => formatTehranDateTime(value);
 
 export function SupportTicketsManager() {
   const { show } = useToast();
