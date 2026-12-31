@@ -109,7 +109,8 @@ export function UsersWorkspace() {
     setDraft({
       userName: user.userName ?? '', name: user.name ?? '', family: user.family ?? '',
       phoneNumber: user.phoneNumber ?? '', email: user.email ?? '',
-      roleName: user.roleName ?? '', password: '', confirmPassword: '', isActive: user.isActive,
+      roleName: roles.find(role => role.roleId === user.roleIds?.[0])?.roleName ?? '',
+      password: '', confirmPassword: '', isActive: user.isActive,
     });
     setEditing(user);
   };
@@ -126,7 +127,7 @@ export function UsersWorkspace() {
           method: 'PUT',
           body: {
             userName: draft.userName.trim(), name: draft.name.trim(), family: draft.family.trim(),
-            phoneNumber: draft.phoneNumber.trim(), email: draft.email.trim(), roleName: editing.roleName ?? '',
+            phoneNumber: draft.phoneNumber.trim(), email: draft.email.trim(), roleName: draft.roleName,
             isActive: draft.isActive,
           },
         });
@@ -162,7 +163,8 @@ export function UsersWorkspace() {
       await api(`api/Users/Update/${user.userId}`, {
         method: 'PUT', body: {
           userName: user.userName, name: user.name ?? '', family: user.family ?? '',
-          phoneNumber: user.phoneNumber ?? '', email: user.email ?? '', roleName: user.roleName ?? '',
+          phoneNumber: user.phoneNumber ?? '', email: user.email ?? '',
+          roleName: roles.find(role => role.roleId === user.roleIds?.[0])?.roleName ?? '',
           isActive: !user.isActive,
         },
       });
@@ -218,11 +220,11 @@ export function UsersWorkspace() {
           <label>نام خانوادگی<input autoComplete="family-name" value={draft.family} onChange={event => setDraft(value => ({ ...value, family: event.target.value }))} /></label>
           <label>موبایل<input dir="ltr" inputMode="tel" autoComplete="tel" value={draft.phoneNumber} onChange={event => setDraft(value => ({ ...value, phoneNumber: event.target.value }))} /></label>
           <label>ایمیل<input dir="ltr" type="email" autoComplete="email" value={draft.email} onChange={event => setDraft(value => ({ ...value, email: event.target.value }))} /></label>
-          {!editing.userId && <label>نقش *<select value={draft.roleName} onChange={event => setDraft(value => ({ ...value, roleName: event.target.value }))}><option value="">انتخاب نقش</option>{roles.map(role => <option key={role.roleId} value={role.roleName}>{role.displayName || role.roleName}</option>)}</select>{!roles.length && <small className={styles.help}>فهرست نقش‌ها دریافت نشد؛ برای ایجاد حساب ابتدا نقش‌ها را بررسی کنید.</small>}</label>}
+          <label>نقش *<select value={draft.roleName} onChange={event => setDraft(value => ({ ...value, roleName: event.target.value }))}><option value="">انتخاب نقش</option>{roles.map(role => <option key={role.roleId} value={role.roleName}>{role.displayName || role.roleName}</option>)}</select>{!roles.length && <small className={styles.help}>فهرست نقش‌ها دریافت نشد؛ برای ثبت تغییر نقش، فهرست نقش‌ها را بررسی کنید.</small>}</label>
           {!editing.userId && <><label>رمز عبور *<input type="password" autoComplete="new-password" value={draft.password} onChange={event => setDraft(value => ({ ...value, password: event.target.value }))} /></label><label>تکرار رمز عبور *<input type="password" autoComplete="new-password" value={draft.confirmPassword} onChange={event => setDraft(value => ({ ...value, confirmPassword: event.target.value }))} /></label></>}
           {editing.userId > 0 && <label className={styles.activeField}><input type="checkbox" checked={draft.isActive} onChange={event => setDraft(value => ({ ...value, isActive: event.target.checked }))} /> حساب فعال باشد</label>}
         </div>
-        <footer><button type="button" className={styles.cancel} disabled={saving} onClick={() => setEditing(null)}>انصراف</button><button type="button" className={styles.submit} disabled={saving || (!editing.userId && !draft.roleName)} onClick={() => void save()}>{saving ? <LoaderCircle size={16} className={styles.spinning} /> : <Check size={16} />}{saving ? 'در حال ذخیره…' : editing.userId ? 'ذخیره تغییرات' : 'ثبت کاربر'}</button></footer>
+        <footer><button type="button" className={styles.cancel} disabled={saving} onClick={() => setEditing(null)}>انصراف</button><button type="button" className={styles.submit} disabled={saving || !draft.roleName} onClick={() => void save()}>{saving ? <LoaderCircle size={16} className={styles.spinning} /> : <Check size={16} />}{saving ? 'در حال ذخیره…' : editing.userId ? 'ذخیره تغییرات' : 'ثبت کاربر'}</button></footer>
       </section>
     </div>}
   </main>;
