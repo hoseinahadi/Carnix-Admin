@@ -83,6 +83,7 @@ export function DiagnosticAiWorkspace() {
   const [promptExpanded, setPromptExpanded] = useState(false);
   const [activeTab, setActiveTab] = useState<AiTab>('models');
   const [connectionOpen, setConnectionOpen] = useState(false);
+  const [connectionNotice, setConnectionNotice] = useState('');
   const [settingsError, setSettingsError] = useState('');
   const [usageError, setUsageError] = useState('');
   const [message, setMessage] = useState('');
@@ -202,6 +203,7 @@ export function DiagnosticAiWorkspace() {
     setApiKey(''); setClearApiKey(false);
     setFreeOnly(providerName === 'huggingface');
     setModels([]); setModelsLoaded(false); setModelSearch(''); setModelPage(1); setMessage(''); setSettingsError('');
+    setConnectionNotice('');
   }
 
   async function loadModels(connection = settings, key = apiKey, useSavedKey = !apiKey && settings.apiKeyConfigured && sameSavedConnection) {
@@ -216,8 +218,14 @@ export function DiagnosticAiWorkspace() {
       setModelsLoaded(true);
       setModelPage(1);
       setMessage(`${result.models.length.toLocaleString('fa-IR')} مدل از سرویس‌دهنده دریافت شد.`);
-    } catch (error) { setSettingsError(error instanceof Error ? error.message : 'دریافت فهرست مدل‌ها ناموفق بود.');
-      if (!key && !useSavedKey) setMessage('کلید API همین سرویس را در کادر «کلید API» وارد کنید و دوباره «بارگذاری مدل‌ها» را بزنید. بعضی سرویس‌ها، از جمله گپ‌جی‌پی‌تی، برای فهرست مدل‌ها هم کلید می‌خواهند.'); }
+    } catch (error) {
+      const detail = error as { message?: string; data?: { code?: string } };
+      setSettingsError(detail.message || 'دریافت فهرست مدل‌ها ناموفق بود.');
+      if (!key && !useSavedKey && detail.data?.code === 'provider_api_key_required') {
+        setConnectionNotice('این سرویس برای نمایش مدل‌ها کلید می‌خواهد. کلید API را وارد کنید تا فهرست بارگیری شود.');
+        setConnectionOpen(true);
+      }
+    }
     finally { setLoadingModels(false); }
   }
 
@@ -226,6 +234,12 @@ export function DiagnosticAiWorkspace() {
     if (!settingsLoaded || saving) return;
     if (settings.enabled && !settings.model) {
       setSettingsError('برای فعال‌کردن تحلیل، یک مدل از جدول انتخاب کنید.');
+      return;
+    }
+    if (settings.enabled && !apiKey && !(settings.apiKeyConfigured && sameSavedConnection)) {
+      setSettingsError('برای فعال‌کردن تحلیل، کلید API همین سرویس‌دهنده را وارد و اتصال را ذخیره کنید.');
+      setConnectionNotice('مدل انتخاب شده، اما برای فعال‌سازی تحلیل کلید API همین سرویس لازم است.');
+      setConnectionOpen(true);
       return;
     }
     if (settings.model && !modelAllowed(settings.model)) {
@@ -302,8 +316,8 @@ export function DiagnosticAiWorkspace() {
               {!!settings.allowedModels?.length && <p role="note">فقط مدل‌های مجازشده در بک‌اند قابل انتخاب‌اند ({settings.allowedModels.length.toLocaleString('fa-IR')} مدل).</p>}
               {settings.model && !modelAllowed(settings.model) && <p role="alert" className={formStyles.warning}>مدل ذخیره‌شده در فهرست مجاز فعلی بک‌اند نیست؛ برای فعال‌سازی یک مدل مجاز انتخاب کنید.</p>}
               {!modelsLoaded && !loadingModels && settings.providerEndpoint && <p role="status">{settings.apiKeyConfigured && sameSavedConnection
-                ? 'کلید این سرویس قبلاً ذخیره شده؛ برای استفاده از همان کلید، «بارگذاری مدل‌ها از سرویس‌دهنده» را بزنید.'
-                : 'برای نمایش مدل‌ها، کلید API این سرویس را وارد کنید و «بارگذاری مدل‌ها از سرویس‌دهنده» را بزنید.'}</p>}
+                ? 'برای دیدن مدل‌های همین سرویس، «بارگذاری مدل‌ها از سرویس‌دهنده» را بزنید؛ از کلید ذخیره‌شده استفاده می‌شود.'
+                : 'اول «بارگذاری مدل‌ها از سرویس‌دهنده» را بزنید. اگر سرویس برای فهرست مدل‌ها کلید بخواهد، کادر کلید را بعد از این مرحله باز می‌کنیم.'}</p>}
               {modelsLoaded && models.length === 0 && <p role="status">سرویس‌دهنده فهرست مدلی برنگرداند. کلید و آدرس پایه را بررسی کنید و دوباره بارگذاری کنید.</p>}
               {models.length > 0 && <>
                 <label>جست‌وجوی مدل<input type="search" dir="auto" value={modelSearch} placeholder="نام مدل یا ارائه‌دهنده"
@@ -315,7 +329,13 @@ export function DiagnosticAiWorkspace() {
                       <tbody>{pageModels.map(model => {
                         const selected = settings.model === model.id;
                         const allowed = modelAllowed(model.id);
-                        const select = () => setSettings(current => ({ ...current, model: model.id }));
+                        const select = () => {
+                          setSettings(current => ({ ...current, model: model.id }));
+                          if (!apiKey && !(settings.apiKeyConfigured && sameSavedConnection)) {
+                            setConnectionNotice('مدل انتخاب شد. برای اتصال تحلیل، کلید API همین سرویس‌دهنده را وارد کنید.');
+                            setConnectionOpen(true);
+                          }
+                        };
                         return <tr key={model.id} className={selected ? formStyles.selectedModel : undefined}>
                           <td data-label="مدل"><button type="button" className={formStyles.modelButton} aria-pressed={selected} disabled={!allowed} title={allowed ? undefined : 'این مدل در فهرست مجاز بک‌اند نیست'} onClick={event => {
                             event.stopPropagation();
@@ -366,10 +386,17 @@ export function DiagnosticAiWorkspace() {
     {connectionOpen && <div className={formStyles.connectionBackdrop} role="presentation" onMouseDown={event => { if (event.target === event.currentTarget) setConnectionOpen(false); }}>
       <section ref={connectionDialogRef} tabIndex={-1} className={formStyles.connectionDialog} role="dialog" aria-modal="true" aria-labelledby="diagnostic-ai-connection-title">
         <header><h2 id="diagnostic-ai-connection-title">اتصال به سرویس تحلیل</h2><button type="button" onClick={() => setConnectionOpen(false)} aria-label="بستن">×</button></header>
-        <form onSubmit={event => { event.preventDefault(); setConnectionOpen(false); setMessage('اتصال در پیش‌نویس قرار گرفت؛ برای ذخیرهٔ نهایی، دکمهٔ پایین صفحه را بزنید.'); }}>
+        <form onSubmit={event => {
+          event.preventDefault();
+          const shouldReloadModels = Boolean(apiKey) && !modelsLoaded;
+          setConnectionOpen(false); setConnectionNotice(''); setSettingsError('');
+          setMessage(shouldReloadModels ? 'کلید ثبت شد؛ فهرست مدل‌ها دوباره دریافت می‌شود.' : 'اتصال در پیش‌نویس قرار گرفت؛ برای ذخیرهٔ نهایی، دکمهٔ پایین صفحه را بزنید.');
+          if (shouldReloadModels) void loadModels(settings, apiKey, false);
+        }}>
           <label>سرویس‌دهنده<select value={settings.providerName} onChange={event => selectProvider(event.target.value)}><option value="">انتخاب سایت سرویس‌دهنده</option>{providers.map(provider => <option key={provider.id} value={provider.id}>{provider.name}</option>)}</select></label>
-          <label>آدرس پایهٔ API<input dir="ltr" type="url" required value={settings.providerEndpoint} placeholder="https://example.com/v1" onChange={event => { setSettings(current => ({ ...current, providerEndpoint: event.target.value, model: '' })); setApiKey(''); setModels([]); setModelsLoaded(false); setModelSearch(''); setModelPage(1); setMessage(''); }}/><small>مسیرهای `/models` و `/chat/completions` به آدرس پایه اضافه می‌شوند. فقط HTTPS عمومی پذیرفته می‌شود.</small></label>
-          <label>کلید API<input dir="ltr" type="password" autoComplete="new-password" value={apiKey} placeholder={settings.apiKeyConfigured && sameSavedConnection ? 'کلید ثبت شده؛ برای نگه‌داشتن خالی بگذارید' : 'کلید API این سرویس‌دهنده'} onChange={event => { setApiKey(event.target.value); setClearApiKey(false); }}/><small>کلید را از پنل همان سرویس‌دهنده بگیرید. شارژ حساب و اعتبار هم آنجا مدیریت می‌شود؛ رمز حساب کاربری را وارد نکنید.</small></label>
+          <label>آدرس پایهٔ API<input dir="ltr" type="url" required value={settings.providerEndpoint} placeholder="https://example.com/v1" onChange={event => { setSettings(current => ({ ...current, providerEndpoint: event.target.value, model: '' })); setApiKey(''); setModels([]); setModelsLoaded(false); setModelSearch(''); setModelPage(1); setMessage(''); setSettingsError(''); setConnectionNotice(''); }}/><small>مسیرهای `/models` و `/chat/completions` به آدرس پایه اضافه می‌شوند. فقط HTTPS عمومی پذیرفته می‌شود.</small></label>
+          {connectionNotice && <p role="status" className={formStyles.warning}>{connectionNotice}</p>}
+          {(settings.apiKeyConfigured && sameSavedConnection || !!settings.model || !!connectionNotice) && <label>کلید API<input dir="ltr" type="password" autoComplete="new-password" required={!settings.apiKeyConfigured || !sameSavedConnection} value={apiKey} placeholder={settings.apiKeyConfigured && sameSavedConnection ? 'کلید ثبت شده؛ برای نگه‌داشتن خالی بگذارید' : 'کلید API این سرویس‌دهنده'} onChange={event => { setApiKey(event.target.value); setClearApiKey(false); }}/><small>کلید را از پنل همان سرویس‌دهنده بگیرید. شارژ حساب و اعتبار هم آنجا مدیریت می‌شود؛ رمز حساب کاربری را وارد نکنید.</small></label>}
           {settings.apiKeyConfigured && sameSavedConnection && <label className={formStyles.toggle}><input type="checkbox" checked={clearApiKey} onChange={event => { setClearApiKey(event.target.checked); if (event.target.checked) setApiKey(''); }}/>کلید ذخیره‌شده حذف شود و تحلیل غیرفعال بماند</label>}
           {clearApiKey && <p role="status" className={formStyles.warning}>با ذخیرهٔ تغییرها، کلید حذف و تحلیل غیرفعال می‌شود.</p>}
           <footer><button type="button" onClick={() => setConnectionOpen(false)}>انصراف</button><button type="submit" className={formStyles.primary}>اعمال در پیش‌نویس</button></footer>
