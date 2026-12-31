@@ -109,6 +109,8 @@ export function OrdersManager(){
              const display = /^\d+$/.test(ref) ? '#' + Number(ref).toLocaleString('fa-IR', { useGrouping: false }) : ref;
              const customer = [get(row, 'customerFirstName'), get(row, 'customerLastName')].filter(Boolean).join(' ') || 'مشتری';
              const carrierStatus = String(get(row, 'latestCarrierStatus') ?? '');
+             const rawStatus = String(get(row, 'status') ?? '');
+             const canInviteCarrier = !get(row, 'hasShipment') && !carrierStatus && ['Confirmed', 'Processing', 'Ready', 'ReadyToShip'].includes(rawStatus);
              const carrierLabel = carrierStatus === 'AssignedToCarrier' ? 'پذیرفته شد' : carrierStatus === 'CarrierRejected' ? 'رد شد'
                : carrierStatus === 'CarrierInviteSent' ? 'دعوت پیک' : get(row, 'hasShipment') ? 'محموله ثبت شده' : 'فاقد محموله';
              const amount = get(row, 'grandTotal') ?? get(row, 'totalAmount');
@@ -117,7 +119,9 @@ export function OrdersManager(){
                <td><small className={styles.compactLabel}>مشتری</small><b>{customer}</b><small className="customer-phone" dir="ltr">{get(row, 'customerPhoneNumber') ?? '—'}</small></td>
                <td><small className={styles.compactLabel}>مبلغ (ریال)</small>{amount == null ? '—' : Number(amount).toLocaleString('fa-IR')}</td>
                <td><small className={styles.compactLabel}>وضعیت</small><span className="badge info">{orderStatusText(get(row, 'statusName') ?? get(row, 'status'))}</span></td>
-               <td><small className={styles.compactLabel}>پیک</small><span>{carrierLabel}</span></td>
+               <td><small className={styles.compactLabel}>پیک</small>{canInviteCarrier
+                 ? <button className={styles.inviteCarrier} type="button" onClick={() => void detail(id)} aria-label={`دعوت پیک برای سفارش ${display}`}>دعوت پیک</button>
+                 : <span>{carrierLabel}</span>}</td>
              </tr>;
            })}</tbody>
          </table>
