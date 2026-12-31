@@ -1,19 +1,19 @@
 .page button {
   justify-self: start;
-  border: 1px solid #ded5ee;
+  border: 1px solid #d5dcee;
   border-radius: 10px;
   padding: .65rem 1rem;
-  background: #f7f3ff;
-  color: #543c84;
+  background: #f3f7ff;
+  color: #3c5284;
   font: inherit;
   cursor: pointer;
 }
 .page button:disabled { opacity: .55; cursor: not-allowed; }
 .page .primary { color: white; background: #2456ce; border-color: #2456ce; }
-.tabs { display:flex; gap:.45rem; margin:1.25rem 0 .8rem; padding:.4rem; overflow-x:auto; border:1px solid #e5dcf1; border-radius:13px; background:#fbf9fe; }
-.tabs button { flex:none; min-height:40px; padding:.55rem 1rem; border:1px solid transparent; border-radius:9px; background:transparent; color:#68568d; white-space:nowrap; }
-.tabs button:hover { background:#f1eafa; }
-.tabs .activeTab { border-color:#d8c8ef; background:#eee5fa; color:#5f438f; font-weight:700; }
+.tabs { display:flex; gap:.45rem; margin:1.25rem 0 .8rem; padding:.4rem; overflow-x:auto; border:1px solid #dce2f1; border-radius:13px; background:#f9fbfe; }
+.tabs button { flex:none; min-height:40px; padding:.55rem 1rem; border:1px solid transparent; border-radius:9px; background:transparent; color:#56678d; white-space:nowrap; }
+.tabs button:hover { background:#eaeffa; }
+.tabs .activeTab { border-color:#c8d4ef; background:#e5ebfa; color:#435a8f; font-weight:700; }
 .form { display: grid; gap: 1rem; margin-top: 1rem; }
 .form .unsaved {
   padding: .7rem .9rem;
@@ -41,7 +41,7 @@
   min-height: 44px;
   box-sizing: border-box;
   padding: .65rem .75rem;
-  border: 1px solid #e1d8ee;
+  border: 1px solid #d8dfee;
   border-radius: 10px;
   background: white;
   color: inherit;
@@ -75,7 +75,7 @@
 .modelBrowser { display: grid; gap: .75rem; min-width: 0; }
 .modelBrowser label { max-width: 32rem; }
 .modelBrowser tbody tr { cursor: pointer; }
-.modelBrowser tbody tr:hover, .selectedModel { background: #f0e9fc; }
+.modelBrowser tbody tr:hover, .selectedModel { background: #e9effc; }
 .modelBrowser .modelButton {
   display: inline-flex;
   flex-wrap: wrap;
@@ -89,8 +89,8 @@
 .modelButton span {
   padding: .2rem .5rem;
   border-radius: 1rem;
-  background: #e6daf8;
-  color: #543c84;
+  background: #dae3f8;
+  color: #3c5284;
   font-size: .8rem;
 }
 .modelPagination { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem; }

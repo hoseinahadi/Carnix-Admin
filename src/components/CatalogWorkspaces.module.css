@@ -20,8 +20,8 @@
   font-weight: 650;
 }
 
-.brandViewSwitch button:hover { background: #f7f3fb; }
-.brandViewSwitch .activeBrandView { border-color: #e2d7f2; color: #513978; background: #f2ecfa; }
+.brandViewSwitch button:hover { background: #f3f5fb; }
+.brandViewSwitch .activeBrandView { border-color: #d7dff2; color: #394c78; background: #ecf0fa; }
 
 .bundleWorkspace :global(.bundle-grid) {
   display: grid;
@@ -48,13 +48,13 @@
   place-items: center;
   width: 44px;
   height: 44px;
-  border: 1px solid #e2d7f2;
+  border: 1px solid #d7dff2;
   border-radius: 13px;
-  color: #684a93;
-  background: #f3edfc;
+  color: #4a6093;
+  background: #edf2fc;
 }
 
-.bundleWorkspace :global(.bundle-card h3) { margin: 0; color: #28223b; font-size: 16px; line-height: 1.7; }
+.bundleWorkspace :global(.bundle-card h3) { margin: 0; color: #222a3b; font-size: 16px; line-height: 1.7; }
 .bundleWorkspace :global(.bundle-card p) { margin: 5px 0 0; color: #625a70; font-size: 13px; line-height: 1.8; }
 
 .bundleWorkspace :global(.bundle-products) {
@@ -70,9 +70,9 @@
   max-width: 100%;
   overflow: hidden;
   padding: 5px 9px;
-  border: 1px solid #e8e2ef;
+  border: 1px solid #e2e6ef;
   border-radius: 999px;
-  color: #55496a;
+  color: #49536a;
   background: #fff;
   font-size: 12px;
   text-overflow: ellipsis;
@@ -86,10 +86,10 @@
   justify-content: space-between;
   gap: 12px;
   padding-top: 13px;
-  border-top: 1px solid #eee9f4;
+  border-top: 1px solid #e9ecf4;
 }
 
-.bundleWorkspace :global(.bundle-card footer b) { color: #423653; font-size: 14px; white-space: nowrap; }
+.bundleWorkspace :global(.bundle-card footer b) { color: #363f53; font-size: 14px; white-space: nowrap; }
 
 .brandWorkspace :global(.brand-grid) {
   display: grid;
@@ -115,10 +115,10 @@
   width: 56px;
   height: 56px;
   overflow: hidden;
-  border: 1px solid #e2d7f2;
+  border: 1px solid #d7dff2;
   border-radius: 15px;
-  color: #62468a;
-  background: #f3edfc;
+  color: #465a8a;
+  background: #edf2fc;
   font-size: 19px;
   font-weight: 800;
 }
@@ -132,7 +132,7 @@
   object-fit: contain;
 }
 
-.brandWorkspace :global(.brand-card h3) { margin: 0; color: #28223b; font-size: 15px; line-height: 1.7; }
+.brandWorkspace :global(.brand-card h3) { margin: 0; color: #222a3b; font-size: 15px; line-height: 1.7; }
 .brandWorkspace :global(.brand-card p) { margin: 2px 0 0; color: #625a70; font-size: 12px; line-height: 1.7; }
 .brandWorkspace :global(.brand-card > button) { grid-column: 1 / -1; min-height: 44px; }
 
@@ -153,23 +153,23 @@
 
 .categoryWorkspace :global(.category-tree) { max-height: 72dvh; overflow-y: auto; }
 .categoryWorkspace :global(.category-stage) { min-height: 340px; }
-.categoryWorkspace :global(.category-stage h2) { margin: 0 0 14px; color: #30283b; font-size: 18px; }
+.categoryWorkspace :global(.category-stage h2) { margin: 0 0 14px; color: #282e3b; font-size: 18px; }
 .categoryWorkspace :global(.tree-row) { display: flex; align-items: center; gap: 4px; min-height: 44px; border-radius: 10px; }
-.categoryWorkspace :global(.tree-row.active) { background: #f2ecfa; }
-.categoryWorkspace :global(.tree-expand), .categoryWorkspace :global(.tree-label) { min-height: 40px; border: 0; color: #493d59; background: transparent; }
+.categoryWorkspace :global(.tree-row.active) { background: #ecf0fa; }
+.categoryWorkspace :global(.tree-expand), .categoryWorkspace :global(.tree-label) { min-height: 40px; border: 0; color: #3d4559; background: transparent; }
 .categoryWorkspace :global(.tree-expand) { display: grid; place-items: center; flex: 0 0 36px; }
 .categoryWorkspace :global(.tree-label) { display: flex; align-items: center; flex: 1; gap: 9px; text-align: right; }
 .categoryWorkspace :global(.tree-label > span) { display: grid; gap: 1px; min-width: 0; }
-.categoryWorkspace :global(.tree-label b) { color: #372d47; font-size: 13px; }
+.categoryWorkspace :global(.tree-label b) { color: #2d3547; font-size: 13px; }
 .categoryWorkspace :global(.tree-label small) { color: #695e79; font-size: 11px; }
 .categoryWorkspace :global(.tree-children) { margin-right: 17px; padding-right: 7px; border-right: 1px solid #dce4ef; }
 .categoryWorkspace :global(.product-browser-toolbar) { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
-.categoryWorkspace :global(.product-browser-search) { display: flex; align-items: center; gap: 8px; width: min(460px, 100%); min-height: 44px; padding: 0 11px; border: 1px solid #ded5e9; border-radius: 11px; color: #695a7a; }
-.categoryWorkspace :global(.product-browser-search input) { flex: 1; min-width: 0; min-height: 40px; border: 0; outline: 0; color: #30273d; background: transparent; }
+.categoryWorkspace :global(.product-browser-search) { display: flex; align-items: center; gap: 8px; width: min(460px, 100%); min-height: 44px; padding: 0 11px; border: 1px solid #d5dbe9; border-radius: 11px; color: #5a647a; }
+.categoryWorkspace :global(.product-browser-search input) { flex: 1; min-width: 0; min-height: 40px; border: 0; outline: 0; color: #272e3d; background: transparent; }
 .categoryWorkspace :global(.product-browser-search:focus-within) { outline: 3px solid #2456ce; outline-offset: 2px; }
 .categoryWorkspace :global(.product-cards) { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 190px), 1fr)); gap: 9px; }
-.categoryWorkspace :global(.product-cards article) { display: flex; align-items: center; gap: 8px; min-height: 54px; padding: 10px; border: 1px solid #dce4ef; border-radius: 11px; color: #57496b; background: #fdfcff; }
-.categoryWorkspace :global(.product-cards article b) { overflow: hidden; color: #352b43; font-size: 12px; line-height: 1.6; text-overflow: ellipsis; }
+.categoryWorkspace :global(.product-cards article) { display: flex; align-items: center; gap: 8px; min-height: 54px; padding: 10px; border: 1px solid #dce4ef; border-radius: 11px; color: #49536b; background: #fcfdff; }
+.categoryWorkspace :global(.product-cards article b) { overflow: hidden; color: #2b3243; font-size: 12px; line-height: 1.6; text-overflow: ellipsis; }
 .categoryWorkspace :global(.category-load-error) { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px; border: 1px solid #f1d3d1; border-radius: 12px; color: #8c3732; background: #fff7f6; font-size: 13px; }
 .categoryWorkspace :global(.category-load-error button) { flex: 0 0 auto; min-height: 40px; }
 
@@ -186,25 +186,25 @@
 .bundleWorkspace :global(.catalog-pagination button), .brandWorkspace :global(.catalog-pagination button) { min-width: 72px; min-height: 38px; }
 
 .brandWorkspace :global(.assignment-modal) { display: flex; flex-direction: column; width: min(760px, 100%); max-height: min(86dvh, 820px); overflow: hidden; padding: 0; border: 1px solid #dce4ef; border-radius: 20px; background: #fff; box-shadow: 0 28px 80px rgb(28 19 43 / 28%); }
-.brandWorkspace :global(.assignment-modal > header) { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 17px 20px; border-bottom: 1px solid #dce4ef; background: linear-gradient(110deg, #fff, #f8f4fd); }
+.brandWorkspace :global(.assignment-modal > header) { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 17px 20px; border-bottom: 1px solid #dce4ef; background: linear-gradient(110deg, #fff, #f4f7fd); }
 .brandWorkspace :global(.assignment-modal > header > div) { display: grid; gap: 3px; min-width: 0; }
-.brandWorkspace :global(.assignment-modal > header b) { color: #2e263c; font-size: 16px; }
+.brandWorkspace :global(.assignment-modal > header b) { color: #262d3c; font-size: 16px; }
 .brandWorkspace :global(.assignment-modal > header span) { color: #655b75; font-size: 13px; }
-.brandWorkspace :global(.assignment-modal > header > button) { display: grid; place-items: center; flex: 0 0 44px; width: 44px; height: 44px; border: 1px solid #e5ddec; border-radius: 10px; color: #554766; background: #fff; font-size: 22px; }
+.brandWorkspace :global(.assignment-modal > header > button) { display: grid; place-items: center; flex: 0 0 44px; width: 44px; height: 44px; border: 1px solid #dde2ec; border-radius: 10px; color: #475066; background: #fff; font-size: 22px; }
 .brandWorkspace :global(.assignment-modal > footer) { display: flex; align-items: center; justify-content: flex-end; gap: 9px; margin-top: 10px; padding: 14px 18px; border-top: 1px solid #dce4ef; background: #fff; }
 .brandWorkspace :global(.assignment-modal > footer > span) { margin-left: auto; color: #5d526d; font-size: 13px; font-weight: 700; }
 .brandWorkspace :global(.assignment-modal > footer button) { min-height: 44px; }
-.brandWorkspace :global(.entity-search) { display: flex; align-items: center; gap: 10px; margin: 16px 18px 10px; padding: 0 12px; min-height: 48px; border: 1px solid #dcd2e8; border-radius: 12px; color: #685779; background: #fff; }
-.brandWorkspace :global(.entity-search:focus-within) { border-color: #7657b3; box-shadow: 0 0 0 3px rgb(118 87 179 / 14%); }
-.brandWorkspace :global(.entity-search input) { flex: 1; min-width: 0; min-height: 44px; border: 0; outline: 0; color: #30273d; background: transparent; font-size: 14px; }
+.brandWorkspace :global(.entity-search) { display: flex; align-items: center; gap: 10px; margin: 16px 18px 10px; padding: 0 12px; min-height: 48px; border: 1px solid #d2d9e8; border-radius: 12px; color: #576179; background: #fff; }
+.brandWorkspace :global(.entity-search:focus-within) { border-color: #5773b3; box-shadow: 0 0 0 3px rgb(118 87 179 / 14%); }
+.brandWorkspace :global(.entity-search input) { flex: 1; min-width: 0; min-height: 44px; border: 0; outline: 0; color: #272e3d; background: transparent; font-size: 14px; }
 .brandWorkspace :global(.entity-grid) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 0 18px; padding: 2px 2px 8px; overflow-y: auto; min-height: 120px; max-height: min(40dvh, 360px); overscroll-behavior: contain; }
-.brandWorkspace :global(.entity-grid > button) { display: flex; align-items: center; gap: 10px; min-width: 0; min-height: 62px; padding: 9px 10px; border: 1px solid #e9e3ef; border-radius: 12px; color: #30283b; background: #fff; text-align: right; }
-.brandWorkspace :global(.entity-grid > button:hover) { border-color: #c9b8e3; background: #faf7fe; }
-.brandWorkspace :global(.entity-grid > button.selected) { border-color: #8669b8; background: #f2ecfa; }
-.brandWorkspace :global(.entity-check) { display: grid; place-items: center; flex: 0 0 22px; width: 22px; height: 22px; border: 1px solid #c9bed6; border-radius: 7px; color: #fff; background: #fff; font-size: 13px; }
-.brandWorkspace :global(.entity-grid > button.selected .entity-check) { border-color: #684a93; background: #684a93; }
+.brandWorkspace :global(.entity-grid > button) { display: flex; align-items: center; gap: 10px; min-width: 0; min-height: 62px; padding: 9px 10px; border: 1px solid #e3e7ef; border-radius: 12px; color: #282e3b; background: #fff; text-align: right; }
+.brandWorkspace :global(.entity-grid > button:hover) { border-color: #b8c5e3; background: #f7f9fe; }
+.brandWorkspace :global(.entity-grid > button.selected) { border-color: #6981b8; background: #ecf0fa; }
+.brandWorkspace :global(.entity-check) { display: grid; place-items: center; flex: 0 0 22px; width: 22px; height: 22px; border: 1px solid #bec5d6; border-radius: 7px; color: #fff; background: #fff; font-size: 13px; }
+.brandWorkspace :global(.entity-grid > button.selected .entity-check) { border-color: #4a6093; background: #4a6093; }
 .brandWorkspace :global(.entity-grid > button > div) { display: grid; gap: 3px; min-width: 0; }
-.brandWorkspace :global(.entity-grid b) { overflow: hidden; color: #342b41; font-size: 13px; text-overflow: ellipsis; white-space: nowrap; }
+.brandWorkspace :global(.entity-grid b) { overflow: hidden; color: #2b3241; font-size: 13px; text-overflow: ellipsis; white-space: nowrap; }
 .brandWorkspace :global(.entity-grid small) { overflow: hidden; color: #655b73; font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
 .brandWorkspace :global(.entity-picker) { min-height: 120px; }
 
@@ -235,13 +235,13 @@
   gap: 16px;
   padding: 17px 20px;
   border-bottom: 1px solid #dce4ef;
-  background: linear-gradient(110deg, #fff, #f8f4fd);
+  background: linear-gradient(110deg, #fff, #f4f7fd);
 }
 
 .bundleWorkspace :global(.assignment-modal > header > div) { display: grid; gap: 3px; min-width: 0; }
-.bundleWorkspace :global(.assignment-modal > header b) { color: #2e263c; font-size: 16px; }
+.bundleWorkspace :global(.assignment-modal > header b) { color: #262d3c; font-size: 16px; }
 .bundleWorkspace :global(.assignment-modal > header span) { color: #655b75; font-size: 13px; }
-.bundleWorkspace :global(.assignment-modal > header > button) { display: grid; place-items: center; flex: 0 0 44px; width: 44px; height: 44px; border: 1px solid #e5ddec; border-radius: 10px; color: #554766; background: #fff; font-size: 22px; }
+.bundleWorkspace :global(.assignment-modal > header > button) { display: grid; place-items: center; flex: 0 0 44px; width: 44px; height: 44px; border: 1px solid #dde2ec; border-radius: 10px; color: #475066; background: #fff; font-size: 22px; }
 
 .bundleWorkspace :global(.entity-search) {
   display: flex;
@@ -250,15 +250,15 @@
   margin: 16px 18px 10px;
   padding: 0 12px;
   min-height: 48px;
-  border: 1px solid #dcd2e8;
+  border: 1px solid #d2d9e8;
   border-radius: 12px;
-  color: #685779;
+  color: #576179;
   background: #fff;
 }
 
-.bundleWorkspace :global(.entity-search:focus-within) { border-color: #7657b3; box-shadow: 0 0 0 3px rgb(118 87 179 / 14%); }
-.bundleWorkspace :global(.entity-search input) { flex: 1; min-width: 0; min-height: 44px; border: 0; outline: 0; color: #30273d; background: transparent; font-size: 14px; }
-.bundleWorkspace :global(.entity-search > span) { flex: 0 0 auto; color: #5d506f; font-size: 12px; font-weight: 700; }
+.bundleWorkspace :global(.entity-search:focus-within) { border-color: #5773b3; box-shadow: 0 0 0 3px rgb(118 87 179 / 14%); }
+.bundleWorkspace :global(.entity-search input) { flex: 1; min-width: 0; min-height: 44px; border: 0; outline: 0; color: #272e3d; background: transparent; font-size: 14px; }
+.bundleWorkspace :global(.entity-search > span) { flex: 0 0 auto; color: #50596f; font-size: 12px; font-weight: 700; }
 
 .bundleWorkspace :global(.entity-grid) {
   display: grid;
@@ -279,26 +279,26 @@
   min-width: 0;
   min-height: 62px;
   padding: 9px 10px;
-  border: 1px solid #e9e3ef;
+  border: 1px solid #e3e7ef;
   border-radius: 12px;
-  color: #30283b;
+  color: #282e3b;
   background: #fff;
   text-align: right;
 }
 
-.bundleWorkspace :global(.entity-grid > button:hover) { border-color: #c9b8e3; background: #faf7fe; }
-.bundleWorkspace :global(.entity-grid > button.selected) { border-color: #8669b8; background: #f2ecfa; }
-.bundleWorkspace :global(.entity-check) { display: grid; place-items: center; flex: 0 0 22px; width: 22px; height: 22px; border: 1px solid #c9bed6; border-radius: 7px; color: #fff; background: #fff; font-size: 13px; }
-.bundleWorkspace :global(.entity-grid > button.selected .entity-check) { border-color: #684a93; background: #684a93; }
+.bundleWorkspace :global(.entity-grid > button:hover) { border-color: #b8c5e3; background: #f7f9fe; }
+.bundleWorkspace :global(.entity-grid > button.selected) { border-color: #6981b8; background: #ecf0fa; }
+.bundleWorkspace :global(.entity-check) { display: grid; place-items: center; flex: 0 0 22px; width: 22px; height: 22px; border: 1px solid #bec5d6; border-radius: 7px; color: #fff; background: #fff; font-size: 13px; }
+.bundleWorkspace :global(.entity-grid > button.selected .entity-check) { border-color: #4a6093; background: #4a6093; }
 .bundleWorkspace :global(.entity-grid > button > div) { display: grid; gap: 3px; min-width: 0; }
-.bundleWorkspace :global(.entity-grid b) { overflow: hidden; color: #342b41; font-size: 13px; text-overflow: ellipsis; white-space: nowrap; }
+.bundleWorkspace :global(.entity-grid b) { overflow: hidden; color: #2b3241; font-size: 13px; text-overflow: ellipsis; white-space: nowrap; }
 .bundleWorkspace :global(.entity-grid small) { overflow: hidden; color: #655b73; font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
 .bundleWorkspace :global(.empty.small), .bundleWorkspace :global(.loading) { min-height: 120px; }
 
-.bundleWorkspace :global(.bundle-selected) { margin: 6px 18px 0; padding: 12px; border: 1px solid #e9e1f1; border-radius: 12px; background: #f7f9fd; }
-.bundleWorkspace :global(.bundle-selected h3) { margin: 0 0 9px; color: #493c5c; font-size: 13px; }
+.bundleWorkspace :global(.bundle-selected) { margin: 6px 18px 0; padding: 12px; border: 1px solid #e1e6f1; border-radius: 12px; background: #f7f9fd; }
+.bundleWorkspace :global(.bundle-selected h3) { margin: 0 0 9px; color: #3c465c; font-size: 13px; }
 .bundleWorkspace :global(.bundle-selected > div) { display: flex; flex-wrap: wrap; gap: 7px; max-height: 110px; overflow-y: auto; }
-.bundleWorkspace :global(.bundle-selected button) { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; min-height: 34px; padding: 5px 9px; border: 1px solid #dfd4ec; border-radius: 999px; color: #514260; background: #fff; font-size: 12px; }
+.bundleWorkspace :global(.bundle-selected button) { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; min-height: 34px; padding: 5px 9px; border: 1px solid #d4dbec; border-radius: 999px; color: #424b60; background: #fff; font-size: 12px; }
 .bundleWorkspace :global(.bundle-selected button span) { color: #a13343; font-size: 16px; }
 
 .bundleWorkspace :global(.assignment-modal > footer) { display: flex; align-items: center; justify-content: flex-end; gap: 9px; margin-top: 10px; padding: 14px 18px; border-top: 1px solid #dce4ef; background: #fff; }

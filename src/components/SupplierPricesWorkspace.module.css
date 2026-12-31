@@ -1,29 +1,29 @@
 .workspace { display: grid; gap: 1.25rem; }
-.hero, .panel { padding: clamp(1rem, 3vw, 2rem); border: 1px solid #e6e2ef; border-radius: 1.25rem; background: #fff; color: #242038; }
-.hero { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 1rem; background: linear-gradient(120deg, #f8f2ff, #f5f8ff); }
+.hero, .panel { padding: clamp(1rem, 3vw, 2rem); border: 1px solid #e2e6ef; border-radius: 1.25rem; background: #fff; color: #202738; }
+.hero { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 1rem; background: linear-gradient(120deg, #f2f6ff, #f5f8ff); }
 .hero h1 { margin: 0 0 .45rem; font-size: clamp(1.35rem, 3vw, 2rem); }
 .hero p, .panel p { line-height: 1.9; margin: 0; color: #5e566f; }
-.upload { position: relative; display: inline-flex; align-items: center; gap: .55rem; padding: .8rem 1rem; border-radius: .75rem; background: #63488b; color: white; cursor: pointer; }
-.upload:focus-within { outline: 2px solid #372348; outline-offset: 3px; }
+.upload { position: relative; display: inline-flex; align-items: center; gap: .55rem; padding: .8rem 1rem; border-radius: .75rem; background: #485c8b; color: white; cursor: pointer; }
+.upload:focus-within { outline: 2px solid #232e48; outline-offset: 3px; }
 .upload input { position: absolute; inset: 0; width: 100%; opacity: 0; cursor: pointer; }
-.guide { padding: .8rem 1rem; border: 1px solid #e6e2ef; border-radius: .9rem; background: #fff; color: #4f4860; }
-.guide summary { color: #5b4778; font-weight: 750; cursor: pointer; }
+.guide { padding: .8rem 1rem; border: 1px solid #e2e6ef; border-radius: .9rem; background: #fff; color: #4f4860; }
+.guide summary { color: #475678; font-weight: 750; cursor: pointer; }
 .guide ol { display: grid; gap: .55rem; margin: .8rem 0; padding-inline-start: 1.5rem; line-height: 1.9; }
-.guide code { padding: .15rem .35rem; border-radius: .35rem; background: #f5f1fa; color: #48375e; overflow-wrap: anywhere; }
+.guide code { padding: .15rem .35rem; border-radius: .35rem; background: #f1f4fa; color: #37435e; overflow-wrap: anywhere; }
 .guide p { margin: 0; color: #6a6275; font-size: .9rem; line-height: 1.8; }
 .toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 1rem; margin-bottom: 1rem; }
 .toolbar small { display: block; overflow-wrap: anywhere; color: #625974; }
-.toolbar input[type="search"] { flex: 1 1 14rem; min-width: 0; padding: .65rem; border: 1px solid #ded7ea; border-radius: .65rem; background: white; color: inherit; }
+.toolbar input[type="search"] { flex: 1 1 14rem; min-width: 0; padding: .65rem; border: 1px solid #d7ddea; border-radius: .65rem; background: white; color: inherit; }
 .scroll { overflow-x: auto; }
 .scroll table { width: 100%; min-width: 52rem; border-collapse: collapse; text-align: right; }
-.scroll th, .scroll td { padding: .85rem .65rem; border-bottom: 1px solid #eeeaf4; }
-.scroll th { background: #f7f4fb; }
-.status { display: inline-block; padding: .2rem .55rem; border-radius: 1rem; background: #f0e9fa; color: #493562; }
+.scroll th, .scroll td { padding: .85rem .65rem; border-bottom: 1px solid #eaedf4; }
+.scroll th { background: #f4f6fb; }
+.status { display: inline-block; padding: .2rem .55rem; border-radius: 1rem; background: #e9eefa; color: #354262; }
 .error { color: #972b39; }
 .loadError { display: grid; justify-items: start; gap: .75rem; padding: 1rem; border: 1px solid #f1c9ce; border-radius: .75rem; background: #fff5f5; color: #972b39; line-height: 1.8; }
 .loadError small { color: #6d5660; }
 .saved { padding: .7rem 1rem; border-radius: .65rem; background: #edf8f1; color: #1d6842; }
-.save { display: inline-flex; align-items: center; gap: .45rem; padding: .65rem .85rem; border: 1px solid #d9cdea; border-radius: .65rem; background: #f7f2fc; color: #493562; cursor: pointer; }
+.save { display: inline-flex; align-items: center; gap: .45rem; padding: .65rem .85rem; border: 1px solid #cdd6ea; border-radius: .65rem; background: #f2f5fc; color: #354262; cursor: pointer; }
 .save:disabled { opacity: .55; cursor: not-allowed; }
 .delete { display: inline-flex; align-items: center; gap: .35rem; padding: .45rem .6rem; border: 1px solid #f1c9ce; border-radius: .55rem; background: #fff5f5; color: #972b39; cursor: pointer; }
 .delete:disabled { opacity: .55; cursor: wait; }

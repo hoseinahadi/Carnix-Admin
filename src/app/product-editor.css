@@ -13,15 +13,15 @@
   max-height: calc(100dvh - 24px) !important;
   border: 1px solid rgba(218, 207, 233, 0.92);
   border-radius: 26px;
-  background: #f8f6fb;
+  background: #f6f8fb;
   box-shadow: 0 32px 90px rgba(59, 42, 86, 0.26);
 }
 
 .admin-v3-content .catalog-editor .resource-modal-header {
   min-height: 82px;
   padding: 18px 26px;
-  border-bottom: 1px solid #e8e0f1;
-  background: linear-gradient(112deg, #f1ebff 0%, #ffffff 48%, #eef9f4 100%);
+  border-bottom: 1px solid #e0e5f1;
+  background: linear-gradient(112deg, #ebf1ff 0%, #ffffff 48%, #eef9f4 100%);
 }
 
 .admin-v3-content .catalog-editor .modal-heading {
@@ -32,13 +32,13 @@
   width: 46px;
   height: 46px;
   border-radius: 14px;
-  background: #ded2fa;
-  color: #7254bf;
+  background: #d2defa;
+  color: #5474bf;
 }
 
 .admin-v3-content .catalog-editor .modal-heading b {
   font-size: 19px;
-  color: #332746;
+  color: #273046;
 }
 
 .admin-v3-content .catalog-editor .modal-heading span:not(.modal-heading-icon) {
@@ -60,7 +60,7 @@
   border: 1px solid rgba(196, 179, 220, 0.75);
   border-radius: 999px;
   background: rgba(255, 255, 255, 0.72);
-  color: #715f83;
+  color: #5f6a83;
   font-size: 12px;
   font-weight: 700;
 }
@@ -68,7 +68,7 @@
 .admin-v3-content .catalog-editor .resource-modal-header > button {
   width: 44px;
   height: 44px;
-  border: 1px solid #e3d9ed;
+  border: 1px solid #d9dfed;
   border-radius: 13px;
   background: rgba(255, 255, 255, 0.78);
   color: #78698b;
@@ -76,14 +76,14 @@
 }
 
 .admin-v3-content .catalog-editor .resource-modal-header > button:hover {
-  border-color: #cab8e4;
+  border-color: #b8c5e4;
   background: #fff;
-  color: #5e439d;
+  color: #435e9d;
 }
 
 .admin-v3-content .catalog-editor .resource-modal-body {
   padding: 0 28px 32px;
-  background: #f8f6fb;
+  background: #f6f8fb;
   scrollbar-gutter: stable;
 }
 
@@ -96,7 +96,7 @@
   gap: 10px;
   margin: 0 -28px 24px;
   padding: 14px 28px;
-  border-bottom: 1px solid #e8e0f1;
+  border-bottom: 1px solid #e0e5f1;
   background: rgba(248, 246, 251, 0.95);
   box-shadow: 0 12px 22px rgba(65, 47, 88, 0.04);
   backdrop-filter: blur(12px);
@@ -110,7 +110,7 @@
   gap: 10px;
   min-height: 66px;
   padding: 10px 12px;
-  border: 1px solid #e7dff0;
+  border: 1px solid #dfe4f0;
   border-radius: 14px;
   background: #fff;
   color: #746582;
@@ -119,16 +119,16 @@
 }
 
 .admin-v3-content .catalog-editor .product-editor-navigation button:hover {
-  border-color: #cfc0e3;
+  border-color: #c0cbe3;
   box-shadow: 0 8px 18px rgba(91, 66, 124, 0.08);
   transform: translateY(-1px);
 }
 
 .admin-v3-content .catalog-editor .product-editor-navigation button.active {
-  border-color: #bda8e3;
-  background: linear-gradient(135deg, #eee6ff, #fbf9ff);
+  border-color: #a8bae3;
+  background: linear-gradient(135deg, #e6edff, #f9fbff);
   box-shadow: 0 9px 20px rgba(105, 76, 151, 0.12);
-  color: #6547ad;
+  color: #4766ad;
 }
 
 .product-editor-tab-icon {
@@ -137,13 +137,13 @@
   width: 38px;
   height: 38px;
   border-radius: 11px;
-  background: #f1ecf8;
-  color: #8067a5;
+  background: #ecf0f8;
+  color: #677aa5;
 }
 
 .product-editor-navigation button.active .product-editor-tab-icon {
-  background: #dcd0f5;
-  color: #6849ae;
+  background: #d0dbf5;
+  color: #4967ae;
 }
 
 .product-editor-tab-copy {
@@ -175,8 +175,8 @@
   height: 25px;
   padding: 0 7px;
   border-radius: 20px;
-  background: #ece6f4;
-  color: #79648f;
+  background: #e6eaf4;
+  color: #64718f;
   font-size: 12px;
   line-height: 25px;
   text-align: center;
@@ -209,9 +209,9 @@
   gap: 16px;
   min-height: 102px;
   padding: 14px 18px;
-  border: 1px solid #ded2ef;
+  border: 1px solid #d2dbef;
   border-radius: 18px;
-  background: linear-gradient(118deg, #eee7fd 0%, #fff 52%, #eaf7f1 100%);
+  background: linear-gradient(118deg, #e7eefd 0%, #fff 52%, #eaf7f1 100%);
 }
 
 .admin-v3-content .catalog-editor .product-editor-preview .product-table-image,
@@ -220,7 +220,7 @@
   min-width: 72px;
   height: 72px;
   padding: 6px;
-  border: 1px solid #e4d9ef;
+  border: 1px solid #d9e0ef;
   border-radius: 14px;
   background: #fff;
   object-fit: contain;
@@ -228,7 +228,7 @@
 
 .admin-v3-content .catalog-editor .product-editor-preview strong {
   display: block;
-  color: #382b4b;
+  color: #2b354b;
   font-size: 17px;
   line-height: 1.8;
 }
@@ -272,14 +272,14 @@
 }
 
 .product-editor-completion b {
-  color: #674ca0;
+  color: #4c65a0;
   font-size: 15px;
 }
 
 .admin-v3-content .catalog-editor .product-editor-section {
   min-width: 0;
   padding: 20px;
-  border: 1px solid #e6deed;
+  border: 1px solid #dee3ed;
   border-radius: 18px;
   background: #fff;
   box-shadow: 0 8px 18px rgba(75, 54, 100, 0.035);
@@ -287,7 +287,7 @@
 
 .admin-v3-content .catalog-editor .product-editor-section-identity {
   grid-column: span 5;
-  background: linear-gradient(150deg, #f5f0ff 0, #fff 42%);
+  background: linear-gradient(150deg, #f0f4ff 0, #fff 42%);
 }
 
 .admin-v3-content .catalog-editor .product-editor-section-taxonomy {
@@ -302,7 +302,7 @@
 
 .admin-v3-content .catalog-editor .product-editor-section-publishing {
   grid-column: span 4;
-  background: linear-gradient(150deg, #f2f0fb 0, #fff 42%);
+  background: linear-gradient(150deg, #f0f3fb 0, #fff 42%);
 }
 
 .admin-v3-content .catalog-editor .product-editor-section-content {
@@ -317,7 +317,7 @@
 }
 
 .admin-v3-content .catalog-editor .product-editor-section > header b {
-  color: #40324f;
+  color: #323b4f;
   font-size: 15px;
 }
 
@@ -404,7 +404,7 @@
 .admin-v3-content .catalog-editor select:focus,
 .admin-v3-content .catalog-editor textarea:focus,
 .admin-v3-content .catalog-editor .catalog-dropdown-trigger:focus-visible {
-  border-color: #9b80d1;
+  border-color: #8098d1;
   outline: 3px solid rgba(143, 112, 203, 0.16);
   box-shadow: none;
 }
@@ -412,7 +412,7 @@
 .admin-v3-content .catalog-editor .check {
   min-height: 50px;
   padding: 11px 13px;
-  border: 1px solid #e1d8e9;
+  border: 1px solid #d8dde9;
   border-radius: 11px;
   background: rgba(255, 255, 255, 0.82);
 }
@@ -421,7 +421,7 @@
 .admin-v3-content .catalog-editor > .resource-modal-body > .product-editor-section,
 .admin-v3-content .catalog-editor .product-vehicle-picker {
   padding: 24px;
-  border: 1px solid #e5dceb;
+  border: 1px solid #dce1eb;
   border-radius: 18px;
   background: #fff;
 }
@@ -440,7 +440,7 @@
   gap: 12px;
   min-height: 76px;
   padding: 14px 26px;
-  border-top: 1px solid #e5dceb;
+  border-top: 1px solid #dce1eb;
   background: rgba(255, 255, 255, 0.96);
 }
 
@@ -460,7 +460,7 @@
   padding: 5px;
   border: 1px solid #dce4ef;
   border-radius: 13px;
-  background: #f9f6fc;
+  background: #f6f8fc;
 }
 
 .product-editor-step-actions > span {
@@ -481,7 +481,7 @@
   padding: 7px 10px;
   border: 0;
   background: #fff;
-  color: #665474;
+  color: #545e74;
   font-size: 12px;
 }
 
@@ -498,10 +498,10 @@
   direction: ltr;
   margin-inline-start: 5px;
   padding: 4px 7px;
-  border: 1px solid #ddd3e8;
+  border: 1px solid #d3d9e8;
   border-bottom-width: 2px;
   border-radius: 7px;
-  background: #f8f5fb;
+  background: #f5f7fb;
   color: #705f80;
   font-family: inherit;
   font-size: 11px;
@@ -512,7 +512,7 @@
   min-height: 48px;
   margin-inline-start: 0;
   border-radius: 12px;
-  background: linear-gradient(135deg, #7759c7, #6547b1);
+  background: linear-gradient(135deg, #597ac7, #4767b1);
   box-shadow: 0 8px 20px rgba(103, 72, 178, 0.22);
 }
 

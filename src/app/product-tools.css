@@ -3,7 +3,7 @@
   grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 10px;
   padding: 10px;
-  border: 1px solid #e5dced;
+  border: 1px solid #dce1ed;
   border-radius: 17px;
   background: rgba(255, 255, 255, 0.72);
   box-shadow: 0 8px 22px rgba(70, 50, 94, 0.04);
@@ -21,29 +21,29 @@
 }
 
 .admin-v3-content .product-tools-tabs button:hover {
-  border-color: #dfd3eb;
-  background: #faf7fd;
+  border-color: #d3daeb;
+  background: #f7f9fd;
 }
 
 .admin-v3-content .product-tools-tabs button.active {
-  border-color: #cbb9e5;
-  background: linear-gradient(135deg, #e9defb, #f7f3ff);
-  color: #6546a8;
+  border-color: #b9c6e5;
+  background: linear-gradient(135deg, #dee7fb, #f3f7ff);
+  color: #4663a8;
   box-shadow: 0 7px 16px rgba(103, 74, 148, 0.1);
 }
 
 .admin-v3-content .tool-card {
   padding: 28px;
-  border: 1px solid #e6deee;
+  border: 1px solid #dee3ee;
   border-radius: 20px;
-  background: linear-gradient(145deg, #fff, #fdfbff);
+  background: linear-gradient(145deg, #fff, #fbfcff);
 }
 
 .admin-v3-content .tool-card .tool-query {
   padding: 20px;
-  border: 1px solid #dfd5e9;
+  border: 1px solid #d5dbe9;
   border-radius: 16px;
-  background: linear-gradient(120deg, #f0eafd, #edf8f3);
+  background: linear-gradient(120deg, #eaf0fd, #edf8f3);
 }
 
 .admin-v3-content .tool-card .form-grid {
@@ -64,7 +64,7 @@
 .admin-v3-content .tool-card .catalog-dropdown-trigger,
 .admin-v3-content .tool-card .product-reference-input {
   min-height: 48px;
-  border: 1px solid #ddd4e5;
+  border: 1px solid #d4d9e5;
   border-radius: 11px;
   background: #fff;
 }
@@ -73,7 +73,7 @@
 .admin-v3-content .tool-card textarea:focus,
 .admin-v3-content .tool-card .catalog-dropdown-trigger:focus-visible,
 .admin-v3-content .tool-card .product-reference-input:focus-within {
-  border-color: #9c80d0;
+  border-color: #8098d0;
   outline: 3px solid rgba(136, 102, 197, 0.14);
   box-shadow: none;
 }
@@ -84,9 +84,9 @@
   gap: 12px;
   margin-bottom: 18px;
   padding: 14px 16px;
-  border: 1px solid #ded4e8;
+  border: 1px solid #d4dae8;
   border-radius: 13px;
-  background: #f7f3fc;
+  background: #f3f6fc;
   color: #796a87;
   font-size: 12px;
 }
@@ -98,7 +98,7 @@
 }
 
 .tool-data-status b {
-  color: #5d4d6d;
+  color: #4d576d;
   font-size: 13px;
 }
 
@@ -120,8 +120,8 @@
 .tool-data-status.loading i {
   width: 18px;
   height: 18px;
-  border: 2px solid #ddd2ec;
-  border-top-color: #7859bd;
+  border: 2px solid #d2daec;
+  border-top-color: #5977bd;
   border-radius: 50%;
   animation: content-editor-spin 0.8s linear infinite;
 }
@@ -129,13 +129,13 @@
 .admin-v3-content .tool-card .mini-table {
   margin-top: 22px;
   overflow: hidden;
-  border: 1px solid #e8e0ee;
+  border: 1px solid #e0e4ee;
   border-radius: 14px;
   background: #fff;
 }
 
 .admin-v3-content .tool-card .mini-table th {
-  background: #f5f1fa;
+  background: #f1f4fa;
   color: #70627f;
   font-size: 11px;
 }

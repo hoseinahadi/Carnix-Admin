@@ -10,7 +10,7 @@
 .metric > header { font-size: 14px; font-weight: 700; }
 .metric i { display: grid; flex: 0 0 34px; height: 34px; place-items: center; border-radius: 8px; background: var(--selected); color: var(--accent); }
 .metric[data-tone='green'] i { background: #dff7ef; color: #067956; }
-.metric[data-tone='violet'] i { background: #f1eafd; color: #684a93; }
+.metric[data-tone='violet'] i { background: #eaf0fd; color: #4a6093; }
 .metric[data-tone='amber'] i { background: #fff2dc; color: #9a5511; }
 .value { margin-block: 9px 3px; font-size: clamp(17px, 2vw, 26px); font-weight: 700; overflow-wrap: anywhere; }
 .metric small, .trendSummary small { color: var(--muted); font-size: 12px; font-weight: 400; }

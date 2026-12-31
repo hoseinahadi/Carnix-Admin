@@ -30,7 +30,7 @@
   justify-content: space-between;
   gap: 18px;
   padding: 20px 22px;
-  border: 1px solid #dfd3ef;
+  border: 1px solid #d3dbef;
   border-radius: 17px;
   background: linear-gradient(125deg, #eff4ff, #edf8f3);
 }
@@ -41,7 +41,7 @@
 }
 
 .bundle-items-workspace > header b {
-  color: #3d3150;
+  color: #313a50;
   font-size: 16px;
 }
 
@@ -72,7 +72,7 @@
   gap: 14px;
   align-items: end;
   padding: 20px;
-  border: 1px solid #e6ddef;
+  border: 1px solid #dde2ef;
   border-radius: 17px;
   background: #fff;
 }
@@ -104,7 +104,7 @@
 }
 
 .bundle-item-composer .product-reference-input:focus-within {
-  border-color: #9b80d1;
+  border-color: #8098d1;
   box-shadow: 0 0 0 3px rgba(143, 112, 203, 0.15);
 }
 
@@ -145,7 +145,7 @@
 }
 
 .bundle-item-composer .product-reference-results button:hover {
-  background: #f5f0fb;
+  background: #f0f3fb;
 }
 
 .bundle-item-composer .product-reference-results small,
@@ -174,7 +174,7 @@
 }
 
 .bundle-item-composer input:focus {
-  border-color: #9b80d1;
+  border-color: #8098d1;
   box-shadow: 0 0 0 3px rgba(143, 112, 203, 0.15);
 }
 
@@ -194,7 +194,7 @@
   align-items: center;
   gap: 14px;
   padding: 14px 16px;
-  border: 1px solid #e8e0f0;
+  border: 1px solid #e0e5f0;
   border-radius: 14px;
   background: #fff;
 }
@@ -205,8 +205,8 @@
   width: 44px;
   height: 44px;
   border-radius: 12px;
-  background: #eee7fb;
-  color: #7659ad;
+  background: #e7edfb;
+  color: #5972ad;
 }
 
 .bundle-item-list article b,
@@ -215,7 +215,7 @@
 }
 
 .bundle-item-list article b {
-  color: #3d324b;
+  color: #323a4b;
   font-size: 14px;
 }
 
@@ -235,7 +235,7 @@
 .bundle-item-list dl > div {
   padding: 8px 11px;
   border-radius: 9px;
-  background: #f7f4fb;
+  background: #f4f6fb;
 }
 
 .bundle-item-list dt {
@@ -245,7 +245,7 @@
 
 .bundle-item-list dd {
   margin: 5px 0 0;
-  color: #4a3d59;
+  color: #3d4559;
   font-size: 12px;
   font-weight: 700;
 }
@@ -269,7 +269,7 @@
   justify-content: center;
   gap: 10px;
   padding: 24px;
-  border: 1px dashed #dcd1e8;
+  border: 1px dashed #d1d8e8;
   border-radius: 16px;
   background: #fff;
   color: #8a7b98;

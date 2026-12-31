@@ -66,7 +66,7 @@
 .catalog-dropdown{position:relative;display:grid;gap:6px;min-width:0}
 .catalog-dropdown-label{color:#58657a;font-size:12px;font-weight:700}
 .catalog-dropdown-trigger{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;min-height:42px;padding:0 12px;border:1px solid #dce3ed;border-radius:10px;background:#fff;color:#29364b;text-align:right;transition:border-color .15s,box-shadow .15s}
-.catalog-dropdown-trigger:hover,.catalog-dropdown-trigger[aria-expanded=true]{border-color:#9584df;box-shadow:0 0 0 3px rgba(113,89,217,.09)}
+.catalog-dropdown-trigger:hover,.catalog-dropdown-trigger[aria-expanded=true]{border-color:#849fdf;box-shadow:0 0 0 3px rgba(113,89,217,.09)}
 .catalog-dropdown-trigger:disabled{background:#f5f7fa;color:#98a1af;cursor:wait}
 .catalog-dropdown-trigger>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .catalog-dropdown-trigger .placeholder{color:#8792a3}
@@ -111,7 +111,7 @@
 .category-current-chips span{max-width:260px;overflow:hidden;padding:6px 9px;border:1px solid #e7ebf1;border-radius:8px;background:#f8fafc;color:#40506a;font-size:11px;text-overflow:ellipsis;white-space:nowrap}
 .category-current-chips small{align-self:center;color:#8792a3;font-size:11px}
 .category-product-searchbox{display:flex;align-items:center;gap:9px;min-height:44px;padding:0 12px;border:1px solid #dce3ed;border-radius:10px;background:#fff;color:#8490a2}
-.category-product-searchbox:focus-within{border-color:#9584df;box-shadow:0 0 0 3px rgba(113,89,217,.1)}
+.category-product-searchbox:focus-within{border-color:#849fdf;box-shadow:0 0 0 3px rgba(113,89,217,.1)}
 .category-product-searchbox input{width:100%;min-width:0;border:0;outline:0;background:transparent;color:#263449;font-size:12px}
 .category-product-filters{display:flex;gap:9px;margin-top:10px}
 .category-product-filters>.catalog-dropdown{flex:1 1 190px}
@@ -162,13 +162,13 @@
 .article-publishing-guide dd{margin:2px 0 10px}
 .article-publishing-guide ol{padding-inline-start:24px}
 .article-publishing-guide li+li{margin-block-start:8px}
-.article-publishing-guide pre{overflow:auto;padding:12px;background:#f4eefb;border-radius:8px;white-space:pre-wrap}
+.article-publishing-guide pre{overflow:auto;padding:12px;background:#eef2fb;border-radius:8px;white-space:pre-wrap}
 .login-session-note{margin:0;padding:10px 12px;border:1px solid #dfe5f5;border-radius:10px;background:#f6f8ff;color:#4f5c78;font-size:13px;line-height:1.8}
-.vehicle-catalog-status{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 14px;padding:8px;border:1px solid #e7def5;border-radius:12px;background:#fbf9fe}
-.vehicle-catalog-status button{display:flex;align-items:center;gap:8px;min-height:36px;padding:6px 12px;border:1px solid transparent;border-radius:9px;background:transparent;color:#665786;font-size:12px}
-.vehicle-catalog-status button:hover{background:#f2ecfb}
-.vehicle-catalog-status button.active{border-color:#d9c9f2;background:#eee5fa;color:#6548a1;font-weight:700}
-.vehicle-catalog-status button b{min-width:22px;padding:2px 6px;border-radius:999px;background:#fff;color:#78669b;font-size:11px;text-align:center}
+.vehicle-catalog-status{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 14px;padding:8px;border:1px solid #dee5f5;border-radius:12px;background:#f9fbfe}
+.vehicle-catalog-status button{display:flex;align-items:center;gap:8px;min-height:36px;padding:6px 12px;border:1px solid transparent;border-radius:9px;background:transparent;color:#576586;font-size:12px}
+.vehicle-catalog-status button:hover{background:#ecf1fb}
+.vehicle-catalog-status button.active{border-color:#c9d5f2;background:#e5ebfa;color:#4863a1;font-weight:700}
+.vehicle-catalog-status button b{min-width:22px;padding:2px 6px;border-radius:999px;background:#fff;color:#66769b;font-size:11px;text-align:center}
 .vehicle-make-filter{display:flex;align-items:center;gap:8px;min-width:220px;color:#596579;font-size:12px;font-weight:700}
-.vehicle-make-filter select{min-width:0;min-height:38px;padding:0 10px;border:1px solid #ded8eb;border-radius:9px;background:#fff;color:#354052}
+.vehicle-make-filter select{min-width:0;min-height:38px;padding:0 10px;border:1px solid #d8deeb;border-radius:9px;background:#fff;color:#354052}
 @media(max-width:700px){.vehicle-make-filter{width:100%;min-width:0}.vehicle-make-filter select{flex:1}.vehicle-catalog-status{overflow-x:auto;flex-wrap:nowrap}.vehicle-catalog-status button{flex:none}}
