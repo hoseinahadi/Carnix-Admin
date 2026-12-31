@@ -47,7 +47,9 @@ const date = (value: unknown) => {
   return Number.isNaN(parsed.getTime()) ? '—' : parsed.toLocaleString('fa-IR', { dateStyle: 'short', timeStyle: 'short' });
 };
 
-const dashboardDate = new Intl.DateTimeFormat('fa-IR', { dateStyle: 'full', timeZone: 'UTC' });
+const dashboardDate = new Intl.DateTimeFormat('fa-IR', { dateStyle: 'full', timeZone: 'Asia/Tehran' });
+const persianMonth = new Intl.DateTimeFormat('fa-IR-u-ca-persian', { month: 'long', timeZone: 'Asia/Tehran' });
+const persianDay = new Intl.DateTimeFormat('fa-IR-u-ca-persian', { day: 'numeric', timeZone: 'Asia/Tehran' });
 const chartDate = new Intl.DateTimeFormat('fa-IR', { day: 'numeric', month: 'short', timeZone: 'UTC' });
 const statusNames: Record<string, string> = {
   pending: 'منتظر تأیید', processing: 'در حال پردازش', shipped: 'ارسال شده',
@@ -216,7 +218,7 @@ export function Dashboard() {
   const cards = [
     { label: 'فروش امروز', value: todayRevenue, currency: true, icon: CircleDollarSign, tone: 'blue',
       detail: growth === null ? 'پرداخت‌های موفق امروز' : growth.toLocaleString('fa-IR', { maximumFractionDigits: 1, signDisplay: 'exceptZero' }) + '٪ نسبت به دیروز' },
-    { label: 'فروش ماه جاری', value: metric(stats, 'monthlyRevenue'), currency: true, icon: Activity, tone: 'green', detail: 'ماه میلادی جاری' },
+    { label: 'فروش ماه جاری', value: metric(stats, 'monthlyRevenue'), currency: true, icon: Activity, tone: 'green', detail: `از ۱ تا ${persianDay.format(new Date())} ${persianMonth.format(new Date())}` },
     { label: 'سفارش امروز', value: metric(stats, 'ordersToday') ?? metric(stats, 'todayOrders'), currency: false, icon: ShoppingCart, tone: 'violet' },
     { label: 'کل کاربران', value: metric(stats, 'totalUsers'), currency: false, icon: Users, tone: 'amber' },
   ];
