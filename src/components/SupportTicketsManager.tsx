@@ -11,7 +11,7 @@ import { CatalogDropdown } from './CatalogDropdown';
 import tabs from './FeatureValuesWorkspace.module.css';
 import styles from './SupportTicketsManager.module.css';
 
-const filters = [['open', 'تیکت‌های باز'], ['answered', 'پاسخ‌داده‌شده'], ['closed', 'بسته'], ['', 'همه']] as const;
+const filters = [['open', 'تیکت‌های باز'], ['answered', 'پاسخ‌داده‌شده'], ['closed', 'بسته']] as const;
 type Status = Exclude<typeof filters[number][0], ''>;
 type Summary = {
   customerTicketId: number; userId: number; subject: string; status: Status; createdAt: string; updatedAt?: string;
@@ -36,6 +36,7 @@ export function SupportTicketsManager() {
   const [id, setId] = useState(0);
   const [ticket, setTicket] = useState<Ticket | null>(null);
   const [reply, setReply] = useState('');
+  const [replying, setReplying] = useState(false);
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(true);
   const [opening, setOpening] = useState(false);
@@ -86,7 +87,7 @@ export function SupportTicketsManager() {
 
   async function changeSelection(change: () => void) {
     if (busy || (reply.trim() && !(await confirmNavigation()))) return;
-    setReply(''); setTicket(null); setDetailError('');
+    setReply(''); setReplying(false); setTicket(null); setDetailError('');
     change();
   }
 
@@ -104,7 +105,7 @@ export function SupportTicketsManager() {
       await api(`${ticketApi}/${active.customerTicketId}/${action === 'reply' ? 'replies' : 'status'}`, action === 'reply'
         ? { method: 'POST', body: { body: reply.trim() } }
         : { method: 'PATCH', body: { status } });
-      if (action !== 'open') setReply('');
+      if (action !== 'open') { setReply(''); setReplying(false); }
       setTicket(current => current ? { ...current, status: action === 'reply' ? 'answered' : status } : null);
       setReloadDetail(value => value + 1);
       setReloadList(value => value + 1);
@@ -123,15 +124,15 @@ export function SupportTicketsManager() {
       {filters.map(([value, label]) => <button key={value} type="button" aria-pressed={filter === value} disabled={busy}
         onClick={() => { if (value !== filter) void changeSelection(() => { setFilter(value); setPage(1); setId(0); }); }}>{label}</button>)}
     </div>
-    <div className={styles.toolbar}>
-      <CatalogDropdown label="تیکت انتخابی" searchable value={String(id || '')} disabled={busy || loading || !choices.length}
-        placeholder={loading ? 'در حال دریافت تیکت‌ها…' : 'انتخاب تیکت'}
-        options={choices.map(item => ({ value: String(item.customerTicketId), label: item.subject }))}
-        onChange={value => { if (Number(value) !== id) void changeSelection(() => setId(Number(value))); }} />
-      <button type="button" className="ghost" disabled={busy || loading} onClick={() => setReloadList(value => value + 1)}>به‌روزرسانی فهرست</button>
-    </div>
     <details className={styles.tools}>
-      <summary>جست‌وجو در تیکت‌ها</summary>
+      <summary>جست‌وجو و انتخاب تیکت</summary>
+      <div className={styles.ticketPicker}>
+        <CatalogDropdown label="تیکت انتخابی" searchable value={String(id || '')} disabled={busy || loading || !choices.length}
+          placeholder={loading ? 'در حال دریافت تیکت‌ها…' : 'انتخاب تیکت'}
+          options={choices.map(item => ({ value: String(item.customerTicketId), label: item.subject }))}
+          onChange={value => { if (Number(value) !== id) void changeSelection(() => setId(Number(value))); }} />
+        <button type="button" className="ghost" disabled={busy || loading} onClick={() => setReloadList(value => value + 1)}>به‌روزرسانی فهرست</button>
+      </div>
       <form className={styles.search} onSubmit={event => {
         event.preventDefault();
         const term = search.trim();
@@ -141,17 +142,17 @@ export function SupportTicketsManager() {
         <input type="search" aria-label="موضوع یا شناسه تیکت" placeholder="موضوع، متن یا شناسه" value={search} onChange={event => setSearch(event.target.value)} />
         <button type="submit" className="ghost" disabled={busy}>جست‌وجو</button>
       </form>
+      {total > pageSize && <nav className={styles.toolbar} aria-label="صفحه‌بندی تیکت‌ها">
+        <button type="button" className="ghost" disabled={page <= 1 || loading || busy} onClick={() => void changeSelection(() => { setPage(page - 1); setId(0); })}>قبلی</button>
+        <span>{page.toLocaleString('fa-IR')} از {Math.ceil(total / pageSize).toLocaleString('fa-IR')}</span>
+        <button type="button" className="ghost" disabled={page * pageSize >= total || loading || busy} onClick={() => void changeSelection(() => { setPage(page + 1); setId(0); })}>بعدی</button>
+      </nav>}
     </details>
     {listError && <p role="alert" className={styles.error}>{listError}</p>}
-    {total > pageSize && <nav className={styles.toolbar} aria-label="صفحه‌بندی تیکت‌ها">
-      <button type="button" className="ghost" disabled={page <= 1 || loading || busy} onClick={() => void changeSelection(() => { setPage(page - 1); setId(0); })}>قبلی</button>
-      <span>{page.toLocaleString('fa-IR')} از {Math.ceil(total / pageSize).toLocaleString('fa-IR')}</span>
-      <button type="button" className="ghost" disabled={page * pageSize >= total || loading || busy} onClick={() => void changeSelection(() => { setPage(page + 1); setId(0); })}>بعدی</button>
-    </nav>}
     {opening ? <p role="status">در حال دریافت گفت‌وگو…</p> : detailError ? <div role="alert" className={styles.error}>
       <p>{detailError}</p><button type="button" className="ghost" onClick={() => setReloadDetail(value => value + 1)}>تلاش مجدد</button>
     </div> : ticket ? <section aria-label="گفت‌وگوی تیکت">
-      <header className={styles.head}><h2>{ticket.subject}</h2>{!!ticket.relatedOrderId &&
+      <header className={styles.head}><h2>{ticket.relatedOrderId ? `پیگیری ارسال سفارش ${ticket.relatedOrderId.toLocaleString('fa-IR')}` : ticket.subject}</h2>{!!ticket.relatedOrderId &&
         <Link className="ghost" href={`/admin/orders?orderId=${ticket.relatedOrderId}`}>مشاهده سفارش</Link>}</header>
       <div className={styles.meta}><b>{customer}</b><time dateTime={ticket.createdAt}>{date(ticket.createdAt)}</time>
         <span className="badge info">{statusLabel[ticket.status] ?? ticket.status}</span></div>
@@ -164,7 +165,7 @@ export function SupportTicketsManager() {
       </ol>
       {ticket.status === 'closed' ? <div className={styles.actions}>
         <button type="button" className="ghost" disabled={busy} onClick={() => void mutate('open')}>بازگشایی گفتگو</button>
-      </div> : <form className={styles.compose} onSubmit={event => { event.preventDefault(); void mutate('reply'); }}>
+      </div> : replying ? <form className={styles.compose} onSubmit={event => { event.preventDefault(); void mutate('reply'); }}>
         <label>پاسخ پشتیبانی<textarea rows={4} maxLength={5000} value={reply} disabled={busy}
           onChange={event => setReply(event.target.value)} placeholder="پاسخ را بنویسید…" /></label>
         {reply.length > 0 && <small className={styles.count}>{reply.length.toLocaleString('fa-IR')} از ۵۰۰۰ نویسه</small>}
@@ -172,7 +173,10 @@ export function SupportTicketsManager() {
           <button type="button" className="ghost" disabled={busy} onClick={() => void mutate('close')}>پایان گفتگو</button>
           <button type="submit" className="primary" disabled={busy || !reply.trim()}><Send size={16} />ارسال پاسخ</button>
         </div>
-      </form>}
+      </form> : <div className={styles.actions}>
+        <button type="button" className="primary" disabled={busy} onClick={() => setReplying(true)}><Send size={16} />ارسال پاسخ</button>
+        <button type="button" className="ghost" disabled={busy} onClick={() => void mutate('close')}>پایان گفتگو</button>
+      </div>}
     </section> : !loading && !listError && <p>تیکتی در این فهرست وجود ندارد.</p>}
   </section>;
 }
