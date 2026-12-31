@@ -116,7 +116,7 @@ export function DiagnosticAiWorkspace() {
       setSettings(result);
       setSavedSettings(result);
       setSettingsLoaded(true);
-      setPromptExpanded(!result.prompt);
+      setPromptExpanded(true);
       setSavedConnection({ providerName: result.providerName, providerEndpoint: result.providerEndpoint });
     }
     catch (error) {
@@ -238,7 +238,7 @@ export function DiagnosticAiWorkspace() {
     </section>
     <nav className={formStyles.tabs} role="tablist" aria-label="بخش‌های هوش مصنوعی عیب‌یابی">
       {([['models', 'مدل‌ها و قیمت‌ها'], ['prompt', 'دستور تحلیل'], ['usage', 'سوابق مصرف']] as const).map(([id, label]) =>
-        <button key={id} type="button" role="tab" aria-selected={activeTab === id} className={activeTab === id ? formStyles.activeTab : ''} onClick={() => setActiveTab(id)}>{label}</button>)}
+        <button key={id} type="button" role="tab" aria-selected={activeTab === id} className={activeTab === id ? formStyles.activeTab : ''} onClick={() => { setActiveTab(id); if (id === 'prompt') setPromptExpanded(true); }}>{label}</button>)}
     </nav>
     <div className={styles.panel}>
       <h2>{activeTab === 'models' ? 'مدل‌ها و قیمت‌ها' : activeTab === 'prompt' ? 'دستور تحلیل' : 'سوابق مصرف'}</h2>
