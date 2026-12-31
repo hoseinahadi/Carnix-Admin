@@ -2316,6 +2316,8 @@ function Field({
   onFileChange: (file?: File) => void;
 }) {
   const fieldHint = (() => {
+    if (f.key === "password")
+      return "حداقل ۸ نویسه؛ فقط حروف انگلیسی و عدد.";
     if (f.key === "productCode")
       return "یک کد یکتا و قابل جست‌وجو برای محصول وارد کنید.";
     if (f.key === "basePrice" && value !== "" && value !== null) {
@@ -2444,6 +2446,8 @@ function Field({
       </span>
       <input
         type={inputType}
+        minLength={f.key === "password" || f.key === "confirmPassword" ? 8 : undefined}
+        maxLength={f.key === "password" || f.key === "confirmPassword" ? 1024 : undefined}
         autoComplete={
           f.type === "password"
             ? "new-password"
@@ -3385,8 +3389,8 @@ export function ResourceManager({ config, onAssignBrand, scopeProductId }: {
       return;
     }
     if (config.key === "users" && !editing) {
-      if (String(form.password ?? "").length < 6) {
-        rejectForm("رمز عبور کاربر جدید باید حداقل ۶ کاراکتر باشد.");
+      if (!/^[A-Za-z0-9]{8,1024}$/.test(String(form.password ?? ""))) {
+        rejectForm("رمز عبور کاربر جدید باید حداقل ۸ نویسه و فقط شامل حروف انگلیسی و عدد باشد.");
         return;
       }
       if (form.password !== form.confirmPassword) {
