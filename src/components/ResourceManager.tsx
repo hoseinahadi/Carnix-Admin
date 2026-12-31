@@ -1878,6 +1878,8 @@ function format(value: any, render?: string, imageAlt = "تصویر رکورد")
       : "—";
   if (render === "count")
     return `${Number(value).toLocaleString("fa-IR")} مدل`;
+  if (render === "duration-days")
+    return `${(Number(value) / 24).toLocaleString("fa-IR", { maximumFractionDigits: 2 })} روز`;
   if (render === "date") {
     const date = new Date(value);
     return Number.isNaN(+date) ? String(value) : date.toLocaleString("fa-IR");
@@ -1921,7 +1923,9 @@ function ResourceDetailsPanel({
         key: field.key,
         label: field.label,
         render:
-          field.type === "boolean"
+          config.key === "warehouses" && field.key === "preparationTimeHours"
+            ? "duration-days"
+            : field.type === "boolean"
             ? "boolean"
             : field.type === "image"
               ? "image"
@@ -2879,6 +2883,7 @@ export function ResourceManager({ config, onAssignBrand, scopeProductId }: {
     const nextForm = {
       ...initial(config.fields),
       ...(config.key === "users" ? { roleName: "User" } : {}),
+      ...(config.key === "warehouses" ? { preparationTimeHours: 24, priority: 1, isActive: true } : {}),
       ...(isCategory ? { parentCategoryId: categoryBrowsePath.at(-1) ?? "", displayOrder: 0 } : {}),
       ...(isFeature ? { dataType: "Text" } : {}),
       ...(isDiscount ? { discountType: "Percentage", isActive: true } : {}),
@@ -3669,6 +3674,14 @@ export function ResourceManager({ config, onAssignBrand, scopeProductId }: {
         placeholder={vehicleMakeLoading ? "در حال دریافت خودروسازها…" : vehicleMakeError ? "دریافت خودروسازها ناموفق بود" : "انتخاب خودروساز با نام"}
         onChange={(value) => setForm(current => ({ ...current, vehicleMakeId: Number(value) }))}
       />{vehicleMakeError && <button type="button" className="ghost" onClick={() => setVehicleMakeRetry(value => value + 1)}>دریافت دوباره خودروسازها</button>}</div>
+    ) : config.key === "warehouses" && field.key === "preparationTimeHours" ? (
+      <Field
+        key={field.key}
+        f={{ ...field, label: "زمان آماده‌سازی (روز)", type: "number", placeholder: "۱" }}
+        value={Number(form.preparationTimeHours) > 0 ? Number(form.preparationTimeHours) / 24 : ""}
+        onChange={(value) => setForm(current => ({ ...current, preparationTimeHours: value === "" ? "" : Number(value) * 24 }))}
+        onFileChange={(file) => onFileChange(field.key, file)}
+      />
     ) : config.key === "paymentMethods" && field.key === "methodType" ? (
       <CatalogDropdown key={field.key} label="نوع پرداخت *"
         value={String(form.methodType || "")}
