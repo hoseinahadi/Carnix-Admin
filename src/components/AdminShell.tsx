@@ -7,6 +7,7 @@ import {
   Activity,
   Archive,
   BarChart3,
+  CalendarDays,
   CircleDollarSign,
   Boxes,
   CarFront,
@@ -30,6 +31,7 @@ import {
   Sparkles,
   Tag,
   Truck,
+  Wrench,
   Users,
   Warehouse,
   X,
@@ -84,6 +86,8 @@ const icons: Record<string, LucideIcon> = {
   'isaco-sync': CircleDollarSign,
   'supplier-prices': CircleDollarSign,
   'diagnostic-ai': Sparkles,
+  'repair-today': Wrench,
+  'repair-calendar': CalendarDays,
 };
 
 const sectionHref = (key: string) => `/admin/${key}`;

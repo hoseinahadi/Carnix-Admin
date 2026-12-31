@@ -68,6 +68,9 @@ const SiteSettingsWorkspace = dynamicWorkspace(() =>
 const ContactRequestsWorkspace = dynamicWorkspace(() =>
   import('@/components/ContactRequestsWorkspace').then(module => ({ default: module.ContactRequestsWorkspace })),
 );
+const MechanicScheduleWorkspace = dynamicWorkspace(() =>
+  import('@/components/MechanicScheduleWorkspace').then(module => ({ default: module.MechanicScheduleWorkspace })),
+);
 
 export default function Page() {
   const params = useParams<{ section: string }>();
@@ -90,6 +93,8 @@ export default function Page() {
   if (section === 'isaco-sync') return <IsacoSyncWorkspace />;
   if (section === 'site-settings') return <SiteSettingsWorkspace />;
   if (section === 'contact-requests') return <ContactRequestsWorkspace />;
+  if (section === 'repair-today') return <MechanicScheduleWorkspace view="today" />;
+  if (section === 'repair-calendar') return <MechanicScheduleWorkspace view="week" />;
   if (['images', 'media', 'videos', 'views360'].includes(section)) return <ProductAssetsWorkspace section={section}/>;
 
   const config = resources[section];

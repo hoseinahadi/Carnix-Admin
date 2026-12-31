@@ -47,4 +47,5 @@ export const navGroups = [
  {title:'خودرو و عیب‌یابی',icon:'vehiclesModels',items:[['vehiclesModels','مدل‌های خودرو'],['vehiclesMakes','خودروسازها'],['diagnostic-ai','هوش مصنوعی عیب‌یابی'],['api-center','ابزارهای سیستم و مرکز API']]},
  {title:'محتوا و سایت',icon:'contents',items:[['contents','مقاله‌ها'],['reviews','نظرات و پرسش‌ها'],['site-pages','صفحات ثابت'],['faqs','پرسش‌های متداول'],['site-settings','تنظیمات سایت'],['contact-requests','درخواست‌های تماس']]},
  {title:'کاربران و دسترسی',icon:'users',items:[['users','حساب‌های کاربری'],['roles','تعریف نقش‌ها'],['permissions','تنظیم دسترسی‌ها']]},
+ {title:'تعمیرگاه',icon:'repair-today',items:[['repair-today','برنامه امروز'],['repair-calendar','تقویم هفتگی']]},
  ] as const;
