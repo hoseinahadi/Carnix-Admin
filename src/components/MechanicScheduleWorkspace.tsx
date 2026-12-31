@@ -177,7 +177,7 @@ export function MechanicScheduleWorkspace({ view }: { view: View }) {
           const key = dateKey(day); const dayItems = grouped.get(key) ?? [];
           return <section className={styles.day} key={key} aria-label={shortDate.format(new Date(`${key}T12:00:00Z`))}>
             <header><b>{shortDate.format(new Date(`${key}T12:00:00Z`))}</b><span>{dayItems.length.toLocaleString('fa-IR')} نوبت</span></header>
-            {loading ? <p className={styles.dayEmpty}>…</p> : dayItems.length ? dayItems.map(item => <button className={styles.calendarBooking} key={item.mechanicBookingId} type="button" onClick={() => setSelected(item)}><b>{appointmentTime(item.appointmentDate)}</b><span>{item.vehicle}</span><small>{item.service}</small><em className={`${styles.badge} ${styles[`status_${item.status.toLowerCase()}`] ?? ''}`}>{statusOf(item.status)}</em></button>) : <p className={styles.dayEmpty}>بدون نوبت</p>}
+            {loading ? <p className={styles.dayEmpty}>…</p> : dayItems.length ? dayItems.map(item => <button className={styles.calendarBooking} key={item.mechanicBookingId} type="button" onClick={() => setSelected(item)}><span className={styles.bookingCardImage}><AdminImage src={vehicleImageFor(item.vehicle, vehicleImages)} alt={`تصویر ${item.vehicle}`} fallbackLabel="تصویر خودرو ثبت نشده" /></span><b>{item.vehicle} · {appointmentTime(item.appointmentDate)}</b><span>{item.service}</span><em className={`${styles.badge} ${styles[`status_${item.status.toLowerCase()}`] ?? ''}`}>{statusOf(item.status)}</em></button>) : <p className={styles.dayEmpty}>بدون نوبت</p>}
           </section>;
         })}
       </div>}

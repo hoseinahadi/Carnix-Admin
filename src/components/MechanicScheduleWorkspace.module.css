@@ -23,4 +23,12 @@
 .todayItem .bookingMain b{font-size:12px}
 .todayItem>.time{font-size:11px;font-weight:750}
 .todayItem>.customer{font-size:10px}
+.calendarBooking{justify-items:stretch;gap:7px;padding:0 0 9px;overflow:hidden;text-align:right;background:#eaf0ff}
+.calendarBooking:hover{background:#e4ecff}
+.calendarBooking .bookingCardImage{height:88px;border-radius:0}
+.calendarBooking>b,.calendarBooking>span:not(.bookingCardImage),.calendarBooking>.badge{margin-inline:9px}
+.calendarBooking>b{color:#17233a;font-size:10px;line-height:1.7}
+.calendarBooking>span:not(.bookingCardImage){font-size:10px}
+.calendarBooking>.badge{justify-self:start}
 @media(max-width:850px){.todayItem{grid-template-columns:minmax(0,1fr)}.todayItem .bookingCardImage{height:166px}}
+@media(max-width:600px){.calendarBooking .bookingCardImage{height:80px}.calendarBooking{gap:5px;padding-bottom:7px}.calendarBooking>b,.calendarBooking>span:not(.bookingCardImage),.calendarBooking>.badge{margin-inline:7px}.calendarBooking>b{font-size:9px}}
