@@ -1,5 +1,5 @@
 .shell {
-  --nav-width: 278px;
+  --nav-width: 300px;
   --nav-mini-width: 72px;
   min-height: 100vh;
   display: flex;
@@ -144,7 +144,7 @@
 @media (max-width: 900px) {
   .shell { overflow-x: clip; }
   .main, .collapsed .main { transition: none; }
-  .sidebar { inset-block-start: 61px; width: min(224px, 86vw); transform: translateX(105%); visibility: hidden; }
+  .sidebar { inset-block-start: 61px; width: min(260px, 88vw); transform: translateX(105%); visibility: hidden; }
   .sidebar.mobileOpen { transform: translateX(0); visibility: visible; }
   .main, .collapsed .main { margin-right: 0; }
   .desktopToggle { display: none; }
@@ -159,7 +159,7 @@
   .sidebar .sidebarAction { display: grid; position: absolute; inset-inline-end: 4px; inset-block-start: 4px; }
   .sidebar { padding-block-start: 46px; }
   .nav { margin-block-start: 0; }
-  .collapsed .sidebar { padding-inline: 12px; width: min(224px, 86vw); }
+  .collapsed .sidebar { padding-inline: 12px; width: min(260px, 88vw); }
   .collapsed .sidebarTools, .collapsed .navChildren { display: grid; }
   .collapsed .sidebarSearch input, .collapsed .sidebarSearch button, .collapsed .groupTitle span, .collapsed .groupArrow, .collapsed .accountText, .collapsed .accountCard > button { display: initial; }
   .collapsed .groupTitle { justify-content: flex-start; padding-inline: 10px; }

@@ -253,10 +253,6 @@ export function UsersWorkspace() {
   };
 
   return <main className={styles.page}>
-    <header className={styles.heading}>
-      <div><span className={styles.eyebrow}>کاربران و دسترسی</span><h1>حساب‌های کاربری</h1><p>حساب‌های مدیران و کاربران پنل را جست‌وجو و مدیریت کنید.</p></div>
-    </header>
-
     {error && <div className={styles.error} role="alert"><span>{error}</span><button type="button" onClick={() => void load()}><RefreshCw size={15} /> تلاش دوباره</button></div>}
     <section className={styles.panel} aria-label="فهرست حساب‌های کاربری">
       <div className={styles.tabs} role="tablist" aria-label="فیلتر حساب‌ها">
