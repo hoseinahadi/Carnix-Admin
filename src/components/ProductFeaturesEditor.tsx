@@ -13,6 +13,7 @@ type Option = { featureOptionId: number; featureId: number; name: string };
 type Value = { featureValueId?: number; tempKey?: string; featureId: number; featureName?: string; dataType?: string; unit?: string; valueString: string; valueNumeric?: number | null; valueBoolean?: boolean | null; optionId?: number | null; optionName?: string; isActive: boolean };
 const types: Record<string,string> = { text: "متن", number: "عدد", boolean: "منطقی", select: "انتخابی", multiselect: "چندانتخابی" };
 const numberId = (value: unknown) => Number(value) || 0;
+const hasStoredValue = (value: Value) => Boolean(value.valueString?.trim()) || value.valueNumeric != null || value.valueBoolean != null || numberId(value.optionId) > 0;
 const unwrapRecord = (value: any) => {
   let current = value;
   for (let depth = 0; depth < 4 && current && typeof current === 'object'; depth += 1) {
@@ -176,6 +177,18 @@ export function ProductFeaturesEditor({ productId, productLabel, onChangeProduct
     catch (cause) { show(cause instanceof Error ? cause.message : 'حذف ویژگی ناموفق بود.', 'error'); }
     finally { setBusy(false); }
   };
+  const clearValue = async (value: Value) => {
+    if (busy || loading || error || !value.featureValueId || !hasStoredValue(value)) return;
+    if (!(await confirm({ title: 'پاک کردن مقدار ویژگی', message: `مقدار «${value.featureName ?? value.featureId}» پاک شود؟ خود ویژگی به این محصول متصل می‌ماند.`, confirmLabel: 'پاک کردن مقدار' }))) return;
+    setBusy(true);
+    try {
+      await api(`api/FeatureValue/${value.featureValueId}/clear-value`, { method: 'PATCH' });
+      if (editingId === value.featureValueId) reset();
+      show('مقدار پاک شد؛ ویژگی روی محصول باقی ماند.');
+      await load();
+    } catch (cause) { show(cause instanceof Error ? cause.message : 'پاک‌کردن مقدار ناموفق بود.', 'error'); }
+    finally { setBusy(false); }
+  };
 
   const categoryDefinitions = availableDefinitions.filter(item => categoryFeatureIds?.includes(item.featureDefinitionId));
   return <>
@@ -204,7 +217,7 @@ export function ProductFeaturesEditor({ productId, productLabel, onChangeProduct
           const stored = values.find(value => value.featureId === feature.featureDefinitionId);
           return <tr key={feature.featureDefinitionId}>
             <td>{feature.name}</td><td>{types[feature.dataType.toLowerCase()] ?? feature.dataType}</td>
-            <td>{stored ? 'ثبت شده' : 'ثبت نشده'}</td>
+            <td>{stored && hasStoredValue(stored) ? 'ثبت شده' : stored ? 'مقدار پاک شده' : 'ثبت نشده'}</td>
             <td><button type="button" className="ghost" disabled={busy || (stored ? !stored.featureValueId : feature.isActive === false)} onClick={() => {
               if (stored) { beginEdit(stored); return; }
               reset(); setFeatureId(feature.featureDefinitionId); setEditorOpen(true); setView('values');
@@ -224,21 +237,22 @@ export function ProductFeaturesEditor({ productId, productLabel, onChangeProduct
             const name = value.featureName ?? definition?.name ?? ('ویژگی ' + value.featureId);
             const type = String(value.dataType ?? definition?.dataType ?? '').toLowerCase();
             const unit = value.unit ?? definition?.unit;
-            const displayValue = value.optionName ?? (value.valueBoolean != null ? (value.valueBoolean ? 'بله' : 'خیر')
-              : value.valueNumeric != null ? [value.valueNumeric.toLocaleString('fa-IR'), unit === '-' ? '' : unit].filter(Boolean).join(' ') : value.valueString);
+            const displayValue = hasStoredValue(value) ? value.optionName ?? (value.valueBoolean != null ? (value.valueBoolean ? 'بله' : 'خیر')
+              : value.valueNumeric != null ? [value.valueNumeric.toLocaleString('fa-IR'), unit === '-' ? '' : unit].filter(Boolean).join(' ') : value.valueString) : 'مقدار پاک شده';
             return <tr key={value.featureValueId ?? value.tempKey ?? index}>
               <td><small className={styles.fieldLabel}>ویژگی</small><strong>{name}</strong></td>
               <td><small className={styles.fieldLabel}>مقدار</small>{displayValue || '—'}</td>
               <td><small className={styles.fieldLabel}>نوع</small>{types[type] ?? (type || '—')}</td>
               <td><small className={styles.fieldLabel}>نتیجه</small><span className={value.isActive === false ? undefined : styles.saved}>{value.isActive === false ? 'غیرفعال' : 'ذخیره شد'}</span></td>
               <td><div className={styles.actions}><button type="button" className="ghost" disabled={busy || !value.featureValueId} onClick={() => beginEdit(value)}>ویرایش</button>
+                <button type="button" className="ghost" disabled={busy || !value.featureValueId || !hasStoredValue(value)} onClick={() => void clearValue(value)}>پاک کردن مقدار</button>
                 <button type="button" className="ghost" disabled={busy || !value.featureValueId} onClick={() => void remove(value)} aria-label={'حذف ' + name}><Trash2 size={15} /></button></div></td>
             </tr>;
           })}</tbody>
         </table> : <p className="feature-muted">هنوز ویژگی‌ای برای این محصول ثبت نشده است.</p>}
       </> : <>
       <div className="feature-value-row"><div><strong>برند</strong><span>{brandName || 'ثبت نشده'}</span></div><small>از بخش اطلاعات محصول ویرایش می‌شود.</small></div>
-      <div className="feature-value-list">{values.length ? values.map((value, index) => <div className="feature-value-row" key={value.featureValueId ?? value.tempKey ?? index}><div><strong>{value.featureName ?? definitions.find((item) => item.featureDefinitionId === value.featureId)?.name ?? `ویژگی ${value.featureId}`}</strong><span>{value.optionName ?? (value.valueBoolean != null ? (value.valueBoolean ? 'بله' : 'خیر') : value.valueNumeric ?? value.valueString) ?? '—'}</span></div><button type="button" onClick={() => beginEdit(value)} disabled={busy || !value.featureValueId}>ویرایش</button><button type="button" className="danger-link" onClick={() => void remove(value)} disabled={busy || !value.featureValueId} aria-label="حذف ویژگی"><Trash2 size={15} /></button></div>) : <p className="feature-muted">هنوز ویژگی‌ای برای این محصول ثبت نشده است.</p>}</div>
+      <div className="feature-value-list">{values.length ? values.map((value, index) => <div className="feature-value-row" key={value.featureValueId ?? value.tempKey ?? index}><div><strong>{value.featureName ?? definitions.find((item) => item.featureDefinitionId === value.featureId)?.name ?? `ویژگی ${value.featureId}`}</strong><span>{hasStoredValue(value) ? value.optionName ?? (value.valueBoolean != null ? (value.valueBoolean ? 'بله' : 'خیر') : value.valueNumeric ?? value.valueString) : 'مقدار پاک شده'}</span></div><button type="button" onClick={() => beginEdit(value)} disabled={busy || !value.featureValueId}>ویرایش</button><button type="button" onClick={() => void clearValue(value)} disabled={busy || !value.featureValueId || !hasStoredValue(value)}>پاک کردن مقدار</button><button type="button" className="danger-link" onClick={() => void remove(value)} disabled={busy || !value.featureValueId} aria-label="حذف ویژگی"><Trash2 size={15} /></button></div>) : <p className="feature-muted">هنوز ویژگی‌ای برای این محصول ثبت نشده است.</p>}</div>
       </>}
       {(!productLabel || editorOpen) && <>
       <div className="feature-editor-grid"><label><span>ویژگی دسته یا محصول</span><select value={featureId || ''} disabled={!!editingId || availableDefinitions.length === 0} onChange={(event) => { setFeatureId(Number(event.target.value)); setText(''); setOptionId(0); setSelectedOptionIds([]); }}><option value="">انتخاب ویژگی</option>{availableDefinitions.filter((item) => item.isActive !== false || item.featureDefinitionId === featureId).map((item) => <option key={item.featureDefinitionId} value={item.featureDefinitionId}>{item.name}{categoryFeatureIds?.includes(numberId(item.featureDefinitionId)) ? ' — ویژگی دسته' : ' — ویژگی محصول'}{item.unit ? ` (${item.unit})` : ''}</option>)}</select>{categoryFeatureIds !== null && availableDefinitions.length === 0 && <small>برای دسته این محصول هنوز ویژگی‌ای متصل نشده است. ابتدا از بخش «ویژگی‌های دسته» ویژگی اضافه کنید.</small>}</label>
