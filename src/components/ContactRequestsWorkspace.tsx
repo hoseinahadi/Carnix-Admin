@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Eye, Flag, Phone, Search, Trash2, X } from 'lucide-react';
+import { Flag, Phone, Search, Trash2 } from 'lucide-react';
 import { api, unwrapData } from '@/lib/api';
 import { useToast } from './Toast';
 import { useConfirm } from './ConfirmProvider';
@@ -92,6 +92,8 @@ export function ContactRequestsWorkspace() {
   };
 
   const openDetails = async (item: ContactRequest) => {
+    const id = String(read(item, 'contactRequestId') ?? '');
+    if (selectedId === id) { setSelected(null); return; }
     setSelected(item);
     if (!Boolean(read(item, 'isRead'))) await updateState(item, { isRead: true });
   };
@@ -123,21 +125,33 @@ export function ContactRequestsWorkspace() {
     <nav className={styles.tabs} aria-label="وضعیت درخواست تماس">{tabs.map(tab => <button key={tab.id} type="button" className={status === tab.id ? styles.activeTab : ''} aria-current={status === tab.id ? 'page' : undefined} onClick={() => { setStatus(tab.id); setPage(1); }}><span>{tab.label}</span><b>{tab.count.toLocaleString('fa-IR')}</b></button>)}</nav>
     <section className={styles.toolbar}><label className={styles.search}><Search size={16}/><input type="search" value={search} onChange={event => setSearch(event.target.value)} placeholder="نام، تلفن یا متن پیام" aria-label="جست‌وجوی نام، تلفن یا متن پیام"/><kbd>/</kbd></label><span className={styles.resultCount}>{totalCount.toLocaleString('fa-IR')} درخواست</span></section>
     <section className={`card ${styles.list}`}>
-      {loading ? <div className="loading" role="status"><i/><span>در حال دریافت درخواست‌ها…</span></div> : error ? <div className="error-state" role="alert"><b>دریافت درخواست‌ها ناموفق بود</b><span>{error}</span><button type="button" className="ghost" onClick={() => void load()}>تلاش مجدد</button></div> : items.length ? <div className={styles.items}>{items.map((item, index) => {
+      {loading ? <div className="loading" role="status"><i/><span>در حال دریافت درخواست‌ها…</span></div> : error ? <div className="error-state" role="alert"><b>دریافت درخواست‌ها ناموفق بود</b><span>{error}</span><button type="button" className="ghost" onClick={() => void load()}>تلاش مجدد</button></div> : items.length ? <>
+        <table className={styles.desktopTable}>
+          <thead><tr><th>درخواست‌دهنده</th><th>موضوع</th><th>تاریخ</th><th>پیگیری</th></tr></thead>
+          <tbody>{items.map((item, index) => {
+            const id = String(read(item, 'contactRequestId') ?? index);
+            const name = String(read(item, 'fullName') ?? 'نام ثبت نشده');
+            return <tr className={selectedId === id ? styles.selectedRow : ''} key={id}>
+              <td>{name}</td>
+              <td>{String(read(item, 'subject') ?? 'بدون موضوع')}</td>
+              <td>{formatDate(read(item, 'createdAt'))}</td>
+              <td><button type="button" className={styles.view} aria-current={selectedId === id ? 'true' : undefined} onClick={() => void openDetails(item)}>{selectedId === id ? 'بستن' : 'مشاهده'}</button></td>
+            </tr>;
+          })}</tbody>
+        </table>
+        <div className={styles.mobileItems}>{items.map((item, index) => {
         const id = String(read(item, 'contactRequestId') ?? index);
         const name = String(read(item, 'fullName') ?? 'نام ثبت نشده');
-        const phone = String(read(item, 'phone') ?? '');
-        const isRead = Boolean(read(item, 'isRead'));
-        const isFollowed = Boolean(read(item, 'isFollowed'));
-        return <article className={`${styles.item} ${!isRead ? styles.unreadItem : ''}`} key={id}>
-          <div className={styles.requestIdentity}><span className={`${styles.avatar} ${!isRead ? styles.unreadAvatar : ''}`}>{name.trim().slice(0, 1) || 'م'}</span><div><h2>{name}</h2><span>{String(read(item, 'subject') ?? 'بدون موضوع')}</span><time>{formatDate(read(item, 'createdAt'))}</time></div></div>
-          <p className={styles.message}>{String(read(item, 'message') ?? 'متنی ثبت نشده است.')}</p>
-          <div className={styles.rowStatus}>{!isRead && <span className={styles.unreadBadge}>خوانده‌نشده</span>}{isFollowed && <span className={styles.followBadge}><Flag size={12}/>پیگیری‌شده</span>}</div>
-          <div className={styles.actions}><button type="button" className={styles.view} onClick={() => void openDetails(item)}><Eye size={14}/>مشاهده</button><button type="button" className={isFollowed ? styles.followedButton : styles.follow} disabled={busyId === id} onClick={() => void updateState(item, { isFollowed: !isFollowed })}><Flag size={14}/>{isFollowed ? 'لغو پیگیری' : 'پیگیری'}</button>{phone && <a className={styles.call} href={`tel:${encodeURIComponent(phone)}`} dir="ltr"><Phone size={14}/><bdi>{phone}</bdi></a>}<button type="button" className={styles.delete} disabled={busyId === id} onClick={() => void remove(item)} aria-label={`حذف درخواست تماس ${name}`} title="حذف دائمی درخواست">{busyId === id ? '…' : <Trash2 size={14}/>}</button></div>
+        return <article className={`${styles.mobileRow} ${selectedId === id ? styles.selectedRow : ''}`} key={id}>
+          <div><small>درخواست‌دهنده</small><b>{name}</b></div>
+          <div><small>موضوع</small><span>{String(read(item, 'subject') ?? 'بدون موضوع')}</span></div>
+          <div><small>تاریخ</small><time>{formatDate(read(item, 'createdAt'))}</time></div>
+          <button type="button" className={styles.view} onClick={() => void openDetails(item)}>{selectedId === id ? 'بستن' : 'مشاهده'}</button>
         </article>;
-      })}</div> : <div className={styles.empty}>{query ? 'درخواستی با این عبارت پیدا نشد.' : status === 'read' ? 'درخواست خوانده‌شده‌ای وجود ندارد.' : status === 'followed' ? 'درخواستی برای پیگیری انتخاب نشده است.' : 'درخواستی ثبت نشده است.'}</div>}
+        })}</div>
+        {selected && <section className={styles.inlineDetail} aria-labelledby="contact-request-detail-title"><div className={styles.inlineDetailHead}><div><h2 id="contact-request-detail-title">{selectedName}</h2><span>{String(read(selected, 'subject') ?? 'بدون موضوع')} · {formatDate(read(selected, 'createdAt'))}</span></div><span className={styles.readBadge}>{Boolean(read(selected, 'isRead')) ? 'خوانده‌شده' : 'خوانده‌نشده'}</span></div><h3>متن پیام</h3><p>{String(read(selected, 'message') ?? 'متنی ثبت نشده است.')}</p><footer>{selectedPhone && <a className={styles.callPrimary} href={`tel:${encodeURIComponent(selectedPhone)}`} dir="ltr"><Phone size={15}/>تماس با مشتری</a>}<button type="button" className={selectedFollowed ? styles.followedButton : styles.follow} disabled={busyId === selectedId} onClick={() => void updateState(selected, { isFollowed: !selectedFollowed })}><Flag size={14}/>{selectedFollowed ? 'لغو پیگیری' : 'پیگیری'}</button><button type="button" className={styles.deleteDetail} disabled={busyId === selectedId} onClick={() => void remove(selected)}><Trash2 size={14}/>حذف</button></footer></section>}
+      </> : <div className={styles.empty}>{query ? 'درخواستی با این عبارت پیدا نشد.' : status === 'read' ? 'درخواست خوانده‌شده‌ای وجود ندارد.' : status === 'followed' ? 'درخواستی برای پیگیری انتخاب نشده است.' : 'درخواستی ثبت نشده است.'}</div>}
     </section>
     {!loading && !error && <nav className={styles.pagination} aria-label="صفحه‌بندی درخواست‌های تماس"><button type="button" disabled={page <= 1} onClick={() => setPage(current => Math.max(1, current - 1))}>قبلی</button><span>صفحهٔ {page.toLocaleString('fa-IR')}</span><button type="button" disabled={!hasNextPage} onClick={() => setPage(current => current + 1)}>بعدی</button></nav>}
-    {selected && <div className={styles.backdrop} role="presentation" onClick={event => { if (event.target === event.currentTarget && !busyId) setSelected(null); }}><section className={styles.detailDialog} role="dialog" aria-modal="true" aria-labelledby="contact-request-detail-title"><header><div><span className={styles.dialogEyebrow}>درخواست تماس</span><h2 id="contact-request-detail-title">جزئیات پیام مشتری</h2></div><button type="button" className={styles.close} aria-label="بستن جزئیات" onClick={() => setSelected(null)}><X size={18}/></button></header><div className={styles.detailBody}><div className={styles.detailTop}><span className={styles.detailAvatar}>{selectedName.trim().slice(0, 1) || 'م'}</span><div><h3>{selectedName}</h3><span>{formatDate(read(selected, 'createdAt'))}</span></div></div><dl><div><dt>موضوع</dt><dd>{String(read(selected, 'subject') ?? 'بدون موضوع')}</dd></div><div><dt>شمارهٔ تماس</dt><dd dir="ltr">{selectedPhone || 'شماره ثبت نشده'}</dd></div><div className={styles.messageDetail}><dt>متن پیام</dt><dd>{String(read(selected, 'message') ?? 'متنی ثبت نشده است.')}</dd></div></dl><div className={styles.detailStatus}>{!Boolean(read(selected, 'isRead')) && <span className={styles.unreadBadge}>خوانده‌نشده</span>}{selectedFollowed && <span className={styles.followBadge}><Flag size={12}/>پیگیری‌شده</span>}</div></div><footer><button type="button" className={styles.follow} disabled={busyId === selectedId} onClick={() => void updateState(selected, { isFollowed: !selectedFollowed })}><Flag size={15}/>{selectedFollowed ? 'لغو پیگیری' : 'پیگیری درخواست'}</button>{selectedPhone && <a className={styles.callPrimary} href={`tel:${encodeURIComponent(selectedPhone)}`} dir="ltr"><Phone size={15}/>تماس با مشتری</a>}<button type="button" className={styles.deleteDetail} disabled={busyId === selectedId} onClick={() => void remove(selected)}><Trash2 size={15}/>حذف</button></footer></section></div>}
   </>;
 }
