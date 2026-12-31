@@ -142,3 +142,30 @@
 .detailDialog > footer { display:flex; justify-content:flex-end; gap:8px; padding:14px 20px; border-top:1px solid #dce4ef; }
 .detailDialog > footer button { display:inline-flex; align-items:center; justify-content:center; gap:6px; min-height:40px; padding:0 13px; border-radius:8px; font-size:13px; font-weight:700; }
 @media(max-width:760px){.detailDialog{max-height:95dvh}.detailGrid{grid-template-columns:1fr;padding:8px 15px}.detailDialog > header,.detailDialog > footer{padding-inline:15px}}
+.listActions{display:flex;align-items:center;gap:7px;min-height:52px;padding-top:10px}
+.listActions .addButton{min-height:38px}
+.toolButton{display:grid;place-items:center;width:38px;height:38px;border:1px solid #dce4ef;border-radius:8px;background:#fff;color:#536987;cursor:pointer}
+.toolButton:hover,.toolActive{border-color:#c5d4f3;background:#eff4ff;color:#2456ce}
+.rowsCount{margin-inline-start:auto;color:#607084;font-size:11px}
+.actions{flex-wrap:nowrap}
+.actions button{display:grid;width:34px;min-width:34px;height:34px;min-height:34px;place-items:center;padding:0}
+.actions button span{display:none}
+.catalogDialog{display:flex;flex-direction:column;width:min(430px,100%);overflow:hidden;border:1px solid #dce4ef;border-radius:14px;background:#fff;box-shadow:0 24px 70px #17294424}
+.catalogDialog>header{display:flex;align-items:center;justify-content:space-between;padding:15px 18px;border-bottom:1px solid #dce4ef}
+.catalogDialog h2{margin:0;font-size:15px}
+.catalogDialog>header button{display:grid;width:34px;height:34px;place-items:center;border:1px solid #dce4ef;border-radius:8px;background:#fff;color:#536987}
+.catalogChoices{display:grid;gap:4px;padding:13px 18px}
+.catalogChoices label{display:flex;align-items:center;gap:9px;min-height:40px;color:#394e6a;font-size:12px}
+.catalogChoices input{accent-color:#2456ce}
+.catalogFilter{display:grid;gap:13px;padding:18px}
+.catalogFilter label{display:grid;gap:7px;color:#394e6a;font-size:12px;font-weight:700}
+.catalogFilter select{min-height:42px;padding:0 10px;border:1px solid #dce4ef;border-radius:8px;background:#fff;color:#172944;font:inherit}
+.clearFilter{justify-self:start;min-height:34px;padding:0 10px;border:1px solid #dce4ef;border-radius:8px;background:#fff;color:#536987;font:inherit;font-size:11px}
+.catalogDialog>footer{display:flex;justify-content:flex-end;padding:13px 18px;border-top:1px solid #dce4ef}
+@media(max-width:760px){
+ .listActions{flex-wrap:wrap;padding:10px 12px 12px}
+ .listActions .addButton{margin-inline-end:auto}
+ .rowsCount{width:100%;margin:3px 0 0;text-align:right}
+ .actions{flex-wrap:nowrap;gap:6px}
+ .actions button{width:35px;min-width:35px}
+}
