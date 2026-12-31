@@ -1,7 +1,7 @@
 'use client';
 
-import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import Link from 'next/link';
 import { api, unwrapList } from '@/lib/api';
 import { AdminImage } from './AdminImage';
 import styles from './MechanicScheduleWorkspace.module.css';
@@ -30,10 +30,6 @@ const statusLabels: Record<string, string> = { pending: 'رزرو جدید', con
 
 function dateKey(date: Date) {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
-}
-function dateFromKey(key: string) {
-  const [year, month, day] = key.split('-').map(Number);
-  return new Date(year, month - 1, day, 12);
 }
 function shiftDate(date: Date, days: number) {
   const result = new Date(date);
@@ -71,9 +67,7 @@ function vehicleImageFor(vehicle: string, options: VehicleImage[]) {
 }
 
 export function MechanicScheduleWorkspace({ view }: { view: View }) {
-  const [anchor, setAnchor] = useState(() => new Date());
   const [items, setItems] = useState<Booking[]>([]);
-  const [query, setQuery] = useState('');
   const [selected, setSelected] = useState<Booking | null>(null);
   const [vehicleImages, setVehicleImages] = useState<VehicleImage[]>([]);
   const [loading, setLoading] = useState(true);
@@ -101,7 +95,7 @@ export function MechanicScheduleWorkspace({ view }: { view: View }) {
     });
     return () => { active = false; };
   }, []);
-  const weekStart = useMemo(() => saturdayOf(anchor), [anchor]);
+  const weekStart = useMemo(() => saturdayOf(new Date()), []);
   const weekDays = useMemo(() => Array.from({ length: 5 }, (_, index) => shiftDate(weekStart, index)), [weekStart]);
   const fromDate = view === 'today' ? todayKey : dateKey(weekDays[0]);
   const toDate = view === 'today' ? todayKey : dateKey(weekDays[weekDays.length - 1]);
@@ -111,7 +105,7 @@ export function MechanicScheduleWorkspace({ view }: { view: View }) {
     setError('');
     try {
       const result = await api<{ items?: Booking[]; hasMore?: boolean }>('api/admin/mechanic-bookings', {
-        query: { from: fromDate, to: toDate, query: query.trim() || undefined }, signal,
+        query: { from: fromDate, to: toDate }, signal,
       });
       setItems(Array.isArray(result?.items) ? result.items : []);
       if (result?.hasMore) setError('بیش از ۵۰۰ نوبت در این بازه وجود دارد؛ بازه را کوچک‌تر کنید یا جست‌وجو کنید.');
@@ -120,13 +114,13 @@ export function MechanicScheduleWorkspace({ view }: { view: View }) {
     } finally {
       if (!signal?.aborted) setLoading(false);
     }
-  }, [fromDate, query, toDate]);
+  }, [fromDate, toDate]);
 
   useEffect(() => {
     const controller = new AbortController();
-    const timer = window.setTimeout(() => void load(controller.signal), query ? 250 : 0);
+    const timer = window.setTimeout(() => void load(controller.signal), 0);
     return () => { window.clearTimeout(timer); controller.abort(); };
-  }, [load, view]);
+  }, [load]);
 
   const grouped = useMemo(() => {
     const map = new Map<string, Booking[]>();
@@ -141,27 +135,12 @@ export function MechanicScheduleWorkspace({ view }: { view: View }) {
   const laterBookings = useMemo(() => nextBooking ? items.filter(item => item.mechanicBookingId !== nextBooking.mechanicBookingId) : [], [items, nextBooking]);
 
   const headingDate = view === 'today' ? faDate.format(new Date(`${todayKey}T12:00:00Z`)) :
-    `${shortDate.format(new Date(`${dateKey(weekDays[0])}T12:00:00Z`))} تا ${shortDate.format(new Date(`${dateKey(weekDays[4])}T12:00:00Z`))}`;
+    `${shortDate.format(new Date(`${dateKey(weekDays[0])}T12:00:00Z`))} تا ${shortDate.format(new Date(`${dateKey(weekDays[4])}T12:00:00Z`))} ${new Intl.DateTimeFormat('fa-IR-u-ca-persian', { year: 'numeric', timeZone: 'UTC' }).format(new Date(`${dateKey(weekDays[4])}T12:00:00Z`))}`;
 
   return <main className={styles.workspace} dir="rtl">
-    <header className={styles.pageHeader}>
-      <div><span className={styles.eyebrow}>تعمیرگاه</span><h1>{view === 'today' ? 'برنامه امروز تعمیرکار' : 'تقویم هفتگی تعمیرگاه'}</h1><p>{view === 'today' ? 'نوبت‌های ثبت‌شدهٔ امروز را ببینید و وضعیت رسیدگی را به‌روز کنید.' : 'نوبت‌های تعمیرگاه را در نمای هفتگی مرور و مدیریت کنید.'}</p></div>
-      <div className={styles.viewTabs} role="tablist" aria-label="نمای نوبت‌ها">
-        <Link href="/admin/repair-today" role="tab" aria-selected={view === 'today'} className={view === 'today' ? styles.activeView : ''}>برنامه امروز</Link>
-        <Link href="/admin/repair-calendar" role="tab" aria-selected={view === 'week'} className={view === 'week' ? styles.activeView : ''}>تقویم هفتگی</Link>
-      </div>
-    </header>
-
     <section className={styles.card} aria-labelledby="schedule-heading">
-      <div className={styles.cardHeader}>
-        <div><h2 id="schedule-heading">{view === 'today' ? 'نوبت‌های امروز' : 'نوبت‌های ثبت‌شده در سایت'}</h2><p>{headingDate}</p></div>
-        {view === 'week' && <div className={styles.weekControls}>
-          <button type="button" onClick={() => setAnchor(value => shiftDate(value, -7))} aria-label="هفته قبل">‹</button>
-          <button type="button" onClick={() => setAnchor(new Date())}>هفتهٔ جاری</button>
-          <button type="button" onClick={() => setAnchor(value => shiftDate(value, 7))} aria-label="هفته بعد">›</button>
-        </div>}
-      </div>
-      <label className={styles.search}><span aria-hidden="true">⌕</span><input value={query} onChange={event => setQuery(event.target.value)} placeholder="جست‌وجوی مشتری، خودرو، خدمت یا تعمیرگاه" aria-label="جست‌وجوی نوبت‌ها" /></label>
+      {view === 'week' && <div className={styles.cardHeader}><h2 id="schedule-heading">هفته {headingDate} · نوبت‌های ثبت‌شده در سایت</h2></div>}
+      {view === 'today' && <h1 className={styles.srOnly} id="schedule-heading">برنامه امروز تعمیرکار</h1>}
       {error && <p className={styles.error} role="alert">{error}<button type="button" onClick={() => void load()}>تلاش دوباره</button></p>}
 
       {view === 'today' ? <div className={styles.todayGrid}>
