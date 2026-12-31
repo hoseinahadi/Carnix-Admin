@@ -37,6 +37,7 @@ import { useAdminUnsavedChanges } from "./AdminUnsavedChanges";
 import { ProductFeaturesEditor } from "./ProductFeaturesEditor";
 import { ProductReferenceField } from "./ProductReferenceField";
 import { CatalogDropdown, type DropdownOption } from "./CatalogDropdown";
+import { PageSizePicker } from "./PageSizePicker";
 
 import { ProductListControls, productColumns, type ProductColumn } from "./ProductListControls";
 import catalogStyles from "./ProductListControls.module.css";
@@ -4343,10 +4344,8 @@ export function ResourceManager({ config, onAssignBrand, scopeProductId }: {
         <span aria-live="polite">{!listLoading && !listError && (visibleRows.length
           ? `${firstProductRow.toLocaleString("fa-IR")} تا ${lastProductRow.toLocaleString("fa-IR")} از ${Number(visibleTotal).toLocaleString("fa-IR")} ردیف`
           : "۰ ردیف")}</span>
-        <label>ردیف در صفحه <select aria-label="تعداد ردیف در هر صفحه" value={pageSize}
-          onChange={event => { setPage(1); setPageSize(Number(event.target.value)); }}>
-          {[10, 25, 50, 100].map(size => <option key={size} value={size}>{size.toLocaleString("fa-IR")}</option>)}
-        </select></label>
+        <PageSizePicker value={pageSize} values={[10, 25, 50, 100]}
+          onChange={size => { setPage(1); setPageSize(size); }} />
       </div>}
       <div className="card table-card">
         {listError ? (
@@ -4668,21 +4667,8 @@ export function ResourceManager({ config, onAssignBrand, scopeProductId }: {
       </div>
       {!isCatalogList && ((serverPaged && !categoryLocal) || filteredRows.length > pageSize) && (
         <div className="pagination">
-          <label className="pagination-size">
-            <span>ردیف در صفحه</span>
-            <select
-              aria-label="تعداد ردیف در هر صفحه"
-              value={pageSize}
-              onChange={(event) => {
-                setPage(1);
-                setPageSize(Number(event.target.value));
-              }}
-            >
-              {[25, 50, 100].map((size) => (
-                <option key={size} value={size}>{size.toLocaleString("fa-IR")}</option>
-              ))}
-            </select>
-          </label>
+          <PageSizePicker value={pageSize} values={[25, 50, 100]}
+            onChange={size => { setPage(1); setPageSize(size); }} />
           <button
             type="button"
             disabled={page <= 1}
