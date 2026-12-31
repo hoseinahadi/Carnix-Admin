@@ -4,19 +4,20 @@ import endpoints from '@/lib/endpoints.json';
 import { useMemo, useState } from 'react';
 import { api, fillPath } from '@/lib/api';
 import { useToast } from './Toast';
-import { useConfirm } from './ConfirmProvider';
 
 type Endpoint = { method: string; path: string; action: string; auth?: string; controller: string };
+type HistoryItem = { endpoint: Endpoint; ranAt: string; ok: boolean; output: unknown };
 
 export function ApiCenter() {
   const { show } = useToast();
-  const { confirm } = useConfirm();
   const [queryText, setQueryText] = useState('');
   const [selected, setSelected] = useState<Endpoint | null>(null);
   const [params, setParams] = useState<Record<string, string>>({});
   const [query, setQuery] = useState('{}');
   const [body, setBody] = useState('{}');
   const [result, setResult] = useState<unknown>(null);
+  const [activePanel, setActivePanel] = useState<'request' | 'response' | 'history'>('request');
+  const [history, setHistory] = useState<HistoryItem[]>([]);
   const [busy, setBusy] = useState(false);
   const all = useMemo<Endpoint[]>(() => endpoints.flatMap((controller: any) =>
     controller.endpoints.map((endpoint: any) => ({ ...endpoint, controller: controller.controller }))), []);
@@ -26,6 +27,7 @@ export function ApiCenter() {
   const pick = (endpoint: Endpoint) => {
     setSelected(endpoint);
     setResult(null);
+    setActivePanel('request');
     const values: Record<string, string> = {};
     for (const match of endpoint.path.matchAll(/\{([^}:]+)(?::[^}]+)?\}/g)) values[match[1]] = '';
     setParams(values);
@@ -35,12 +37,15 @@ export function ApiCenter() {
 
   const run = async () => {
     if (!selected || busy) return;
+    if (selected.method !== 'GET') {
+      show('مرکز API در محیط فقط‌خواندنی است؛ فقط درخواست‌های GET اجرا می‌شوند.', 'error');
+      return;
+    }
     const missing = Object.keys(params).filter(key => !params[key].trim());
     if (missing.length) {
       show(`مقدار مسیر «${missing.join('، ')}» را وارد کنید.`, 'error');
       return;
     }
-    if (selected.method !== 'GET' && !(await confirm({ title: 'اجرای درخواست تغییر‌دهنده', message: `درخواست ${selected.method} ممکن است اطلاعات را تغییر دهد. برای «${selected.path}» اجرا شود؟`, confirmLabel: 'اجرای درخواست', danger: true }))) return;
     setBusy(true);
     try {
       let parsedQuery: Record<string, unknown> = {};
@@ -57,9 +62,14 @@ export function ApiCenter() {
         method: selected.method, query: parsedQuery, body: parsedBody,
       });
       setResult(response);
+      setHistory(current => [{ endpoint: selected, ranAt: new Date().toLocaleString('fa-IR'), ok: true, output: response }, ...current].slice(0, 30));
+      setActivePanel('response');
       show('درخواست با موفقیت اجرا شد.');
     } catch (cause: any) {
-      setResult(cause?.data ?? { error: cause?.message || 'اجرای درخواست ناموفق بود.' });
+      const output = cause?.data ?? { error: cause?.message || 'اجرای درخواست ناموفق بود.' };
+      setResult(output);
+      setHistory(current => [{ endpoint: selected, ranAt: new Date().toLocaleString('fa-IR'), ok: false, output }, ...current].slice(0, 30));
+      setActivePanel('response');
       show(cause?.message || 'اجرای درخواست ناموفق بود.', 'error');
     } finally { setBusy(false); }
   };
@@ -74,13 +84,14 @@ export function ApiCenter() {
         </button>)}</div>
         {!filtered.length && <div className="empty small">Endpointی با این جست‌وجو پیدا نشد.</div>}
       </div>
-      <div className="card api-runner">{!selected ? <div className="empty"><b>یک Endpoint انتخاب کنید</b><span>Routeهای قابل‌شناسایی از بک‌اند در فهرست کناری هستند.</span></div> : <>
+      <div className="card api-runner"><div className="api-runner-environment"><span>محیط آزمایشی</span><b>فقط‌خواندنی</b><small>درخواست‌های تغییردهنده اجرا نمی‌شوند.</small></div><nav className="api-center-tabs" aria-label="پنل مرکز API" role="tablist">{([['request','درخواست'],['response','پاسخ'],['history','تاریخچه']] as const).map(([id,label])=><button key={id} type="button" role="tab" aria-selected={activePanel===id} className={activePanel===id?'active':''} onClick={()=>setActivePanel(id)}>{label}{id==='history'&&history.length>0&&<small>{history.length.toLocaleString('fa-IR')}</small>}</button>)}</nav>{activePanel==='history' ? <div className="api-history">{history.length ? history.map((item,index)=><button type="button" key={`${item.endpoint.method}-${item.endpoint.path}-${item.ranAt}-${index}`} onClick={()=>{setSelected(item.endpoint);setResult(item.output);setActivePanel('response');}}><b className={`method ${item.endpoint.method.toLowerCase()}`}>{item.endpoint.method}</b><span><strong dir="ltr">/{item.endpoint.path}</strong><small>{item.endpoint.controller} · {item.endpoint.action} · {item.ranAt}</small></span><em className={item.ok?'ok':'failed'}>{item.ok?'موفق':'ناموفق'}</em></button>) : <div className="empty"><b>در این نشست درخواستی اجرا نشده است</b><span>پس از اجرای یک درخواست، نتیجه در تاریخچه می‌ماند.</span></div>}</div> : !selected ? <div className="empty"><b>یک Endpoint انتخاب کنید</b><span>Routeهای قابل‌شناسایی از بک‌اند در فهرست کناری هستند.</span></div> : <>
         <header><b className={`method ${selected.method.toLowerCase()}`}>{selected.method}</b><div><strong>/{selected.path}</strong><small>{selected.controller} → {selected.action}</small></div></header>
+        {activePanel==='response' ? <div className="response api-response-panel" aria-live="polite">{result === null ? <div className="empty"><b>پاسخی برای نمایش نیست</b><span>برای اجرای GET به تب درخواست بروید.</span></div> : <><h4>پاسخ درخواست</h4><pre>{typeof result === 'string' ? result : JSON.stringify(result, null, 2)}</pre></>}</div> : <>
         {Object.keys(params).length > 0 && <div className="param-grid"><h4>پارامترهای مسیر</h4>{Object.keys(params).map(key => <label key={key}><span>{key} *</span><input required value={params[key]} onChange={event => setParams(current => ({ ...current, [key]: event.target.value }))} /></label>)}</div>}
         <label className="code-field"><span>Query JSON</span><textarea value={query} onChange={event => setQuery(event.target.value)} rows={4} spellCheck={false} aria-label="Query JSON" /></label>
         {selected.method !== 'GET' && selected.method !== 'DELETE' && <label className="code-field"><span>Body JSON</span><textarea value={body} onChange={event => setBody(event.target.value)} rows={9} spellCheck={false} aria-label="Body JSON" /></label>}
-        <button type="button" className="primary run" disabled={busy} onClick={() => void run()}>{busy ? 'در حال اجرا...' : selected.method === 'DELETE' ? 'اجرای حذف…' : 'اجرای درخواست'}</button>
-        {result !== null && <div className="response" aria-live="polite"><h4>پاسخ</h4><pre>{typeof result === 'string' ? result : JSON.stringify(result, null, 2)}</pre></div>}
+        <button type="button" className="primary run" disabled={busy || selected.method !== 'GET'} onClick={() => void run()}>{busy ? 'در حال اجرا...' : selected.method !== 'GET' ? 'فقط‌خواندنی · درخواست اجرا نمی‌شود' : 'اجرای درخواست'}</button>
+        </>}
       </>}</div>
     </div>
   </>;
