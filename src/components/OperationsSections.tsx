@@ -5,7 +5,7 @@ import {AdminImage} from './AdminImage';
 import {useToast} from './Toast';
 import {useConfirm} from './ConfirmProvider';
 import {useDialogFocus} from '@/hooks/useDialogFocus';
-import { Search } from 'lucide-react';
+import { ArrowDownUp, Search, SlidersHorizontal } from 'lucide-react';
 import Link from 'next/link';
 import styles from './OrdersCatalog.module.css';
 
@@ -14,6 +14,7 @@ const statusGroups = [
   ['', 'همه سفارش‌ها'], ['action', 'منتظر اقدام'], ['shipping', 'در ارسال'],
   ['delivered', 'تحویل‌شده'], ['cancelled', 'لغوشده'],
 ] as const;
+const orderSortOptions = [['date-desc', 'جدیدترین سفارش'], ['date-asc', 'قدیمی‌ترین سفارش'], ['amount-desc', 'بیشترین مبلغ'], ['amount-asc', 'کمترین مبلغ']] as const;
 function formatDate(value: unknown) {
  const date = new Date(String(value ?? ''));
  return Number.isNaN(+date) || date.getFullYear() < 1900 ? '—' : date.toLocaleString('fa-IR', {dateStyle:'short',timeStyle:'short'});
@@ -39,7 +40,7 @@ function OrderInformation({ order }: { order: any }) {
 export function OrdersManager(){
  const {confirm}=useConfirm();
  const {show}=useToast();
- const [rows,setRows]=useState<any[]>([]),[loading,setLoading]=useState(true),[status,setStatus]=useState(''),[search,setSearch]=useState(''),[selected,setSelected]=useState<any>(null),[statuses,setStatuses]=useState<any[]>([]),[statusId,setStatusId]=useState(''),[carrierId,setCarrierId]=useState('0'),[carriers,setCarriers]=useState<any[]>([]),[reason,setReason]=useState(''),[page,setPage]=useState(1),[totalCount,setTotalCount]=useState(0),[busy,setBusy]=useState(false),[tracking,setTracking]=useState<any[]>([]),[inviteBusy,setInviteBusy]=useState(false);
+ const [rows,setRows]=useState<any[]>([]),[loading,setLoading]=useState(true),[status,setStatus]=useState(''),[search,setSearch]=useState(''),[selected,setSelected]=useState<any>(null),[statuses,setStatuses]=useState<any[]>([]),[statusId,setStatusId]=useState(''),[carrierId,setCarrierId]=useState('0'),[carriers,setCarriers]=useState<any[]>([]),[reason,setReason]=useState(''),[page,setPage]=useState(1),[totalCount,setTotalCount]=useState(0),[busy,setBusy]=useState(false),[tracking,setTracking]=useState<any[]>([]),[inviteBusy,setInviteBusy]=useState(false),[sort,setSort]=useState<(typeof orderSortOptions)[number][0]>('date-desc'),[shipmentFilter,setShipmentFilter]=useState<'all'|'yes'|'no'>('all');
  const [trackingState,setTrackingState]=useState<'loading'|'ready'|'error'>('loading');
  const detailRequest=useRef(0);
  const listRequest=useRef(0);
@@ -50,7 +51,7 @@ export function OrdersManager(){
  const closeDetails=async(force=false)=>{const dirty=reason.trim()||statusId!==draftBaseline.current.statusId||carrierId!==draftBaseline.current.carrierId;if(!force&&dirty&&!await confirm({title:'بستن جزئیات سفارش',message:'تغییر وضعیت، انتخاب پیک یا دلیل لغو هنوز ثبت نشده است. با بستن پنجره این تغییرها از دست می‌روند.',confirmLabel:'بستن و دور ریختن تغییرها',danger:true}))return;detailRequest.current++;setSelected(null);setReason('');};
  const orderDialogRef=useDialogFocus<HTMLElement>(Boolean(selected),()=>{void closeDetails()});
  const pageSize=30;
- const load=async(targetPage=page,filterOverride?:{status:string;search:string})=>{lastRequestedPage.current=targetPage;const request=++listRequest.current;setLoading(true);setListError('');try{const response=await api('api/admin/orders',{query:{page:targetPage,pageSize,statusGroup:filterOverride?.status??status,search:filterOverride?.search??appliedSearch.current}});if(request!==listRequest.current)return;const paged=get(response,'mainResults')??unwrapData(response);setRows(unwrapList(response));setTotalCount(Number(get(paged,'totalCount')||0));setPage(targetPage)}catch(e:any){if(request===listRequest.current)setListError(e?.message||'دریافت سفارش‌ها انجام نشد.')}finally{if(request===listRequest.current)setLoading(false)}};
+ const load=async(targetPage=page,filterOverride?:{status?:string;search?:string;sort?:typeof sort;shipment?:typeof shipmentFilter})=>{lastRequestedPage.current=targetPage;const request=++listRequest.current;setLoading(true);setListError('');const selectedSort=filterOverride?.sort??sort;const [sortBy,sortDirection]=selectedSort.split('-');const selectedShipment=filterOverride?.shipment??shipmentFilter;try{const response=await api('api/admin/orders',{query:{page:targetPage,pageSize,statusGroup:filterOverride?.status??status,search:filterOverride?.search??appliedSearch.current,sortBy,sortDirection,hasShipment:selectedShipment==='all'?undefined:selectedShipment==='yes'}});if(request!==listRequest.current)return;const paged=get(response,'mainResults')??unwrapData(response);setRows(unwrapList(response));setTotalCount(Number(get(paged,'totalCount')||0));setPage(targetPage)}catch(e:any){if(request===listRequest.current)setListError(e?.message||'دریافت سفارش‌ها انجام نشد.')}finally{if(request===listRequest.current)setLoading(false)}};
  const loadReferences=async()=>{const [statusResult,overviewResult]=await Promise.allSettled([api('api/OrderStatus'),api('api/admin/operations/overview',{query:{orderCount:1,ticketCount:1}})]);if(statusResult.status==='fulfilled')setStatuses(unwrapList(statusResult.value));else show('دریافت وضعیت‌های سفارش انجام نشد.','error');if(overviewResult.status==='fulfilled'){const result=get(unwrapData(overviewResult.value),'carriers');setCarriers(Array.isArray(result)?result:[])}else show('فهرست پیک‌ها دریافت نشد؛ مدیریت سایر بخش‌های سفارش همچنان فعال است.','error')};
  useEffect(()=>{void load(1);void loadReferences();return()=>{listRequest.current++;detailRequest.current++;}},[]);
  const detail=async(id:any)=>{const request=++detailRequest.current;try{const order=unwrapData(await api(`api/admin/orders/${id}`));if(request!==detailRequest.current)return;setTracking([]);setTrackingState('loading');setSelected(order);const currentStatus=get(order,'orderStatusId')??get(order,'statusId')??statuses.find(s=>String(get(s,'code')??get(s,'title')??'').toLowerCase()===String(get(order,'status')??'').toLowerCase())?.orderStatusId;const shipment=get(order,'shipment')??get(order,'shipments')?.[0];const nextStatusId=currentStatus?String(currentStatus):'';const nextCarrierId=String(get(shipment,'shippingCarrierId')??0);draftBaseline.current={statusId:nextStatusId,carrierId:nextCarrierId};setStatusId(nextStatusId);setCarrierId(nextCarrierId);setReason('');}catch(e:any){if(request===detailRequest.current)show(e.message,'error')}};
@@ -95,6 +96,8 @@ export function OrdersManager(){
        {(search || appliedSearch.current) && <button className="ghost" type="button" onClick={() => {
          setSearch(''); appliedSearch.current = ''; void load(1);
        }}>پاک‌کردن</button>}
+       <details className={styles.controlMenu}><summary aria-label="مرتب‌سازی سفارش‌ها" title="مرتب‌سازی"><ArrowDownUp size={17}/></summary><div role="group" aria-label="ترتیب نمایش سفارش‌ها">{orderSortOptions.map(([value,label])=><button type="button" key={value} aria-pressed={sort===value} onClick={event=>{setSort(value);void load(1,{sort:value});event.currentTarget.closest('details')?.removeAttribute('open')}}>{label}</button>)}</div></details>
+       <details className={styles.controlMenu}><summary aria-label="فیلتر سفارش‌ها" title="فیلترها"><SlidersHorizontal size={17}/>{shipmentFilter!=='all'&&<i/>}</summary><div role="group" aria-label="فیلتر وضعیت محموله">{([['all','همه سفارش‌ها'],['yes','دارای محموله'],['no','بدون محموله']] as const).map(([value,label])=><button type="button" key={value} aria-pressed={shipmentFilter===value} onClick={event=>{setShipmentFilter(value);void load(1,{shipment:value});event.currentTarget.closest('details')?.removeAttribute('open')}}>{label}</button>)}</div></details>
      </form>
      {loading ? <div className="loading" role="status"><i/><span>در حال دریافت سفارش‌ها…</span></div> : listError ?
        <div className="error-state" role="alert"><b>دریافت سفارش‌ها ناموفق بود</b><span>{listError}</span>

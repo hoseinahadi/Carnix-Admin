@@ -7,6 +7,14 @@
 .search label { display: flex; align-items: center; gap: 9px; flex: 1 1 260px; min-height: 44px; min-width: 0; border: 1px solid var(--line); border-radius: 8px; padding-inline: 10px; color: var(--muted); }
 .search label:focus-within { outline: 2px solid var(--accent); outline-offset: 1px; }
 .search input { flex: 1; min-width: 0; background: transparent; border: 0; outline: 0; color: var(--ink); }
+.controlMenu { position: relative; flex: 0 0 auto; }
+.controlMenu summary { display: grid; place-items: center; width: 42px; height: 42px; list-style: none; border: 1px solid var(--line); border-radius: 8px; background: #fff; color: #61718b; cursor: pointer; }
+.controlMenu summary::-webkit-details-marker { display: none; }
+.controlMenu summary:hover, .controlMenu[open] summary { border-color: #b9c9e7; background: #f2f6ff; color: var(--accent); }
+.controlMenu summary i { position: absolute; top: 6px; left: 7px; width: 7px; height: 7px; border-radius: 50%; background: #2456ce; }
+.controlMenu > div { position: absolute; z-index: 20; top: calc(100% + 6px); left: 0; display: grid; width: max-content; min-width: 170px; gap: 3px; padding: 6px; border: 1px solid var(--line); border-radius: 10px; background: #fff; box-shadow: 0 12px 32px #17233a20; }
+.controlMenu > div button { min-height: 37px; padding: 0 10px; border: 0; border-radius: 7px; background: transparent; color: #536987; text-align: right; font: inherit; font-size: 12px; cursor: pointer; }
+.controlMenu > div button:hover, .controlMenu > div button[aria-pressed='true'] { background: #eaf1ff; color: #2456ce; font-weight: 700; }
 .table { width: 100%; border-collapse: collapse; }
 .table th, .table td { padding: 10px 14px; border-bottom: 1px solid var(--line); text-align: start; overflow-wrap: anywhere; }
 .table th { background: #f7f9fc; white-space: nowrap; }
@@ -28,4 +36,5 @@
   .table td { min-width: 0; padding: 0; border: 0; }
   .table td:last-child { align-self: end; }
   .compactLabel { display: block; color: var(--muted); }
+  .controlMenu > div { left: auto; right: 0; }
 }
