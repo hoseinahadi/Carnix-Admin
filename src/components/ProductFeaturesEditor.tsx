@@ -6,6 +6,8 @@ import { api, unwrapList } from '@/lib/api';
 import { useToast } from './Toast';
 import { useConfirm } from './ConfirmProvider';
 import styles from './FeatureValuesWorkspace.module.css';
+import { AdminImage } from './AdminImage';
+import { fetchProductImages, productImageList, resolveImageUrl } from '@/lib/productImages';
 
 type Feature = { featureDefinitionId: number; name: string; dataType: string; unit?: string; isActive?: boolean };
 type CategoryFeature = { featureId: number; isActive?: boolean };
@@ -32,6 +34,7 @@ export function ProductFeaturesEditor({ productId, productLabel, onChangeProduct
   const { show } = useToast();
   const { confirm } = useConfirm();
   const [brandName, setBrandName] = useState('');
+  const [imageUrl, setImageUrl] = useState('');
   const [context, setContext] = useState<{ category: string; active?: boolean }>();
   const [view, setView] = useState<'values' | 'category'>('values');
   const [editorOpen, setEditorOpen] = useState(false);
@@ -59,6 +62,13 @@ export function ProductFeaturesEditor({ productId, productLabel, onChangeProduct
       if (sequence !== loadSequence.current) return;
       const product = unwrapRecord(productResult);
       setBrandName(String(product?.brandName ?? product?.BrandName ?? 'ثبت نشده'));
+      const currentImage = resolveImageUrl(product?.mainImageUrl ?? product?.imageUrl ?? productImageList(product ?? {})[0]?.imageUrl);
+      setImageUrl(currentImage);
+      if (!currentImage) {
+        void fetchProductImages(productId).then(images => {
+          if (sequence === loadSequence.current) setImageUrl(resolveImageUrl(images[0]?.imageUrl));
+        }).catch(() => {});
+      }
       setContext({
         category: [product?.parentCategoryName, product?.categoryName].filter(Boolean).join(' / '),
         active: product?.isActive,
@@ -94,7 +104,7 @@ export function ProductFeaturesEditor({ productId, productLabel, onChangeProduct
     } finally { if (sequence === loadSequence.current) setLoading(false); }
   }, [productId]);
   useEffect(() => {
-    setValues([]); setDefinitions([]); setOptions([]); setBrandName(''); setCatalogWarning('');
+    setValues([]); setDefinitions([]); setOptions([]); setBrandName(''); setImageUrl(''); setCatalogWarning('');
     setFeatureId(0); setText(''); setBool(false); setOptionId(0); setSelectedOptionIds([]); setEditingId(0);
     void load();
     return () => { loadSequence.current++; };
@@ -193,13 +203,21 @@ export function ProductFeaturesEditor({ productId, productLabel, onChangeProduct
   const categoryDefinitions = availableDefinitions.filter(item => categoryFeatureIds?.includes(item.featureDefinitionId));
   return <>
     {productLabel && <div className={'card ' + styles.product}>
-      <header><h2>{productLabel.productName}</h2><button type="button" className="ghost" disabled={busy} onClick={onChangeProduct}>تغییر قطعه</button></header>
-      <div className={styles.metadata}>
-        {productLabel.productCode && <bdi>{productLabel.productCode}</bdi>}
-        {brandName && <span>{brandName}</span>}
-        {context?.category && <span>{context.category}</span>}
-        {typeof context?.active === 'boolean' && <span data-active={context.active}>{context.active ? 'فعال' : 'غیرفعال'}</span>}
-      </div>
+      <header>
+        <div className={styles.productIdentity}>
+          <AdminImage className={styles.productImage} src={imageUrl} alt={`تصویر ${productLabel.productName}`} loading="eager" />
+          <div className={styles.productCopy}>
+            <h2>{productLabel.productName}</h2>
+            <div className={styles.metadata}>
+              {productLabel.productCode && <bdi>{productLabel.productCode}</bdi>}
+              {brandName && <span>{brandName}</span>}
+              {context?.category && <span>{context.category}</span>}
+              {typeof context?.active === 'boolean' && <span data-active={context.active}>{context.active ? 'فعال' : 'غیرفعال'}</span>}
+            </div>
+          </div>
+        </div>
+        <button type="button" className="ghost" disabled={busy} onClick={onChangeProduct}>تغییر قطعه</button>
+      </header>
     </div>}
     <section className={productLabel ? 'card product-features ' + styles.panel : 'product-features form-section'} aria-label="ویژگی‌های محصول">
     {productLabel ? <div className={styles.tabs} role="group" aria-label="نمای مشخصات قطعه">
