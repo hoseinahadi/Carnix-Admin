@@ -76,9 +76,11 @@ function HistoryPanel({ product, clear }: { product: ProductHit; clear: () => vo
     const low = Math.max(0, minPrice - padding);
     const high = maxPrice + padding;
     const left = 58, right = 874, top = 18, bottom = 219;
-    const x = (at: number) => right - (at - start) / Math.max(end - start, 1) * (right - left);
+    // The history is chronological from left (oldest) to right (newest),
+    // matching the date labels and price changes shown below the chart.
+    const x = (at: number) => left + (at - start) / Math.max(end - start, 1) * (right - left);
     const y = (price: number) => bottom - (price - low) / (high - low) * (bottom - top);
-    const path = `M ${right} ${y(visible[0].oldPrice)} ${visible.map(row => `H ${x(row.at)} V ${y(row.newPrice)}`).join(' ')} H ${left}`;
+    const path = `M ${left} ${y(visible[0].oldPrice)} ${visible.map(row => `H ${x(row.at)} V ${y(row.newPrice)}`).join(' ')} H ${right}`;
     return { left, right, top, bottom, path, x, y, low, high };
   }, [visible, start, end]);
 
@@ -110,7 +112,7 @@ function HistoryPanel({ product, clear }: { product: ProductHit; clear: () => vo
             </circle>)}
             {Array.from({ length: tickCount }, (_, index) => {
               const at = start + (end - start) * index / (tickCount - 1);
-              return <text key={index} x={graph.x(at)} y="241" textAnchor={index === 0 ? 'end' : index === tickCount - 1 ? 'start' : 'middle'}
+              return <text key={index} x={graph.x(at)} y="241" textAnchor={index === 0 ? 'start' : index === tickCount - 1 ? 'end' : 'middle'}
                 className={styles.axis}>{range === 'month' ? dateFormat.format(at) : monthFormat.format(at)}</text>;
             })}
           </svg>
