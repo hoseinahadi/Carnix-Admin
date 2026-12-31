@@ -6,8 +6,6 @@ import { createPortal } from "react-dom";
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type MouseEvent } from "react";
 import {
   Users,
-  Tag,
-  FolderTree,
   Box,
   CircleCheck,
   TriangleAlert,
@@ -4384,7 +4382,6 @@ export function ResourceManager({ config, onAssignBrand, scopeProductId }: {
               active: Boolean(norm(row, "isActive")),
               price: isScopedSku ? Number(norm(row, "price") ?? 0) : undefined,
               stock: isScopedSku ? Number(norm(row, "stockQuantity") ?? 0) : undefined,
-              icon: <span className={categoryStyles.icon}><Tag size={18} aria-hidden="true" /></span>,
             }))}
             onEdit={id => { const row = rowForId(id); if (row) void openEdit(row); }}
             onDetails={id => { const row = rowForId(id); if (row) void openDetails(row); }}
@@ -4400,7 +4397,6 @@ export function ResourceManager({ config, onAssignBrand, scopeProductId }: {
                 : isFeatureOptions ? optionFeature?.name ?? "—"
                 : [featureTypeName(norm(row, "dataType")), norm(row, "unit")].filter(value => value && value !== "-").join(" · "),
               order: isFeatureOptions ? Number(norm(row, "displayOrder") ?? 0) : undefined,
-              icon: <span className={categoryStyles.icon}><Tag size={18} aria-hidden="true" /></span>,
             }))}
             onEdit={id => { const row = rowForId(id); if (row) void openEdit(row); }}
             onDetails={id => { const row = rowForId(id); if (row) void openDetails(row); }}

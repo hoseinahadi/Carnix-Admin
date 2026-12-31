@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { ArrowDownUp, ChevronLeft, Eye, Filter, FolderTree, PackagePlus, Pencil, Plus, Search, Trash2, X } from 'lucide-react';
+import { ArrowDownUp, ChevronLeft, Eye, Filter, PackagePlus, Pencil, Plus, Search, Trash2, X } from 'lucide-react';
 import { useDialogFocus } from '@/hooks/useDialogFocus';
 import { CatalogDropdown, type DropdownOption } from './CatalogDropdown';
 import catalog from './ProductListControls.module.css';
@@ -86,7 +86,7 @@ export function CategoryCatalogControls({ query, onQuery, searchRef, status, cou
   </>;
 }
 
-type ReferenceRow = { id: number; name: string; active?: boolean; summary: string; order?: number; price?: number; stock?: number; hasChildren?: boolean; icon?: React.ReactNode };
+type ReferenceRow = { id: number; name: string; active?: boolean; summary: string; order?: number; price?: number; stock?: number; hasChildren?: boolean };
 
 export function CategoryCatalogTable({ rows, variant = 'category', onBrowse, onEdit, onDetails, onDelete, onAssign }: {
   rows: ReferenceRow[];
@@ -106,7 +106,6 @@ export function CategoryCatalogTable({ rows, variant = 'category', onBrowse, onE
     <thead><tr><th scope="col">{labels[0]}</th><th scope="col">{summaryLabel}</th>{(optionList || orderStatusList) && <th scope="col">ترتیب</th>}{skuList && <><th scope="col">قیمت (ریال)</th><th scope="col">موجودی</th></>}{variant !== 'tag' && <th scope="col">{orderStatusList ? 'وضعیت نهایی' : 'وضعیت'}</th>}<th scope="col"><span className={catalog.srOnly}>عملیات</span></th></tr></thead>
     <tbody>{rows.map(row => <tr key={row.id}>
       <td className={styles.identity}><button type="button" className={styles.open} onClick={() => row.hasChildren && onBrowse ? onBrowse(row.id) : onDetails(row.id)}>
-        {row.icon ?? (variant !== 'brand' && <span className={styles.icon}><FolderTree size={20} aria-hidden="true" /></span>)}
         <span><b dir={skuList ? 'ltr' : undefined}>{row.name}</b>{!skuList && !orderStatusList && <small>شناسه {row.id.toLocaleString('fa-IR')}</small>}</span>
         {row.hasChildren && <ChevronLeft size={16} aria-hidden="true" />}
       </button></td>
