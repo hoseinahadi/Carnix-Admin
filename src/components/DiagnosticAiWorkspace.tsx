@@ -12,13 +12,16 @@ type Settings = {
   enabled: boolean; model: string; prompt: string; providerName: string; providerEndpoint: string;
   apiKeyConfigured: boolean; providerReady: boolean; readinessIssues?: string[]; updatedAt?: string;
 };
-type Usage = { id: number; isGuest: boolean; userId?: number; model: string; outcome: string; startedAt: string; durationMs?: number };
+type Usage = { id: number; isGuest: boolean; userId?: number; model: string; outcome: string; startedAt: string; durationMs?: number; inputTokens?: number | null; outputTokens?: number | null; reservedMicros?: number };
 type UsagePage = { items: Usage[]; nextBeforeId: number | null };
+type Limits = { guestWindow:number;memberWindow:number;guestDaily:number;memberDaily:number;concurrent:number;siteMinute:number;siteDaily:number;challengeAfter:number;networkWindow:number;budgetMicros:number;requestMicros:number };
+type LimitsSnapshot = { limits: Limits; usage: null | { attempts:number;completed:number;failed:number;averageMs:number|null;recent:number;input:number;output:number;tokenReports:number;reserved:number }; model:string;day:string;challengeReady:boolean;proxyConfigured:boolean };
 type AiTab = 'models' | 'connection' | 'prompt' | 'usage';
 const dateFormat = new Intl.DateTimeFormat('fa-IR', { dateStyle: 'medium', timeStyle: 'short' });
+const dayFormat = new Intl.DateTimeFormat('fa-IR', { dateStyle:'long', timeZone:'UTC' });
 const outcomes: Record<string, string> = {
   started: 'در حال اجرا', completed: 'موفق', incomplete: 'ناتمام', timeout: 'پایان مهلت',
-  unavailable: 'سرویس در دسترس نیست', cancelled: 'لغوشده',
+  unavailable: 'سرویس در دسترس نیست', cancelled: 'لغوشده', insufficient_input:'ورودی ناکافی',
 };
 const providers = [
   { id: 'huggingface', name: 'Hugging Face', endpoint: 'https://router.huggingface.co/v1' },
@@ -34,6 +37,21 @@ const providers = [
 ];
 const modelPageSize = 15;
 const money = new Intl.NumberFormat('fa-IR', { maximumFractionDigits: 8 });
+const dollars = (micros: number) => `${money.format(micros / 1_000_000)} دلار`;
+const defaultLimits: Limits = { guestWindow:3,memberWindow:6,guestDaily:10,memberDaily:30,concurrent:4,siteMinute:20,siteDaily:500,challengeAfter:12,networkWindow:60,budgetMicros:0,requestMicros:0 };
+const limitFields: Array<{key:keyof Limits;label:string;min:number;max:number;hint:string}> = [
+  {key:'guestWindow',label:'تلاش مهمان در ۱۰ دقیقه',min:1,max:100,hint:'به‌ازای شناسهٔ مرورگر مهمان.'},
+  {key:'memberWindow',label:'تلاش عضو در ۱۰ دقیقه',min:1,max:100,hint:'به‌ازای حساب کاربری.'},
+  {key:'guestDaily',label:'تحلیل موفق روزانهٔ مهمان',min:1,max:10000,hint:'حداقل باید به اندازهٔ سقف ۱۰ دقیقهٔ مهمان باشد.'},
+  {key:'memberDaily',label:'تحلیل موفق روزانهٔ عضو',min:1,max:10000,hint:'حداقل باید به اندازهٔ سقف ۱۰ دقیقهٔ عضو باشد.'},
+  {key:'concurrent',label:'تحلیل هم‌زمان',min:1,max:100,hint:'درخواست‌های فعال کل سرویس.'},
+  {key:'siteMinute',label:'تلاش کل سایت در ۶۰ ثانیه',min:1,max:1000,hint:'حداقل باید به اندازهٔ تحلیل هم‌زمان باشد.'},
+  {key:'siteDaily',label:'تلاش کل سایت در روز UTC',min:1,max:100000,hint:'از ساعت ۰۰:۰۰ UTC محاسبه می‌شود.'},
+  {key:'challengeAfter',label:'آستانهٔ نمایش کپچا',min:1,max:10000,hint:'برای مهمان و شبکه در بازهٔ ۱۰ دقیقه.'},
+  {key:'networkWindow',label:'حد درخواست مهمان از یک شبکه',min:1,max:10000,hint:'باید از آستانهٔ کپچا کمتر نباشد.'},
+  {key:'budgetMicros',label:'بودجهٔ روزانه (یک‌میلیونیم دلار)',min:0,max:1_000_000_000_000,hint:'صفر یعنی کنترل بودجه غیرفعال است.'},
+  {key:'requestMicros',label:'رزرو هر درخواست (یک‌میلیونیم دلار)',min:0,max:1_000_000_000,hint:'با بودجهٔ فعال باید مثبت و حداکثر برابر بودجه باشد.'},
+];
 
 export function DiagnosticAiWorkspace() {
   const [settings, setSettings] = useState<Settings>({ enabled: false, model: '', prompt: '', providerName: '', providerEndpoint: '', apiKeyConfigured: false, providerReady: false });
@@ -43,6 +61,12 @@ export function DiagnosticAiWorkspace() {
   const [savedSettings, setSavedSettings] = useState<Settings | null>(null);
   const [savedConnection, setSavedConnection] = useState<{ providerName: string; providerEndpoint: string }>();
   const [usage, setUsage] = useState<Usage[]>([]);
+  const [limitsSnapshot, setLimitsSnapshot] = useState<LimitsSnapshot | null>(null);
+  const [limitsForm, setLimitsForm] = useState<Limits>(defaultLimits);
+  const [limitsError, setLimitsError] = useState('');
+  const [limitsMessage, setLimitsMessage] = useState('');
+  const [loadingLimits, setLoadingLimits] = useState(true);
+  const [savingLimits, setSavingLimits] = useState(false);
   const [models, setModels] = useState<Model[]>([]);
   const [modelsLoaded, setModelsLoaded] = useState(false);
   const [modelSearch, setModelSearch] = useState('');
@@ -109,7 +133,32 @@ export function DiagnosticAiWorkspace() {
     finally { setLoadingUsage(false); }
   }
 
-  useEffect(() => { void loadSettings(); void loadUsage(); }, []);
+  async function loadLimits() {
+    setLoadingLimits(true); setLimitsError('');
+    try {
+      const result = await api<LimitsSnapshot>(endpoint + '/limits');
+      setLimitsSnapshot(result); setLimitsForm(result.limits);
+    } catch (error) {
+      const status = (error as {status?:number}).status;
+      setLimitsError(status === 401 || status === 403 ? `دسترسی به سهمیه‌ها تأیید نشد (HTTP ${status}). نشست یا نقش ادمین را بررسی کنید.` : `دریافت سهمیه‌ها ناموفق بود${status ? ` (HTTP ${status})` : ''}. فرم با پیش‌فرض ذخیره نمی‌شود.`);
+    } finally { setLoadingLimits(false); }
+  }
+
+  async function saveLimits(event: React.FormEvent) {
+    event.preventDefault(); if (!limitsSnapshot || savingLimits) return;
+    setSavingLimits(true); setLimitsError(''); setLimitsMessage('');
+    try {
+      await api(endpoint + '/limits', {method:'PUT', body:limitsForm});
+      setLimitsMessage('سهمیه‌ها ذخیره شدند؛ اطلاعات تازه از سرور دریافت شد.');
+      await loadLimits(); await loadSettings();
+    } catch (error) {
+      const status = (error as {status?:number}).status;
+      const detail = error instanceof Error ? error.message : '';
+      setLimitsError(status === 401 ? 'نشست منقضی شده است؛ دوباره وارد شوید.' : status === 403 ? 'حساب شما اجازهٔ تغییر سهمیه‌ها را ندارد.' : status === 400 ? detail || 'یکی از مقدارها با محدودهٔ مجاز سازگار نیست.' : `ذخیرهٔ سهمیه‌ها ناموفق بود${status ? ` (HTTP ${status})` : ''}.`);
+    } finally { setSavingLimits(false); }
+  }
+
+  useEffect(() => { void loadSettings(); void loadUsage(); void loadLimits(); }, []);
   useEffect(() => {
     if (!dirty) return;
     const warn = (event: BeforeUnloadEvent) => { event.preventDefault(); event.returnValue = ''; };
@@ -167,6 +216,28 @@ export function DiagnosticAiWorkspace() {
   return <section className={`${styles.workspace} ${formStyles.page}`} dir="rtl">
     <header className={styles.hero}><div><h1>هوش مصنوعی عیب‌یابی</h1>
       <p>انتخاب مدل از Hugging Face یا سرویس‌دهنده‌های OpenAI-compatible و مدیریت سوابق مصرف.</p></div></header>
+    <section className={formStyles.usageSummary} aria-labelledby="diagnostic-ai-today-heading">
+      <div className={formStyles.summaryHeading}><div><h2 id="diagnostic-ai-today-heading">مصرف امروز</h2><p>{limitsSnapshot ? dayFormat.format(new Date(limitsSnapshot.day)) + ' · بر اساس UTC' : loadingLimits ? 'در حال دریافت آمار…' : 'آمار دریافت نشد'}</p></div><button type="button" disabled={loadingLimits} onClick={() => void loadLimits()}>بازخوانی</button></div>
+      {limitsError && <p role="alert" className={formStyles.error}>{limitsError}</p>}
+      {limitsSnapshot?.usage ? <>
+        <div className={formStyles.summaryGrid}>
+          <div><small>تلاش‌های پذیرفته‌شده</small><strong>{limitsSnapshot.usage.attempts.toLocaleString('fa-IR')}</strong></div>
+          <div><small>تحلیل موفق</small><strong>{limitsSnapshot.usage.completed.toLocaleString('fa-IR')}</strong></div>
+          <div><small>شکست / ناتمام</small><strong>{limitsSnapshot.usage.failed.toLocaleString('fa-IR')}</strong></div>
+          <div><small>در حال اجرا (تقریبی)</small><strong>{Math.max(0, limitsSnapshot.usage.attempts-limitsSnapshot.usage.completed-limitsSnapshot.usage.failed).toLocaleString('fa-IR')}</strong></div>
+          <div><small>تلاش در دقیقهٔ اخیر</small><strong>{limitsSnapshot.usage.recent.toLocaleString('fa-IR')}</strong></div>
+          <div><small>میانگین زمان</small><strong>{limitsSnapshot.usage.averageMs == null ? '—' : `${Math.round(limitsSnapshot.usage.averageMs).toLocaleString('fa-IR')} ms`}</strong></div>
+          <div><small>توکن ورودی / خروجی</small><strong>{limitsSnapshot.usage.input.toLocaleString('fa-IR')} / {limitsSnapshot.usage.output.toLocaleString('fa-IR')}</strong><small>{limitsSnapshot.usage.tokenReports < limitsSnapshot.usage.attempts ? 'گزارش ناقص' : 'گزارش کامل'}</small></div>
+          <div><small>مبلغ رزروشده</small><strong>{dollars(limitsSnapshot.usage.reserved)}</strong></div>
+        </div>
+        <div className={formStyles.readinessRow}><span>مدل: <bdi>{limitsSnapshot.model || 'انتخاب نشده'}</bdi></span><span>پیکربندی کپچا: {limitsSnapshot.challengeReady ? 'آماده' : 'تنظیم نشده'}</span><span>پراکسی قابل اعتماد: {limitsSnapshot.proxyConfigured ? 'تنظیم شده' : 'تنظیم نشده'}</span></div>
+        {[
+          limitsSnapshot.usage.attempts >= limitsSnapshot.limits.siteDaily*.8 ? 'مصرف روزانهٔ کل سایت به ۸۰٪ سقف رسیده است.' : '',
+          limitsSnapshot.usage.recent >= limitsSnapshot.limits.siteMinute*.8 ? 'تعداد تلاش‌های دقیقهٔ اخیر به ۸۰٪ سقف رسیده است.' : '',
+          limitsSnapshot.limits.budgetMicros > 0 && limitsSnapshot.usage.reserved >= limitsSnapshot.limits.budgetMicros*.8 ? 'مبلغ رزروشدهٔ امروز به ۸۰٪ بودجه رسیده است.' : '',
+        ].filter(Boolean).map(alert => <p key={alert} role="status" className={formStyles.warning}>{alert}</p>)}
+      </> : !loadingLimits && !limitsError && <p>امروز هنوز درخواستی ثبت نشده است.</p>}
+    </section>
     <nav className={formStyles.tabs} role="tablist" aria-label="بخش‌های هوش مصنوعی عیب‌یابی">
       {([['models', 'مدل‌ها و قیمت‌ها'], ['connection', 'تنظیم اتصال'], ['prompt', 'دستور تحلیل'], ['usage', 'سوابق مصرف']] as const).map(([id, label]) =>
         <button key={id} type="button" role="tab" aria-selected={activeTab === id} className={activeTab === id ? formStyles.activeTab : ''} onClick={() => setActiveTab(id)}>{label}</button>)}
@@ -273,14 +344,26 @@ export function DiagnosticAiWorkspace() {
           </fieldset>
         </form>}
     </div>
+    {activeTab !== 'usage' && <section className={formStyles.limitsPanel} aria-labelledby="diagnostic-ai-limits-heading">
+      <div className={formStyles.summaryHeading}><div><h2 id="diagnostic-ai-limits-heading">سهمیه‌ها و کنترل هزینه</h2><p>مقادیر واقعی از سرور خوانده می‌شوند؛ سقف سایت و هزینهٔ رزرو به ازای درخواست تنظیم کنید.</p></div><button type="button" disabled={loadingLimits || savingLimits} onClick={() => void loadLimits()}>بازخوانی سهمیه‌ها</button></div>
+      {limitsError && <p role="alert" className={formStyles.error}>{limitsError}</p>}
+      {limitsMessage && <p role="status" className={formStyles.success}>{limitsMessage}</p>}
+      {!limitsSnapshot ? <p role="status">{loadingLimits ? 'در حال دریافت سهمیه‌ها…' : 'سهمیه‌ها در دسترس نیستند؛ ابتدا دوباره دریافت کنید.'}</p> : <form onSubmit={saveLimits}>
+        <fieldset disabled={loadingLimits || savingLimits} className={formStyles.limitsGrid}>
+          {limitFields.map(field => <label key={field.key}>{field.label}<input type="number" step="1" min={field.min} max={field.max} value={limitsForm[field.key]} onChange={event => setLimitsForm(current => ({...current,[field.key]: Number(event.target.value)}))} /><small>{field.hint}</small></label>)}
+          <div className={formStyles.limitsActions}><p>تغییر نرخ، محاسبهٔ رزروهای گذشته را تغییر نمی‌دهد. رزرو جای سقف صورتحساب ارائه‌دهنده را نمی‌گیرد.</p><button className={formStyles.primary} type="submit">{savingLimits ? 'در حال ذخیره…' : 'ذخیره سهمیه‌ها'}</button></div>
+        </fieldset>
+      </form>}
+    </section>}
     {activeTab === 'usage' && <div className={styles.panel}>
       <div className={styles.toolbar}><h2>سوابق مصرف</h2><button type="button" disabled={loadingUsage} onClick={() => void loadUsage()}>به‌روزرسانی</button></div>
       {usageError && <p role="alert" className={styles.error}>{usageError}</p>}
       {usage.length ? <div className={styles.scroll}><table>
-        <thead><tr>{['زمان', 'کاربر', 'مدل', 'نتیجه', 'مدت (میلی‌ثانیه)'].map(label => <th key={label} scope="col">{label}</th>)}</tr></thead>
+        <thead><tr>{['زمان', 'کاربر', 'مدل', 'نتیجه', 'مدت (میلی‌ثانیه)', 'توکن ورودی', 'توکن خروجی', 'مبلغ رزروشده'].map(label => <th key={label} scope="col">{label}</th>)}</tr></thead>
         <tbody>{usage.map(row => <tr key={row.id}><td>{dateFormat.format(new Date(row.startedAt))}</td>
           <td>{row.isGuest ? 'مهمان' : row.userId}</td><td>{row.model}</td>
           <td><span className={styles.status}>{outcomes[row.outcome] ?? row.outcome}</span></td><td>{row.durationMs ?? '—'}</td>
+          <td>{row.inputTokens == null ? '—' : row.inputTokens.toLocaleString('fa-IR')}</td><td>{row.outputTokens == null ? '—' : row.outputTokens.toLocaleString('fa-IR')}</td><td>{dollars(row.reservedMicros ?? 0)}</td>
         </tr>)}</tbody>
       </table></div> : !usageError && <p>{loadingUsage ? 'در حال دریافت سوابق…' : 'سابقه‌ای پیدا نشد.'}</p>}
       {cursor !== null && <button type="button" disabled={loadingUsage} onClick={() => void loadUsage(cursor)}>سوابق بیشتر</button>}

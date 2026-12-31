@@ -7,7 +7,7 @@ import { useRouter } from 'next/navigation';
 import { Eye, EyeOff } from 'lucide-react';
 import styles from './login.module.css';
 
-type RecoveryStep = 'login' | 'phone' | 'reset' | 'done';
+type RecoveryStep = 'login' | 'recovery' | 'done';
 
 const toEnglishDigits = (value: string) => value.replace(/[۰-۹٠-٩]/g, digit =>
   String(digit.charCodeAt(0) >= 0x6f0 && digit.charCodeAt(0) <= 0x6f9
@@ -26,6 +26,7 @@ export default function Login() {
   const [newPassword, setNewPassword] = useState('');
   const [passwordConfirmation, setPasswordConfirmation] = useState('');
   const [step, setStep] = useState<RecoveryStep>('login');
+  const [otpSent, setOtpSent] = useState(false);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
 
@@ -56,9 +57,9 @@ export default function Login() {
     try {
       await api('api/Auth/send-otp', {
         method: 'POST',
-        body: { phoneNumber: phoneNumber.trim() },
+        body: { phoneNumber: phoneNumber.trim(), purpose: 'recovery' },
       });
-      setStep('reset');
+      setOtpSent(true);
     } catch (cause: any) {
       setError(cause.message || 'ارسال کد تایید انجام نشد.');
     } finally {
@@ -69,6 +70,18 @@ export default function Login() {
   const submitReset = async (event: FormEvent) => {
     event.preventDefault();
     setError('');
+    if (!/^09\d{9}$/.test(phoneNumber.trim())) {
+      setError('شماره موبایل را با ۰۹ و در ۱۱ رقم وارد کنید.');
+      return;
+    }
+    if (!otpSent) {
+      setError('ابتدا کد پیامک‌شده را دریافت کنید.');
+      return;
+    }
+    if (code.length !== 6) {
+      setError('کد تأیید پیامک‌شده را کامل وارد کنید.');
+      return;
+    }
     if (newPassword.length < 6) {
       setError('رمز جدید باید حداقل ۶ کاراکتر باشد.');
       return;
@@ -86,12 +99,14 @@ export default function Login() {
           phoneNumber: phoneNumber.trim(),
           code: code.trim(),
           newPassword,
+          confirmNewPassword: passwordConfirmation,
         },
       });
       setPassword('');
       setNewPassword('');
       setPasswordConfirmation('');
       setCode('');
+      setOtpSent(false);
       setStep('done');
     } catch (cause: any) {
       setError(cause.message || 'بازنشانی رمز انجام نشد.');
@@ -102,23 +117,27 @@ export default function Login() {
 
   const backToLogin = () => {
     setError('');
+    setPhoneNumber('');
+    setCode('');
+    setNewPassword('');
+    setPasswordConfirmation('');
+    setOtpSent(false);
     setStep('login');
   };
 
   const submitForm = (event: FormEvent) => {
     if (step === 'login') return submitLogin(event);
-    if (step === 'reset') return submitReset(event);
+    if (step === 'recovery') return submitReset(event);
     event.preventDefault();
-    if (step === 'phone') return requestOtp();
   };
 
   return (
     <main className={styles.page}>
-        <form onSubmit={submitForm} className={styles.card}>
-          <div className={styles.brand}>
+        <form onSubmit={submitForm} className={`${styles.card} ${step === 'recovery' ? styles.recoveryCard : ''}`}>
+          {step === 'login' && <div className={styles.brand}>
             <span className={styles.mark}><img src="/carnix-login-mark.png" alt="" width={20} height={20} /></span>
             <strong lang="en" dir="ltr">Carnix</strong>
-          </div>
+          </div>}
           {step === 'login' && <>
             <h1>ورود به پنل مدیریت</h1>
             <label>
@@ -131,7 +150,7 @@ export default function Login() {
             </label>
             <div className={styles.session}>
               <span>ورود تا ۷ روز معتبر است</span>
-              <button className={styles.link} type="button" onClick={() => { setError(''); setStep('phone'); }}>بازیابی رمز</button>
+              <button className={styles.link} type="button" onClick={() => { setError(''); setStep('recovery'); }}>بازیابی رمز</button>
             </div>
             {error && <div className="login-error" role="alert">{error}</div>}
             <button className={styles.primary} disabled={busy || loading}>
@@ -139,32 +158,20 @@ export default function Login() {
             </button>
           </>}
 
-          {step === 'phone' && <>
-            <div>
-              <span className="eyebrow">بازیابی حساب</span>
-              <h2>بازنشانی رمز عبور</h2>
-              <p>شماره موبایل ثبت‌شده در حساب را وارد کنید تا کد تایید برایتان ارسال شود.</p>
-            </div>
+          {step === 'recovery' && <>
+            <h1>بازیابی رمز عبور</h1>
             <label>
-              <span>شماره موبایل</span>
-              <input type="text" inputMode="tel" autoComplete="tel" dir="ltr" maxLength={11} value={phoneNumber} onChange={event => setPhoneNumber(toEnglishDigits(event.target.value).replace(/\D/g, '').slice(0, 11))} placeholder="0912…" required />
+              <span className={styles.fieldHeading}>
+                <span>شماره موبایل</span>
+                <button className={styles.inlineAction} type="button" disabled={busy || !/^09\d{9}$/.test(phoneNumber.trim()) || otpSent} onClick={requestOtp}>
+                  {busy ? 'در حال ارسال…' : otpSent ? 'کد ارسال شد' : 'ارسال کد پیامک'}
+                </button>
+              </span>
+              <input type="text" inputMode="tel" autoComplete="tel" dir="ltr" maxLength={11} value={phoneNumber} onChange={event => { setOtpSent(false); setCode(''); setPhoneNumber(toEnglishDigits(event.target.value).replace(/\D/g, '').slice(0, 11)); }} placeholder="۰۹۱۲••••۳۴۲۱" required />
             </label>
-            {error && <div className="login-error" role="alert">{error}</div>}
-            <button className={styles.primary} type="button" disabled={busy || !phoneNumber.trim()} onClick={requestOtp}>
-              {busy ? 'در حال ارسال کد...' : 'ارسال کد تایید'}
-            </button>
-            <button className={styles.link} type="button" onClick={backToLogin}>بازگشت به ورود</button>
-          </>}
-
-          {step === 'reset' && <>
-            <div>
-              <span className="eyebrow">تایید شماره موبایل</span>
-              <h2>رمز جدید را تنظیم کنید</h2>
-              <p>کد ارسال‌شده به {phoneNumber} را همراه با رمز جدید وارد کنید.</p>
-            </div>
             <label>
-              <span>کد تایید پیامک‌شده</span>
-              <input type="text" inputMode="numeric" autoComplete="one-time-code" dir="ltr" maxLength={5} value={code} onChange={event => setCode(toEnglishDigits(event.target.value).replace(/\D/g, '').slice(0, 5))} required />
+              <span>کد پیامک</span>
+              <input type="text" inputMode="numeric" autoComplete="one-time-code" dir="ltr" maxLength={6} value={code} onChange={event => { setCode(toEnglishDigits(event.target.value).replace(/\D/g, '').slice(0, 6)); setError(''); }} required />
             </label>
             <label>
               <span>رمز جدید</span>
@@ -175,10 +182,12 @@ export default function Login() {
               <input type="password" autoComplete="new-password" minLength={6} value={passwordConfirmation} onChange={event => setPasswordConfirmation(event.target.value)} required />
             </label>
             {error && <div className="login-error" role="alert">{error}</div>}
-            <button className={styles.primary} disabled={busy || code.length !== 5}>
-              {busy ? 'در حال ذخیره رمز...' : 'ثبت رمز جدید'}
-            </button>
-            <button className={styles.link} type="button" onClick={() => { setError(''); setStep('phone'); }}>اصلاح شماره موبایل</button>
+            <div className={styles.recoveryActions}>
+              <button className={styles.link} type="button" disabled={busy} onClick={backToLogin}>انصراف</button>
+              <button className={styles.primary} disabled={busy || !otpSent || code.length !== 6}>
+                {busy ? 'در حال ذخیره رمز…' : 'ثبت رمز جدید'}
+              </button>
+            </div>
           </>}
 
           {step === 'done' && <>

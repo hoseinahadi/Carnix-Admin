@@ -32,6 +32,11 @@
   background: white;
 }
 
+.recoveryCard {
+  gap: 14px;
+  padding: 24px;
+}
+
 .brand {
   display: flex;
   align-items: center;
@@ -63,6 +68,29 @@
   font-size: 13px;
   font-weight: 700;
 }
+
+.fieldHeading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.fieldHeading > span { color: inherit; }
+
+.inlineAction {
+  min-height: 30px;
+  border: 0;
+  border-radius: 8px;
+  padding: 0 8px;
+  background: #eff4ff;
+  color: #2456ce;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.inlineAction:disabled { opacity: .65; cursor: not-allowed; }
 
 .card input {
   width: 100%;
@@ -119,6 +147,18 @@
 .primary { background: #2456ce; color: white; }
 .primary:hover:enabled { background: #1c48b4; }
 .primary:disabled { opacity: .6; cursor: not-allowed; }
+
+.recoveryActions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 2px;
+  padding-top: 16px;
+  border-top: 1px solid #e6eaf0;
+}
+
+.recoveryActions .primary { min-width: 148px; padding: 0 16px; }
 
 @media (max-width: 520px) {
   .card { padding: 16px; }

@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { createPortal } from "react-dom";
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Users,
@@ -1623,8 +1624,39 @@ function ProductCatalogTable({
   onDetails: (row: AnyRecord) => void;
   onDelete: (row: AnyRecord) => void;
 }) {
-  const [quickEditId, setQuickEditId] = useState<number | null>(null);
+  const [quickEditRow, setQuickEditRow] = useState<AnyRecord | null>(null);
+  const quickEditDialogRef = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (!quickEditRow) return;
+    const previousOverflow = document.body.style.overflow;
+    const previouslyFocused = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    document.body.style.overflow = "hidden";
+    quickEditDialogRef.current?.focus();
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        setQuickEditRow(null);
+        return;
+      }
+      if (event.key !== "Tab" || !quickEditDialogRef.current) return;
+      const focusable = Array.from(quickEditDialogRef.current.querySelectorAll<HTMLElement>(
+        'a[href],button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])',
+      )).filter(element => element.getAttribute("aria-hidden") !== "true");
+      if (!focusable.length) { event.preventDefault(); quickEditDialogRef.current.focus(); return; }
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
+      else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      window.removeEventListener("keydown", handleKeyDown);
+      previouslyFocused?.focus();
+    };
+  }, [quickEditRow]);
   return (
+    <>
     <div className="table-wrap catalog-table-wrap">
       <table className="catalog-table">
         <thead>
@@ -1702,10 +1734,10 @@ function ProductCatalogTable({
               <td className={catalogStyles.actions}>
                 <div className="catalog-actions">
                   <button
-                    onClick={() => setQuickEditId((current) => current === Number(row.productId) ? null : Number(row.productId))}
+                    onClick={() => setQuickEditRow((current) => Number(current?.productId) === Number(row.productId) ? null : row)}
                     aria-label={`ویرایش سریع ${row.productName}`}
-                    title={quickEditId === Number(row.productId) ? "بستن ویرایش سریع" : "ویرایش سریع دسته، خودرو و عکس"}
-                    aria-expanded={quickEditId === Number(row.productId)}
+                    title={Number(quickEditRow?.productId) === Number(row.productId) ? "بستن ویرایش سریع" : "ویرایش سریع دسته، خودرو و عکس"}
+                    aria-expanded={Number(quickEditRow?.productId) === Number(row.productId)}
                   >
                     <SlidersHorizontal size={18} />
                   </button>
@@ -1734,28 +1766,30 @@ function ProductCatalogTable({
                 </div>
               </td>
             </tr>
-            {quickEditId === Number(row.productId) && (
-              <tr className="catalog-inline-edit-row">
-                <td colSpan={columns.length + 2}>
-                  <InlineProductQuickEditor
-                    row={row}
-                    categories={categories}
-                    categoryLoading={categoryLoading}
-                    categoryError={categoryError}
-                    onRetryCategories={onRetryCategories}
-                    vehicleOptions={vehicleOptions}
-                    vehicleLoading={vehicleLoading}
-                    onCancel={() => setQuickEditId(null)}
-                    onSaved={() => { setQuickEditId(null); onSaved(); }}
-                  />
-                </td>
-              </tr>
-            )}
             </Fragment>
           ))}
         </tbody>
       </table>
     </div>
+    {quickEditRow && typeof document !== "undefined" && createPortal(
+      <div className="modal-layer catalog-quick-modal-layer" onMouseDown={event => { if (event.target === event.currentTarget) setQuickEditRow(null); }}>
+        <section ref={quickEditDialogRef} className="modal catalog-quick-modal" role="dialog" aria-modal="true" aria-labelledby="catalog-quick-edit-title" tabIndex={-1}>
+          <InlineProductQuickEditor
+            row={quickEditRow}
+            categories={categories}
+            categoryLoading={categoryLoading}
+            categoryError={categoryError}
+            onRetryCategories={onRetryCategories}
+            vehicleOptions={vehicleOptions}
+            vehicleLoading={vehicleLoading}
+            onCancel={() => setQuickEditRow(null)}
+            onSaved={() => { setQuickEditRow(null); onSaved(); }}
+          />
+        </section>
+      </div>,
+      document.body,
+    )}
+    </>
   );
 }
 
@@ -1846,7 +1880,7 @@ function InlineProductQuickEditor({
   };
 
   return <section className="catalog-inline-editor" aria-busy={loading || busy}>
-    <header><div><b>ویرایش سریع محصول</b><small>{row.productName || row.name} · کد {row.productCode || "—"}</small></div><button type="button" className="ghost" onClick={onCancel}>بستن <X size={15}/></button></header>
+    <header><div><b id="catalog-quick-edit-title">ویرایش سریع محصول</b><small>{row.productName || row.name} · کد {row.productCode || "—"}</small></div><button type="button" className="ghost" onClick={onCancel}>بستن <X size={15}/></button></header>
     {loading ? <p>در حال دریافت اطلاعات کامل محصول…</p> : error && !record.productId && !record.ProductId ? <div className="category-load-error">{error}</div> : <>
       <div className="catalog-inline-editor-grid">
         <CategorySelect value={categoryId} categories={categories} loading={categoryLoading} error={categoryError} onRetry={onRetryCategories} onChange={setCategoryId}/>
