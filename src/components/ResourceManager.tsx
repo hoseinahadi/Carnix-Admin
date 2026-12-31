@@ -2356,6 +2356,7 @@ export function ResourceManager({ config, onAssignBrand, scopeProductId }: {
   const isVehicleMake = config.key === "vehiclesMakes";
   const isVehicleModel = config.key === "vehiclesModels";
   const isVehicleCatalog = isVehicleMake || isVehicleModel;
+  const isWarehouse = config.key === "warehouses";
   const isFeature = config.key === "features";
   const isCategoryFeature = config.key === "categoryFeatures";
   const isFeatureOptions = config.key === "featureOptions";
@@ -3556,6 +3557,8 @@ export function ResourceManager({ config, onAssignBrand, scopeProductId }: {
   const referenceCounts = { "": referenceRows.length, active: activeReferenceCount, inactive: referenceRows.length - activeReferenceCount };
   const vehicleActiveCount = rows.filter(row => Boolean(norm(row, "isActive"))).length;
   const vehicleCounts = { "": rows.length, active: vehicleActiveCount, inactive: rows.length - vehicleActiveCount };
+  const warehouseActiveCount = rows.filter(row => Boolean(norm(row, "isActive"))).length;
+  const warehouseCounts = { "": rows.length, active: warehouseActiveCount, inactive: rows.length - warehouseActiveCount };
   const filteredRows = useMemo(() => {
     if (isReferenceList) {
       const result = referenceRows.filter(row => !categoryFilters.active ||
@@ -3585,6 +3588,14 @@ export function ResourceManager({ config, onAssignBrand, scopeProductId }: {
         ? String(norm(a, "name") ?? "").localeCompare(String(norm(b, "name") ?? ""), "fa")
         : categoryFilters.sortBy === "newest" ? id(b) - id(a) : id(a) - id(b));
     }
+    if (isWarehouse) {
+      const term = normalizeCategorySearch(query);
+      return rows.filter(row => {
+        if (categoryFilters.active && Boolean(norm(row, "isActive")) !== (categoryFilters.active === "active")) return false;
+        const searchable = [norm(row, "name"), norm(row, "city"), norm(row, "warehouseId")].filter(Boolean).join(" ");
+        return !term || normalizeCategorySearch(searchable).includes(term);
+      });
+    }
     if (isProduct) return rows;
     const term = query.trim().toLocaleLowerCase();
     const matchingRows = rows.filter(row => !term || Object.values(row).some(value => value != null && typeof value !== "object" &&
@@ -3597,7 +3608,7 @@ export function ResourceManager({ config, onAssignBrand, scopeProductId }: {
       : userSort === "last-login"
         ? new Date(b.lastLoginAt || 0).getTime() - new Date(a.lastLoginAt || 0).getTime()
         : Number(b.userId || 0) - Number(a.userId || 0));
-  }, [rows, query, config.key, isProduct, isReferenceList, isVehicleCatalog, isVehicleModel, isCategoryFeature, isOrderStatus, config.idKey, referenceRows, categoryFilters, userSegment, userSort, vehicleMakeFilter, vehicleMakeOptions]);
+  }, [rows, query, config.key, isProduct, isReferenceList, isVehicleCatalog, isVehicleModel, isWarehouse, isCategoryFeature, isOrderStatus, config.idKey, referenceRows, categoryFilters, userSegment, userSort, vehicleMakeFilter, vehicleMakeOptions]);
   const categoryLocal = isReferenceList || isVehicleCatalog;
   const pagedRows =
     serverPaged && !categoryLocal
@@ -3652,7 +3663,7 @@ export function ResourceManager({ config, onAssignBrand, scopeProductId }: {
         (categoryFilters.active ||
           categoryFilters.sortBy !== "order" ||
           categoryBrowsePath.length)) ||
-      (isVehicleCatalog && (categoryFilters.active || categoryFilters.sortBy !== "order" || Boolean(vehicleMakeFilter))),
+      ((isVehicleCatalog || isWarehouse) && (categoryFilters.active || categoryFilters.sortBy !== "order" || Boolean(vehicleMakeFilter))),
   );
   const clearActiveFilters = () => {
     setQuery("");
@@ -4103,7 +4114,7 @@ export function ResourceManager({ config, onAssignBrand, scopeProductId }: {
           </button>
         )}
       </div>
-      {isVehicleCatalog && <nav className="vehicle-catalog-status" aria-label={`فیلتر وضعیت ${config.title}`}>{([['','همه'],['active','فعال'],['inactive','غیرفعال']] as const).map(([value,label])=><button key={value || 'all'} type="button" aria-pressed={categoryFilters.active===value} className={categoryFilters.active===value?'active':''} onClick={()=>{setPage(1);setCategoryFilters(current=>({...current,active:value}));}}><span>{label}</span><b>{vehicleCounts[value].toLocaleString('fa-IR')}</b></button>)}</nav>}
+      {(isVehicleCatalog || isWarehouse) && <nav className="vehicle-catalog-status" aria-label={`فیلتر وضعیت ${config.title}`}>{([['','همه'],['active','فعال'],['inactive','غیرفعال']] as const).map(([value,label])=><button key={value || 'all'} type="button" aria-pressed={categoryFilters.active===value} className={categoryFilters.active===value?'active':''} onClick={()=>{setPage(1);setCategoryFilters(current=>({...current,active:value}));}}><span>{label}</span><b>{(isWarehouse ? warehouseCounts : vehicleCounts)[value].toLocaleString('fa-IR')}</b></button>)}</nav>}
       <div
         className={`toolbar ${config.key === "products" || config.key === "categories" ? "products-toolbar" : ""}`}
       >
@@ -4114,9 +4125,9 @@ export function ResourceManager({ config, onAssignBrand, scopeProductId }: {
             value={query}
             onChange={(event) => {
               setQuery(event.target.value);
-              if (config.key === "categories" || config.key === "users" || isVehicleCatalog) setPage(1);
+              if (config.key === "categories" || config.key === "users" || isVehicleCatalog || isWarehouse) setPage(1);
             }}
-            placeholder={isVehicleMake ? "جست‌وجوی خودروساز یا کشور" : isVehicleModel ? "جست‌وجوی مدل، خودروساز یا نوع بدنه" : config.searchKey ? "جست‌وجو..." : "فیلتر در نتایج..."}
+            placeholder={isVehicleMake ? "جست‌وجوی خودروساز یا کشور" : isVehicleModel ? "جست‌وجوی مدل، خودروساز یا نوع بدنه" : isWarehouse ? "جست‌وجوی نام یا شهر" : config.searchKey ? "جست‌وجو..." : "فیلتر در نتایج..."}
             aria-label={`جست‌وجوی ${config.title}`}
             aria-keyshortcuts="/"
           />
