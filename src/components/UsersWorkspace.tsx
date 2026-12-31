@@ -170,7 +170,7 @@ export function UsersWorkspace() {
   const save = async () => {
     if (saving || !editing) return;
     if (!draft.userName.trim()) { show('نام کاربری الزامی است.', 'error'); return; }
-    if (!editing.userId && draft.password.length < 6) { show('رمز عبور باید دست‌کم ۶ نویسه باشد.', 'error'); return; }
+    if (!editing.userId && !/^[A-Za-z0-9]{8,1024}$/.test(draft.password)) { show('رمز باید حداقل ۸ نویسه و فقط شامل حروف انگلیسی و عدد باشد.', 'error'); return; }
     if (!editing.userId && draft.password !== draft.confirmPassword) { show('تکرار رمز عبور با رمز واردشده یکسان نیست.', 'error'); return; }
     setSaving(true);
     try {
@@ -293,7 +293,7 @@ export function UsersWorkspace() {
           <label>موبایل<input dir="ltr" inputMode="tel" autoComplete="tel" value={draft.phoneNumber} onChange={event => setDraft(value => ({ ...value, phoneNumber: event.target.value }))} /></label>
           <label>ایمیل<input dir="ltr" type="email" autoComplete="email" value={draft.email} onChange={event => setDraft(value => ({ ...value, email: event.target.value }))} /></label>
           <div className={styles.roleField}><label>نقش *<select value={draft.roleName} onChange={event => setDraft(value => ({ ...value, roleName: event.target.value }))}><option value="">انتخاب نقش</option>{roles.map(role => <option key={role.roleId} value={role.roleName}>{role.displayName || role.roleName}</option>)}</select>{!roles.length && <small className={styles.help}>فهرست نقش‌ها دریافت نشد؛ برای ثبت تغییر نقش، فهرست نقش‌ها را بررسی کنید.</small>}</label><button type="button" className={styles.roleCreateButton} onClick={() => { setRoleError(''); setRoleDialogOpen(true); }}><Plus size={14}/>نقش جدید</button></div>
-          {!editing.userId && <><label>رمز عبور *<input type="password" autoComplete="new-password" value={draft.password} onChange={event => setDraft(value => ({ ...value, password: event.target.value }))} /></label><label>تکرار رمز عبور *<input type="password" autoComplete="new-password" value={draft.confirmPassword} onChange={event => setDraft(value => ({ ...value, confirmPassword: event.target.value }))} /></label></>}
+          {!editing.userId && <><label>رمز عبور *<input type="password" autoComplete="new-password" minLength={8} maxLength={1024} value={draft.password} onChange={event => setDraft(value => ({ ...value, password: event.target.value }))} /><small className={styles.help}>حداقل ۸ نویسه؛ فقط حروف انگلیسی و عدد.</small></label><label>تکرار رمز عبور *<input type="password" autoComplete="new-password" minLength={8} maxLength={1024} value={draft.confirmPassword} onChange={event => setDraft(value => ({ ...value, confirmPassword: event.target.value }))} /></label></>}
           {editing.userId > 0 && <label className={styles.activeField}><input type="checkbox" checked={draft.isActive} onChange={event => setDraft(value => ({ ...value, isActive: event.target.checked }))} /> حساب فعال باشد</label>}
         </div>
         <footer><button type="button" className={styles.cancel} disabled={saving} onClick={() => setEditing(null)}>انصراف</button><button type="button" className={styles.submit} disabled={saving || !draft.roleName} onClick={() => void save()}>{saving ? <LoaderCircle size={16} className={styles.spinning} /> : <Check size={16} />}{saving ? 'در حال ذخیره…' : editing.userId ? 'ذخیره تغییرات' : 'ثبت کاربر'}</button></footer>
