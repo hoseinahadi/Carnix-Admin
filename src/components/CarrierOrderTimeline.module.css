@@ -6,6 +6,10 @@
 .meta dt { color: var(--muted); }
 .meta dd { margin: 4px 0 0; font-weight: 600; overflow-wrap: anywhere; }
 .meta ul, .timeline { list-style: none; margin: 0; padding: 0; }
+.products { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 8px; }
+.products li { display: flex; align-items: center; gap: 10px; min-width: 0; padding: 8px; border: 1px solid var(--line); border-radius: 9px; }
+.products li span { min-width: 0; overflow-wrap: anywhere; }
+.productImage { width: 46px; height: 46px; flex: 0 0 46px; border: 1px solid var(--line); border-radius: 8px; background: #f7f9fc; object-fit: contain; }
 .timeline { margin-block-start: 12px; }
 .event { display: grid; grid-template-columns: 22px minmax(0, 1fr) auto; align-items: start; gap: 10px; padding: 10px 0; position: relative; }
 .event:not(:last-child)::before { content: ''; position: absolute; inset-inline-start: 10px; inset-block-start: 25px; inset-block-end: -12px; border-inline-start: 1px solid var(--line); }
@@ -22,6 +26,7 @@
   .panel { padding: 12px; }
   .meta { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
   .meta > div:last-child { grid-column: 1 / -1; }
+  .products { grid-template-columns: minmax(0, 1fr); }
   .event { grid-template-columns: 18px minmax(0, 1fr); gap: 4px 6px; }
   .event:not(:last-child)::before { inset-inline-start: 8px; }
   .marker { margin-inline: 3px; }

@@ -3,7 +3,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { api, unwrapData, unwrapList } from "@/lib/api";
+import { API_BASE, api, unwrapData, unwrapList } from "@/lib/api";
+import { AdminImage } from "./AdminImage";
 import styles from "./CarrierOrderTimeline.module.css";
 import tabs from "./CategoryCatalog.module.css";
 
@@ -66,6 +67,12 @@ function CarrierOrderTimeline({ orderId }: { orderId: number }) {
   const products = Array.isArray(entries) ? entries : [];
   const latest = events.find(row => carrierEvents.has(String(read(row, "status"))));
   const current = String(read(latest, "status") ?? "");
+  const imageUrl = (value: unknown) => {
+    const path = String(value ?? "");
+    return !path ? "" : /^(https?:|data:|blob:)/i.test(path)
+      ? path
+      : `${API_BASE}/${path.replaceAll(String.fromCharCode(92), "/").split("/").filter(Boolean).join("/")}`;
+  };
 
   return <>
     <nav className={tabs.localTabs} aria-label="بخش‌های پیگیری">
@@ -79,9 +86,14 @@ function CarrierOrderTimeline({ orderId }: { orderId: number }) {
       {orderError ? <p role="alert" className={styles.error}>{orderError}</p> : order && <dl className={styles.meta}>
         <div><dt>مشتری</dt><dd>{customer}</dd></div>
         <div><dt>روش ارسال</dt><dd>{method}</dd></div>
-        <div><dt>اقلام سفارش</dt><dd>{products.length ? <ul>{products.map((item, index) => <li key={read(item, "orderItemId") ?? index}>
-          {read(item, "productName") || "قطعه"}{read(item, "quantity") != null && ` × ${Number(read(item, "quantity")).toLocaleString("fa-IR")}`}
-        </li>)}</ul> : "—"}</dd></div>
+        <div><dt>اقلام سفارش</dt><dd>{products.length ? <ul className={styles.products}>{products.map((item, index) => {
+          const name = String(read(item, "productName") || "قطعه");
+          const image = imageUrl(read(item, "imageUrl"));
+          return <li key={read(item, "orderItemId") ?? index}>
+            {image && <AdminImage className={styles.productImage} src={image} alt={`تصویر ${name}`} />}
+            <span>{name}{read(item, "quantity") != null && ` × ${Number(read(item, "quantity")).toLocaleString("fa-IR")}`}</span>
+          </li>;
+        })}</ul> : "—"}</dd></div>
       </dl>}
       <div className={styles.sectionHeader}><h2>تاریخچه دعوت</h2>{current && <span className={current === "AssignedToCarrier" ? styles.accepted :
         current === "CarrierRejected" ? styles.rejected : styles.pending}>{statusLabel(current)}</span>}</div>
