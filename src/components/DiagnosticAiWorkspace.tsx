@@ -19,7 +19,7 @@ type UsagePage = { items: Usage[]; nextBeforeId: number | null };
 type Limits = { guestWindow:number;memberWindow:number;guestDaily:number;memberDaily:number;concurrent:number;siteMinute:number;siteDaily:number;challengeAfter:number;networkWindow:number;budgetMicros:number;requestMicros:number };
 type LimitsSnapshot = { limits: Limits; usage: null | { attempts:number;completed:number;failed:number;averageMs:number|null;recent:number;input:number;output:number;tokenReports:number;reserved:number }; model:string;day:string;challengeReady:boolean;proxyConfigured:boolean };
 type AiTab = 'models' | 'prompt' | 'usage';
-const dateFormat = new Intl.DateTimeFormat('fa-IR', { dateStyle: 'medium', timeStyle: 'short' });
+const dateFormat = new Intl.DateTimeFormat('fa-IR', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Tehran' });
 const dayFormat = new Intl.DateTimeFormat('fa-IR', { dateStyle:'long', timeZone:'UTC' });
 const outcomes: Record<string, string> = {
   started: 'در حال اجرا', completed: 'موفق', incomplete: 'ناتمام', timeout: 'پایان مهلت',
