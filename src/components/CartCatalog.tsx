@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { Search } from 'lucide-react';
+import { ArrowDownUp, Search, SlidersHorizontal, X } from 'lucide-react';
 import { api, unwrapData, unwrapList } from '@/lib/api';
 import styles from './OrdersCatalog.module.css';
 
@@ -17,6 +17,9 @@ const number = (value: number) => value.toLocaleString('fa-IR', { useGrouping: f
 
 export function CartCatalog() {
   const [view, setView] = useState<View>('');
+  const [sortBy, setSortBy] = useState<'date-desc' | 'date-asc' | 'amount-desc' | 'amount-asc'>('date-desc');
+  const [hasItems, setHasItems] = useState<'all' | 'yes' | 'no'>('all');
+  const [controlsOpen, setControlsOpen] = useState(false);
   const [search, setSearch] = useState('');
   const [searchId, setSearchId] = useState<number>();
   const [page, setPage] = useState(1);
@@ -30,7 +33,11 @@ export function CartCatalog() {
   useEffect(() => {
     const request = new AbortController();
     setLoading(true); setLoadError('');
-    void api('api/admin/operations/carts', { signal: request.signal, query: { page, pageSize, status: view, searchId } })
+    const [sortField, sortDirection] = sortBy.split('-');
+    void api('api/admin/operations/carts', { signal: request.signal, query: {
+      page, pageSize, status: view, searchId, sortBy: sortField, sortDirection,
+      hasItems: hasItems === 'all' ? undefined : hasItems === 'yes',
+    } })
       .then(response => {
         if (request.signal.aborted) return;
         setRows(unwrapList(response));
@@ -40,7 +47,7 @@ export function CartCatalog() {
         if (!request.signal.aborted) setLoadError(cause instanceof Error ? cause.message : 'دریافت سبدها ناموفق بود.');
       }).finally(() => { if (!request.signal.aborted) setLoading(false); });
     return () => request.abort();
-  }, [page, revision, searchId, view]);
+  }, [page, revision, searchId, view, sortBy, hasItems]);
 
   function apply() {
     const term = search.trim().replace(/^#/, '').replace(/[۰-۹٠-٩]/g, digit =>
@@ -70,6 +77,26 @@ export function CartCatalog() {
       }}>پاک‌کردن</button>}
       {searchError && <span role="alert">{searchError}</span>}
     </form>
+    <div className={styles.cartControls}>
+      <button type="button" className="ghost" aria-expanded={controlsOpen} aria-controls="cart-list-controls"
+        aria-label="مرتب‌سازی سبدها" title="مرتب‌سازی" onClick={() => setControlsOpen(value => !value)}><ArrowDownUp size={16}/></button>
+      <button type="button" className="ghost" aria-expanded={controlsOpen} aria-controls="cart-list-controls"
+        aria-label="فیلتر سبدها" title="فیلتر" onClick={() => setControlsOpen(value => !value)}><SlidersHorizontal size={16}/></button>
+      {(sortBy !== 'date-desc' || hasItems !== 'all') && <button type="button" className="ghost" onClick={() => { setSortBy('date-desc'); setHasItems('all'); setPage(1); }}><X size={14}/>پاک‌کردن مرتب‌سازی و فیلتر</button>}
+    </div>
+    {controlsOpen && <div id="cart-list-controls" className={styles.cartControlPanel}>
+      <label>مرتب‌سازی
+        <select value={sortBy} onChange={event => { setSortBy(event.target.value as typeof sortBy); setPage(1); }}>
+          <option value="date-desc">آخرین تغییر؛ جدیدترین اول</option><option value="date-asc">آخرین تغییر؛ قدیمی‌ترین اول</option>
+          <option value="amount-desc">مبلغ؛ بیشترین اول</option><option value="amount-asc">مبلغ؛ کمترین اول</option>
+        </select>
+      </label>
+      <label>تعداد اقلام
+        <select value={hasItems} onChange={event => { setHasItems(event.target.value as typeof hasItems); setPage(1); }}>
+          <option value="all">همهٔ سبدها</option><option value="yes">دارای قلم</option><option value="no">بدون قلم</option>
+        </select>
+      </label>
+    </div>}
     {loading ? <div className="loading" role="status"><i /><span>در حال دریافت سبدها…</span></div>
       : loadError ? <div role="alert" className="error-state"><span>{loadError}</span><button type="button" className="ghost"
         onClick={() => setRevision(value => value + 1)}>تلاش مجدد</button></div>
