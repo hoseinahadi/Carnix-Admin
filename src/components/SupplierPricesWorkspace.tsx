@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
-import { Check, FileText, Link2, Search, Save, Trash2, Upload, X } from 'lucide-react';
+import { ArrowDownUp, Check, FileText, Link2, Search, Save, SlidersHorizontal, Trash2, Upload, X } from 'lucide-react';
 import { api, unwrapList } from '@/lib/api';
 import { useConfirm } from './ConfirmProvider';
 import styles from './SupplierPricesWorkspace.module.css';
@@ -60,6 +60,7 @@ export function SupplierPricesWorkspace() {
   const [reload, setReload] = useState(0);
   const [query, setQuery] = useState('');
   const [onlyIssues, setOnlyIssues] = useState(false);
+  const [amountAscending, setAmountAscending] = useState<boolean | null>(null);
   const [saving, setSaving] = useState(false);
   const [deletingId, setDeletingId] = useState('');
   const [saveMessage, setSaveMessage] = useState('');
@@ -67,12 +68,23 @@ export function SupplierPricesWorkspace() {
   const [matchRow, setMatchRow] = useState<SupplierRow | null>(null);
   const [matchingId, setMatchingId] = useState('');
   const searchTerm = query.trim().toLocaleLowerCase();
-  const filtered = useMemo(() => rows.filter(row =>
-    (reviewTab === 'matched' ? Boolean(row.matchedProductId) : !row.matchedProductId) &&
-    (!onlyIssues || row.status !== 'review') &&
-    [row.description, row.supplier_code, suppliers[row.supplier], row.matchedProductName, row.matchedProductCode]
-      .some(value => value?.toLocaleLowerCase().includes(searchTerm))
-  ), [rows, reviewTab, onlyIssues, searchTerm]);
+  const filtered = useMemo(() => {
+    const result = rows.filter(row =>
+      (reviewTab === 'matched' ? Boolean(row.matchedProductId) : !row.matchedProductId) &&
+      (!onlyIssues || row.status !== 'review') &&
+      [row.description, row.supplier_code, suppliers[row.supplier], row.matchedProductName, row.matchedProductCode]
+        .some(value => value?.toLocaleLowerCase().includes(searchTerm))
+    );
+    if (amountAscending !== null) result.sort((left, right) => {
+      const a = Number(left.amount);
+      const b = Number(right.amount);
+      const validA = Number.isFinite(a);
+      const validB = Number.isFinite(b);
+      if (!validA || !validB) return validA === validB ? 0 : validA ? -1 : 1;
+      return amountAscending ? a - b : b - a;
+    });
+    return result;
+  }, [rows, reviewTab, onlyIssues, searchTerm, amountAscending]);
 
   useEffect(() => {
     let active = true;
@@ -224,7 +236,15 @@ export function SupplierPricesWorkspace() {
     {view !== 'history' && <section className={styles.panel}>
       <nav className={styles.tabs} role="tablist" aria-label="وضعیت تطبیق قیمت‌ها"><button type="button" role="tab" aria-selected={reviewTab === 'review'} className={reviewTab === 'review' ? styles.activeTab : ''} onClick={() => setReviewTab('review')}>نیازمند بررسی <span>{stats.needsReview.toLocaleString('fa-IR')}</span></button><button type="button" role="tab" aria-selected={reviewTab === 'matched'} className={reviewTab === 'matched' ? styles.activeTab : ''} onClick={() => setReviewTab('matched')}>تطبیق‌شده <span>{stats.matched.toLocaleString('fa-IR')}</span></button></nav>
       {loading && !hasLocalUpload ? <p role="status">در حال دریافت ردیف‌ها…</p> : loadError && !hasLocalUpload ? <div role="alert" className={styles.loadError}><span>دریافت ردیف‌های قبلی ناموفق بود: {loadError}</span><button type="button" className={styles.save} onClick={() => setReload(value => value + 1)}>تلاش دوباره</button></div> : rows.length === 0 ? <p className={styles.empty}>فایل CSV خروجی استخراج PDF را انتخاب کنید تا ردیف‌های آن برای بازبینی نمایش داده شوند.</p> : <>
-        <div className={styles.toolbar}><label className={styles.search}><Search size={16}/><input type="search" aria-label="جست‌وجوی نام یا کد" placeholder="جست‌وجوی نام یا کد" value={query} onChange={event => setQuery(event.target.value)}/></label><label className={styles.issueToggle}><input type="checkbox" checked={onlyIssues} onChange={event => setOnlyIssues(event.target.checked)}/> فقط موارد مبهم</label></div>
+        <div className={styles.toolbar}>
+          <label className={styles.search}><Search size={16}/><input type="search" aria-label="جست‌وجوی نام یا کد" placeholder="جست‌وجوی نام یا کد" value={query} onChange={event => setQuery(event.target.value)}/></label>
+          <button type="button" className={styles.toolbarButton} onClick={() => setAmountAscending(value => value === null ? true : !value)} aria-label={amountAscending === null ? 'مرتب‌سازی بر اساس قیمت' : amountAscending ? 'مرتب‌شده از کم به زیاد؛ تغییر به زیاد به کم' : 'مرتب‌شده از زیاد به کم؛ تغییر به کم به زیاد'} aria-pressed={amountAscending !== null} title={amountAscending === null ? 'مرتب‌سازی بر اساس قیمت' : amountAscending ? 'قیمت: کم به زیاد' : 'قیمت: زیاد به کم'}>
+            <ArrowDownUp size={16}/><span>{amountAscending === null ? 'مرتب‌سازی' : amountAscending ? 'قیمت صعودی' : 'قیمت نزولی'}</span>
+          </button>
+          <button type="button" className={`${styles.toolbarButton} ${onlyIssues ? styles.toolbarButtonActive : ''}`} onClick={() => setOnlyIssues(value => !value)} aria-pressed={onlyIssues} title="فقط موارد مبهم">
+            <SlidersHorizontal size={16}/><span>{onlyIssues ? 'نمایش همه' : 'فقط موارد مبهم'}</span>
+          </button>
+        </div>
         <div className={styles.scroll}><table><thead><tr><th scope="col">عنوان فایل</th><th scope="col">کد ورودی</th><th scope="col">قیمت خرید (ریال)</th><th scope="col">تطبیق</th>{!hasLocalUpload && <th scope="col">عملیات</th>}</tr></thead><tbody>{filtered.map((row, index) => <tr key={row.id || `${row.supplier_code}-${row.page}-${index}`}>
           <td data-label="عنوان فایل"><strong>{row.description || 'شرح ثبت نشده'}</strong><small>{suppliers[row.supplier] ?? row.supplier} · صفحه {row.page || '—'}{row.status !== 'review' ? ` · ${statuses[row.status] ?? row.status}` : ''}</small></td>
           <td data-label="کد ورودی" dir="ltr">{row.supplier_code || '—'}</td>
