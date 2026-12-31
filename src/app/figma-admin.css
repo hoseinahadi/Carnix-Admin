@@ -70,12 +70,38 @@ body, button, input, select, textarea { font-family: Vazirmatn, Tahoma, Arial, s
 .admin-v3-content th { background: #f5f7fb; color: #5b6d86; font-size: 12px; font-weight: 700; }
 .admin-v3-content td { color: #27364b; font-size: 13px; }
 .admin-v3-content th, .admin-v3-content td { border-color: #e9edf3; }
+.admin-v3-content th { padding: 12px 14px; }
+.admin-v3-content td { padding: 18px 14px; }
 .admin-v3-content tbody tr:hover td { background: #f8faff; }
 .admin-v3-content .badge { border-radius: 20px; font-size: 11px; font-weight: 600; }
 .admin-v3-content .badge.info { color: #2456ce; background: #eaf1ff; }
 .admin-v3-content .badge.ok { color: #176b47; background: #e3f4eb; }
 .admin-v3-content .badge.danger { color: #a92934; background: #fdebed; }
 .admin-v3-content .badge.muted { color: #5f6e82; background: #edf0f4; }
+
+/* Product catalogue rows in the Figma file use compact square media and light icon actions. */
+.admin-v3-content .catalog-table-wrap .product-table-image,
+.admin-v3-content .catalog-table-wrap .product-table-image-placeholder {
+  width: 60px !important;
+  height: 60px !important;
+  min-width: 60px !important;
+  padding: 3px;
+  border-radius: 8px !important;
+  background: #f5f7fa !important;
+}
+.admin-v3-content .catalog-table-wrap:has(.product-table-image) td { padding-block: 14px; }
+.admin-v3-content .catalog-actions { gap: 2px; }
+.admin-v3-content .catalog-actions button {
+  width: 34px;
+  height: 34px;
+  min-height: 34px;
+  border-color: transparent;
+  border-radius: 7px;
+  color: #63758d;
+  background: transparent;
+}
+.admin-v3-content .catalog-actions button:hover { border-color: #dfe6ee; color: var(--accent); background: #f4f7fb; }
+.admin-v3-content .catalog-actions button.delete { color: #bd4b58; background: transparent; }
 
 /* Dashboard follows the dashboard frame in the design file. */
 .admin-v3-content .dash-grid { gap: 14px; }
@@ -103,4 +129,10 @@ body, button, input, select, textarea { font-family: Vazirmatn, Tahoma, Arial, s
   .admin-v3-content .page-head { align-items: stretch; }
   .admin-v3-content .page-head h1 { font-size: 21px; }
   .admin-v3-content .toolbar { padding: 8px; }
+  .admin-v3-content .catalog-table-wrap .product-table-image,
+  .admin-v3-content .catalog-table-wrap .product-table-image-placeholder {
+    width: 60px !important;
+    height: 60px !important;
+    min-width: 60px !important;
+  }
 }

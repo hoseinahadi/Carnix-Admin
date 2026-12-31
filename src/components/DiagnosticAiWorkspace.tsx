@@ -129,7 +129,14 @@ export function DiagnosticAiWorkspace() {
     try {
       const page = await api<UsagePage>(endpoint + '/usage?take=30' + (beforeId === null ? '' : '&beforeId=' + beforeId));
       setUsage(current => beforeId === null ? page.items : [...current, ...page.items]); setCursor(page.nextBeforeId);
-    } catch { setUsageError('دریافت سوابق ناموفق بود. دوباره تلاش کنید.'); }
+    } catch (error) {
+      const status = (error as { status?: number }).status;
+      setUsageError(status === 401
+        ? 'نشست منقضی شده است؛ دوباره وارد شوید.'
+        : status === 403
+          ? 'حساب شما اجازهٔ دیدن سوابق مصرف را ندارد.'
+          : `دریافت سوابق ناموفق بود${status ? ` (HTTP ${status})` : ''}. دوباره تلاش کنید.`);
+    }
     finally { setLoadingUsage(false); }
   }
 
@@ -350,7 +357,17 @@ export function DiagnosticAiWorkspace() {
       {limitsMessage && <p role="status" className={formStyles.success}>{limitsMessage}</p>}
       {!limitsSnapshot ? <p role="status">{loadingLimits ? 'در حال دریافت سهمیه‌ها…' : 'سهمیه‌ها در دسترس نیستند؛ ابتدا دوباره دریافت کنید.'}</p> : <form onSubmit={saveLimits}>
         <fieldset disabled={loadingLimits || savingLimits} className={formStyles.limitsGrid}>
-          {limitFields.map(field => <label key={field.key}>{field.label}<input type="number" step="1" min={field.min} max={field.max} value={limitsForm[field.key]} onChange={event => setLimitsForm(current => ({...current,[field.key]: Number(event.target.value)}))} /><small>{field.hint}</small></label>)}
+          {limitFields.map(field => {
+            const dependentMin: Partial<Record<keyof Limits, number>> = {
+              guestDaily: limitsForm.guestWindow,
+              memberDaily: limitsForm.memberWindow,
+              siteMinute: limitsForm.concurrent,
+              challengeAfter: limitsForm.guestWindow,
+              networkWindow: limitsForm.challengeAfter,
+              requestMicros: limitsForm.budgetMicros > 0 ? 1 : 0,
+            };
+            return <label key={field.key}>{field.label}<input type="number" step="1" min={Math.max(field.min, dependentMin[field.key] ?? field.min)} max={field.max} value={limitsForm[field.key]} onChange={event => setLimitsForm(current => ({...current,[field.key]: Number(event.target.value)}))} /><small>{field.hint}</small></label>;
+          })}
           <div className={formStyles.limitsActions}><p>تغییر نرخ، محاسبهٔ رزروهای گذشته را تغییر نمی‌دهد. رزرو جای سقف صورتحساب ارائه‌دهنده را نمی‌گیرد.</p><button className={formStyles.primary} type="submit">{savingLimits ? 'در حال ذخیره…' : 'ذخیره سهمیه‌ها'}</button></div>
         </fieldset>
       </form>}
