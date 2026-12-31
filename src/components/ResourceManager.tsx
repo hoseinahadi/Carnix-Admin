@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { createPortal } from "react-dom";
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import {
@@ -2457,6 +2458,8 @@ export function ResourceManager({ config, onAssignBrand, scopeProductId }: {
   onAssignBrand?: (brand: { brandId: number; name: string }) => void;
   scopeProductId?: number;
 }) {
+  const searchParams = useSearchParams();
+  const requestedVehicleMakeId = searchParams.get("vehicleMakeId") ?? "";
   const { show } = useToast();
   const { confirm } = useConfirm();
   const [rows, setRows] = useState<AnyRecord[]>([]);
@@ -2493,7 +2496,7 @@ export function ResourceManager({ config, onAssignBrand, scopeProductId }: {
   const isReferenceList = isCategory || isFlatReference;
   const isCatalogList = isProduct || isReferenceList || isVehicleCatalog;
   const [referenceFilter, setReferenceFilter] = useState("");
-  const [vehicleMakeFilter, setVehicleMakeFilter] = useState("");
+  const [vehicleMakeFilter, setVehicleMakeFilter] = useState(requestedVehicleMakeId);
   // The Figma default table keeps the primary scan columns visible; vehicle
   // compatibility remains available from the column picker when needed.
   const [catalogColumns, setCatalogColumns] = useState<ProductColumn[]>(() =>
@@ -4530,6 +4533,16 @@ export function ResourceManager({ config, onAssignBrand, scopeProductId }: {
                                 </button>
                               )}
                             </div>
+                          ) : column.render === "vehicle-maker" ? (
+                            <div className="vehicle-make-identity">
+                              <AdminImage
+                                className="thumb"
+                                src={resolveImageUrl(norm(row, "logoUrl"))}
+                                alt={String(norm(row, "name") ?? "تصویر خودروساز")}
+                                fallbackLabel="تصویر ثبت نشده"
+                              />
+                              <span><b>{String(norm(row, "name") ?? "—")}</b><small>شناسه {Number(norm(row, "vehicleMakeId") ?? 0).toLocaleString("fa-IR")}</small></span>
+                            </div>
                           ) : column.render === "vehicle-model" ? (
                             <div className="vehicle-model-identity">
                               <AdminImage
@@ -4566,6 +4579,13 @@ export function ResourceManager({ config, onAssignBrand, scopeProductId }: {
                             ) : (
                               "—"
                             )
+                          ) : isVehicleMake && column.render === "count" ? (
+                            <Link
+                              className="vehicle-model-count-link"
+                              href={`/admin/vehiclesModels?vehicleMakeId=${encodeURIComponent(String(rowId))}`}
+                              onClick={(event) => event.stopPropagation()}
+                              aria-label={`مشاهده ${Number(norm(row, column.key) ?? 0).toLocaleString("fa-IR")} مدل ${String(norm(row, "name") ?? "خودرو")}`}
+                            >{format(norm(row, column.key), column.render)}</Link>
                           ) : (
                             format(
                               norm(row, column.key),
