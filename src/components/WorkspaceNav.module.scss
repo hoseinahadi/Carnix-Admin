@@ -29,7 +29,7 @@
 }
 .workspace[open] .summary::before { transform: rotate(-45deg); }
 .summary:hover { background: #faf8fc; }
-.summary:focus-visible { outline: 2px solid #7356bd; outline-offset: -3px; }
+.summary:focus-visible { outline: 2px solid #2456ce; outline-offset: -3px; }
 
 .links {
   display: flex;
@@ -70,7 +70,7 @@
   gap: 7px;
   min-height: 40px;
   padding: 7px 11px;
-  border: 1px solid #eee8f3;
+  border: 1px solid #dce4ef;
   border-radius: 10px;
   color: #776a86;
   background: #fff;

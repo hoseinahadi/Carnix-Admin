@@ -312,7 +312,7 @@
 .admin-v3-content .catalog-editor .product-editor-section > header {
   align-items: flex-start !important;
   padding: 0 0 15px !important;
-  border-bottom: 1px solid #eee8f3 !important;
+  border-bottom: 1px solid #dce4ef !important;
   background: transparent !important;
 }
 
@@ -360,7 +360,7 @@
 .admin-v3-content .catalog-editor .catalog-dropdown-trigger,
 .admin-v3-content .catalog-editor .product-vehicle-picker input[type="search"] {
   min-height: 50px;
-  border: 1px solid #ded5e6;
+  border: 1px solid #dce4ef;
   border-radius: 11px;
   background: #fff;
   font-size: 14px;
@@ -368,7 +368,7 @@
 
 .admin-v3-content .catalog-editor .form-grid textarea {
   min-height: 150px;
-  border: 1px solid #ded5e6;
+  border: 1px solid #dce4ef;
   border-radius: 11px;
   background: #fff;
   font-size: 14px;
@@ -458,7 +458,7 @@
   align-items: center;
   gap: 8px;
   padding: 5px;
-  border: 1px solid #e7deef;
+  border: 1px solid #dce4ef;
   border-radius: 13px;
   background: #f9f6fc;
 }

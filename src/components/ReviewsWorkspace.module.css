@@ -5,12 +5,12 @@
 .eyebrow{color:#8066ae;font-size:11px;font-weight:750}
 .summary{display:flex;align-items:center;gap:7px;white-space:nowrap;color:#766d85;font-size:11px}
 .summary b{display:grid;place-items:center;min-width:34px;height:34px;padding:0 8px;border-radius:11px;background:#eee8f8;color:#6b4f9f;font-size:15px}
-.tabs{display:flex;gap:8px;padding:7px;border:1px solid #e7dfef;border-radius:14px;background:#fff}
+.tabs{display:flex;gap:8px;padding:7px;border:1px solid #dce4ef;border-radius:14px;background:#fff}
 .tabs button{display:flex;align-items:center;justify-content:center;gap:8px;min-height:42px;padding:0 15px;border:1px solid transparent;border-radius:10px;background:transparent;color:#726a7e;font:inherit;font-size:12px;font-weight:700;cursor:pointer;transition:background .16s,color .16s,border-color .16s}
 .tabs button:hover{background:#f8f5fb;color:#654b99}
 .tabs .activeTab{border-color:#e4d9f5;background:#f2ecfc;color:#64489c}
 .tabs button b{display:grid;place-items:center;min-width:23px;height:22px;padding:0 5px;border-radius:7px;background:#fff;color:#81749b;font-size:10px}
-.toolbar{display:flex;align-items:center;gap:12px;padding:12px;border:1px solid #e7dfef;border-radius:14px;background:#fff}
+.toolbar{display:flex;align-items:center;gap:12px;padding:12px;border:1px solid #dce4ef;border-radius:14px;background:#fff}
 .search{display:flex;align-items:center;gap:9px;flex:1;min-width:180px;height:42px;padding:0 12px;border:1px solid #e3dceb;border-radius:10px;color:#897c9b;background:#fff}
 .search:focus-within{border-color:#aa92d7;box-shadow:0 0 0 3px #f2ecfa}
 .search input{flex:1;min-width:0;border:0;outline:0;background:transparent;color:#241d37;font:inherit;font-size:12px}
@@ -21,7 +21,7 @@
 .refresh{display:flex;align-items:center;gap:7px;min-height:42px;padding:0 13px;border:1px solid #dcd1ed;border-radius:10px;background:#fff;color:#624a93;font:inherit;font-size:11px;font-weight:750;cursor:pointer}
 .refresh span{font-size:17px;line-height:1}
 .refresh:disabled{opacity:.55;cursor:wait}
-.tableCard{overflow:hidden;border:1px solid #e8e1ef;border-radius:15px;background:#fff;box-shadow:0 6px 20px #37234b08}
+.tableCard{overflow:hidden;border:1px solid #dce4ef;border-radius:15px;background:#fff;box-shadow:0 6px 20px #37234b08}
 .tableScroll{overflow-x:auto}
 .tableScroll table{width:100%;border-collapse:collapse;table-layout:fixed}
 .tableScroll th{height:46px;padding:0 14px;background:#f7f5fa;color:#7a7187;text-align:right;font-size:11px;font-weight:750;white-space:nowrap}
