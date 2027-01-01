@@ -56,7 +56,7 @@
 .collapsed .sidebarSearch { justify-content: center; padding: 0; border-color: transparent; background: transparent; }
 .collapsed .sidebarSearch input, .collapsed .sidebarSearch button { display: none; }
 
-.nav { min-height: 0; flex: 1; overflow-y: auto; margin: 10px 6px 0 12px; padding-block-end: 20px; scrollbar-width: thin; scrollbar-color: #969da7 transparent; }
+.nav { min-height: 0; flex: 1; overflow-y: auto; margin: 10px 6px 0 2px; padding-block-end: 20px; scrollbar-width: thin; scrollbar-color: #969da7 transparent; }
 .nav::-webkit-scrollbar { width: 7px; }
 .nav::-webkit-scrollbar-track { background: transparent; }
 .nav::-webkit-scrollbar-thumb { border-radius: 6px; background: #969da7; }
