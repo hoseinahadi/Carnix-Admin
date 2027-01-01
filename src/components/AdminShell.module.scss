@@ -60,6 +60,7 @@
 .nav::-webkit-scrollbar { width: 7px; }
 .nav::-webkit-scrollbar-track { background: transparent; }
 .nav::-webkit-scrollbar-thumb { border-radius: 6px; background: #969da7; }
+.navGroup { position: relative; top: -2px; }
 .navGroup + .navGroup { margin-block-start: 5px; }
 .groupTitle {
   display: flex;
