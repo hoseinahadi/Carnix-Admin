@@ -1,7 +1,7 @@
 .dashboard, .loading { display: grid; gap: 14px; }
 .summaryBar { display: flex; align-items: center; justify-content: space-between; gap: 8px; color: var(--muted); font-size: 13px; }
 .summaryBar > span, .refresh { display: inline-flex; align-items: center; gap: 6px; }
-.refresh { min-height: 32px; border: 0; background: transparent; color: var(--muted); }
+.refresh { min-height: 24px; border: 0; background: transparent; color: var(--muted); }
 .refresh:hover:enabled { color: var(--accent); }
 .metrics { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
 .metric, .panel { min-width: 0; border: 1px solid var(--line); border-radius: 14px; background: white; box-shadow: 0 1px 2px #17233a05; }
