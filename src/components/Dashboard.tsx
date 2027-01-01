@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Activity, ArrowLeft, Boxes, CalendarDays, CircleDollarSign, MessageSquareText, Package, RefreshCw, Send, ShoppingCart, Truck, Users, X } from 'lucide-react';
+import { Activity, ArrowLeft, Boxes, CalendarDays, CircleDollarSign, Eye, MessageSquareText, Package, RefreshCw, Send, ShoppingCart, Truck, Users, X } from 'lucide-react';
 import { api, unwrapData } from '@/lib/api';
 import { tehranDateKey } from '@/lib/tehran-date';
 import { AdminImage } from './AdminImage';
@@ -36,6 +36,7 @@ const get = (source: any, key: string) => {
   return match ? source[match] : undefined;
 };
 const money = (value: unknown) => value == null || !Number.isFinite(Number(value)) ? '—' : Number(value).toLocaleString('fa-IR');
+const localizeDigits = (value: unknown) => String(value ?? '—').replace(/[0-9]/g, digit => '۰۱۲۳۴۵۶۷۸۹'[Number(digit)]);
 const customerLabel = (record: unknown) => {
   const firstName = String(get(record, 'customerFirstName') ?? '').trim();
   const lastName = String(get(record, 'customerLastName') ?? '').trim();
@@ -46,6 +47,11 @@ const date = (value: unknown) => {
   if (!value) return '—';
   const parsed = new Date(String(value));
   return Number.isNaN(parsed.getTime()) ? '—' : parsed.toLocaleString('fa-IR', { dateStyle: 'short', timeStyle: 'short', timeZone: 'Asia/Tehran' });
+};
+const time = (value: unknown) => {
+  if (!value) return '—';
+  const parsed = new Date(String(value));
+  return Number.isNaN(parsed.getTime()) ? '—' : parsed.toLocaleTimeString('fa-IR', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Tehran' });
 };
 
 const dashboardDate = new Intl.DateTimeFormat('fa-IR', { dateStyle: 'full', timeZone: 'Asia/Tehran' });
@@ -216,12 +222,16 @@ export function Dashboard() {
   const yesterdayRevenue = metric(stats, 'yesterdayRevenue');
   const growth = todayRevenue !== null && yesterdayRevenue !== null && yesterdayRevenue > 0
     ? ((todayRevenue - yesterdayRevenue) / yesterdayRevenue) * 100 : null;
+  const todayOrderCount = metric(stats, 'ordersToday') ?? metric(stats, 'todayOrders');
+  const newUsersToday = metric(stats, 'newUsersToday');
+  const roundedAverageOrder = todayRevenue !== null && todayOrderCount !== null && todayRevenue > 0 && todayOrderCount > 0
+    ? Math.round(todayRevenue / todayOrderCount / 1_000_000) * 1_000_000 : null;
   const cards = [
     { label: 'فروش امروز', value: todayRevenue, currency: true, icon: CircleDollarSign, tone: 'blue',
       detail: growth === null ? 'پرداخت‌های موفق امروز' : growth.toLocaleString('fa-IR', { maximumFractionDigits: 1, signDisplay: 'exceptZero' }) + '٪ نسبت به دیروز' },
-    { label: 'فروش ماه جاری', value: metric(stats, 'monthlyRevenue'), currency: true, icon: Activity, tone: 'green', detail: `از ۱ تا ${persianDay.format(new Date())} ${persianMonth.format(new Date())}` },
-    { label: 'سفارش امروز', value: metric(stats, 'ordersToday') ?? metric(stats, 'todayOrders'), currency: false, icon: ShoppingCart, tone: 'violet' },
-    { label: 'کل کاربران', value: metric(stats, 'totalUsers'), currency: false, icon: Users, tone: 'amber' },
+    { label: 'فروش ماه جاری', value: metric(stats, 'monthlyRevenue'), currency: true, icon: CalendarDays, tone: 'green', detail: `از ۱ تا ${persianDay.format(new Date())} ${persianMonth.format(new Date())}` },
+    { label: 'سفارش امروز', value: todayOrderCount, currency: false, icon: ShoppingCart, tone: 'violet', detail: roundedAverageOrder === null ? undefined : `میانگین ${money(roundedAverageOrder)} ریال` },
+    { label: 'کل کاربران', value: metric(stats, 'totalUsers'), currency: false, icon: Users, tone: 'amber', detail: newUsersToday === null ? undefined : `${money(newUsersToday)} ثبت‌نام جدید امروز` },
   ];
   const outOfStock = metric(stats, 'outOfStockCount');
   const limitedStock = metric(stats, 'limitedStockCount');
@@ -253,7 +263,7 @@ export function Dashboard() {
           <article className={styles.metric} data-tone={tone} key={label}>
             <header><span>{label}</span><i><Icon size={18} aria-hidden="true" /></i></header>
             <div className={styles.value}>{money(value)}{currency && value !== null && <small> ریال</small>}</div>
-            {detail && <small>{detail}</small>}
+            {detail && <small data-trend={label === 'فروش امروز' && growth !== null ? (growth >= 0 ? 'positive' : 'negative') : undefined}>{detail}</small>}
           </article>
         )}</div>
         <div className={styles.center}>
@@ -273,7 +283,7 @@ export function Dashboard() {
           <header className={styles.panelHead}><h2 id="dashboard-orders">سفارش‌های اخیر</h2><Link href="/admin/orders">همه سفارش‌ها <ArrowLeft size={15} aria-hidden="true" /></Link></header>
           {operations.orders.length ? <div className={styles.orderScroll}>
             <table className={styles.orderTable}>
-              <thead><tr>{['شماره', 'مشتری', 'اقلام', 'مبلغ (ریال)', 'وضعیت', 'زمان'].map(label => <th key={label} scope="col">{label}</th>)}</tr></thead>
+              <thead><tr>{['شماره', 'مشتری', 'اقلام', 'مبلغ (ریال)', 'وضعیت', 'زمان', ''].map((label, index) => <th key={label || index} scope="col" aria-label={label || 'عملیات'}>{label}</th>)}</tr></thead>
               <tbody>{operations.orders.map(order => {
                 const orderId = Number(get(order, 'orderId'));
                 const rawItems = get(order, 'items');
@@ -282,7 +292,7 @@ export function Dashboard() {
                 const status = String(get(order, 'status') ?? '');
                 const statusTitle = get(order, 'statusTitle') || statusNames[status.toLowerCase()] || status || '—';
                 return <tr key={orderId}>
-                  <td data-label="شماره"><Link href={'/admin/orders?orderId=' + orderId}>#{get(order, 'orderNumber') || orderId}</Link></td>
+                  <td data-label="شماره"><Link href={'/admin/orders?orderId=' + orderId}>#{localizeDigits(get(order, 'orderNumber') || orderId)}</Link></td>
                   <td data-label="مشتری">{customerLabel(order)}</td>
                   <td data-label="اقلام"><ul className={styles.items}>{items.slice(0, 3).map(item => {
                     const imageUrl = String(get(item, 'imageUrl') || get(item, 'productImageUrl') || get(item, 'thumbnailUrl') || '');
@@ -291,7 +301,7 @@ export function Dashboard() {
                   })}</ul>{items.length > 3 && <small>{money(items.length - 3)} قلم دیگر</small>}</td>
                   <td data-label="مبلغ (ریال)">{money(get(order, 'grandTotal'))}</td>
                   <td data-label="وضعیت"><span className={styles.status} data-status={status.toLowerCase()}>{statusTitle}</span></td>
-                  <td data-label="زمان">{date(get(order, 'createdAt'))}
+                  <td data-label="زمان" className={styles.orderTime}><time dateTime={String(get(order, 'createdAt') ?? '')}>{time(get(order, 'createdAt'))}</time>
                     {shipment && operations.carriers.some(carrier => get(carrier, 'isAvailable')) && <details className={styles.carrier}>
                       <summary>دعوت پیک</summary>
                       <select aria-label={'پیک سفارش ' + orderId} disabled={invitingOrderId !== null} value={carrierSelections[orderId] ?? ''} onChange={event => setCarrierSelections(current => ({ ...current, [orderId]: event.target.value }))}>
@@ -301,6 +311,7 @@ export function Dashboard() {
                       <button type="button" disabled={!carrierSelections[orderId] || invitingOrderId !== null} onClick={() => void inviteCarrier(orderId)}><Truck size={15} aria-hidden="true" />ارسال دعوت</button>
                     </details>}
                   </td>
+                  <td data-label="عملیات"><Link className={styles.orderDetails} href={'/admin/orders?orderId=' + orderId} aria-label={'مشاهده سفارش ' + (get(order, 'orderNumber') || orderId)}><Eye size={16} aria-hidden="true" /></Link></td>
                 </tr>;
               })}</tbody>
             </table>
@@ -354,7 +365,7 @@ function Trend({ data }: { data: Json }) {
       <div className={styles.trendSummary} aria-live="polite"><b>{money(values.reduce((sum, value) => sum + value, 0))}</b> ریال <small>مجموع مبلغ سفارش‌ها</small></div>
       <svg className={styles.chart} viewBox={'0 0 ' + width + ' ' + height} preserveAspectRatio="none" role="img" aria-label={'نمودار مبلغ سفارش‌ها در ' + money(period) + ' روز'}>
         {[0.25, 0.5, 0.75, 1].map(fraction => <line key={fraction} x1={0} x2={width} y1={height * fraction - 1} y2={height * fraction - 1} />)}
-        {coords.length > 1 ? <><path className={styles.chartFill} d={[line, 'L', coords[coords.length - 1][0], height, 'L', coords[0][0], height, 'Z'].join(' ')} /><path className={styles.chartLine} d={line} /></> : <circle cx={coords[0][0]} cy={coords[0][1]} r="4" />}
+        {coords.length > 1 ? <><path className={styles.chartFill} d={[line, 'L', coords[coords.length - 1][0], height, 'L', coords[0][0], height, 'Z'].join(' ')} /><path className={styles.chartLine} d={line} /><circle className={styles.chartEnd} cx={coords[coords.length - 1][0]} cy={coords[coords.length - 1][1]} r="5" /></> : <circle cx={coords[0][0]} cy={coords[0][1]} r="4" />}
       </svg>
       <div className={styles.chartLabels} dir="ltr">{ticks.map(point => <span key={point.day.toISOString()} dir="rtl">{chartDate.format(point.day)}</span>)}</div>
     </> : <p className={styles.empty}>{data === null ? 'دریافت روند فروش انجام نشد.' : 'هنوز داده‌ای برای نمایش روند وجود ندارد.'}</p>}
