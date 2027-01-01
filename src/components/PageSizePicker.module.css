@@ -1,5 +1,5 @@
 .root { display: inline-flex; align-items: center; gap: 8px; color: var(--muted, #607084); font-size: 11px; white-space: nowrap; }
-.trigger { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-width: 58px; min-height: 38px; padding: 0 9px; border: 1px solid var(--line, #dce4ef); border-radius: 8px; background: var(--card, #fff); color: var(--ink, #172944); font-size: 12px; font-weight: 600; }
+.trigger { display: inline-flex; align-items: center; justify-content: center; gap: 5px; min-width: 52px; min-height: 34px; padding: 0 7px; border: 1px solid var(--line, #dce4ef); border-radius: 8px; background: var(--card, #fff); color: var(--ink, #172944); font-size: 11px; font-weight: 600; }
 .trigger:hover, .trigger[aria-expanded='true'] { border-color: #a9bce2; background: #f7f9fd; }
 .trigger svg { color: #71809a; }
 .trigger:focus-visible, .close:focus-visible, .options button:focus-visible, .dialog footer button:focus-visible { outline: 2px solid #2456ce; outline-offset: 2px; }

@@ -288,7 +288,10 @@ export function UsersWorkspace() {
   };
 
   return <main className={styles.page}>
-    <h1 className={styles.visuallyHidden}>حساب‌های کاربری</h1>
+    <header className={styles.heading}>
+      <div><span className={styles.eyebrow}>کاربران و دسترسی</span><h1>حساب‌های کاربری</h1><p>حساب‌های مدیران و کاربران پنل را جست‌وجو و مدیریت کنید.</p></div>
+      <button className={styles.addButton} type="button" onClick={startCreate}><Plus size={16}/>کاربر جدید</button>
+    </header>
     {error && <div className={styles.error} role="alert"><span>{error}</span><button type="button" onClick={() => void load()}><RefreshCw size={15} /> تلاش دوباره</button></div>}
     <section className={styles.panel} aria-label="فهرست حساب‌های کاربری">
       <div className={styles.tabs} role="tablist" aria-label="فیلتر حساب‌ها">
@@ -297,12 +300,8 @@ export function UsersWorkspace() {
         </button>)}
       </div>
       <div className={styles.toolbar}>
-        <label className={styles.search}><Search size={17} aria-hidden="true" /><input ref={userSearchRef} value={query} onChange={event => setQuery(event.target.value)} placeholder="نام، نام کاربری یا موبایل را جست‌وجو کنید" aria-label="جست‌وجوی حساب کاربری" />{query ? <button type="button" aria-label="پاک‌کردن جست‌وجو" onClick={() => setQuery('')}><X size={15} /></button> : <button type="button" className={styles.searchRefresh} onClick={() => void load()} disabled={loading} aria-label="به‌روزرسانی فهرست کاربران" title="به‌روزرسانی"><RefreshCw size={15} className={loading ? styles.spinning : undefined}/></button>}</label>
-        <div className={styles.listActions}>
-          <button type="button" className={`${styles.toolButton} ${roleFilter ? styles.toolActive : ''}`} onClick={() => setCatalogDialog('filter')} aria-label="فیلتر کاربران" title="فیلترها"><SlidersHorizontal size={17}/></button>
-          <button type="button" className={styles.toolButton} onClick={() => setCatalogDialog('sort')} aria-label="مرتب‌سازی کاربران" title="مرتب‌سازی"><ArrowDownUp size={17}/></button>
-        </div>
-        <button className={styles.addButton} type="button" onClick={startCreate}><Plus size={16}/>کاربر جدید</button>
+        <label className={styles.search}><Search size={17} aria-hidden="true" /><input ref={userSearchRef} value={query} onChange={event => setQuery(event.target.value)} placeholder="نام، نام کاربری یا موبایل را جست‌وجو کنید" aria-label="جست‌وجوی حساب کاربری" />{query && <button type="button" aria-label="پاک‌کردن جست‌وجو" onClick={() => setQuery('')}><X size={15} /></button>}</label>
+        <button type="button" className={styles.refresh} onClick={() => void load()} disabled={loading} aria-label="به‌روزرسانی فهرست کاربران"><RefreshCw size={15} className={loading ? styles.spinning : undefined}/>به‌روزرسانی</button>
       </div>
       {loading ? <div className={styles.loading} role="status"><LoaderCircle size={19} className={styles.spinning} /> در حال دریافت حساب‌ها…</div>
         : visible.length ? <>
@@ -310,16 +309,16 @@ export function UsersWorkspace() {
             <table className={styles.table}>
               <thead><tr><th>کاربر</th><th>شناسه</th><th>موبایل</th><th>نقش</th><th>وضعیت</th><th>عملیات</th></tr></thead>
               <tbody>{visible.map(user => <tr key={user.userId}>
-                <td data-label="کاربر"><div className={styles.identity}><span><strong>{fullName(user)}</strong></span></div></td>
+                <td data-label="کاربر"><div className={styles.identity}><span className={styles.avatar}><UserRound size={17}/></span><span><strong>{fullName(user)}</strong><small>{user.userName || '—'}</small></span></div></td>
                 <td data-label="شناسه">{user.userId.toLocaleString('fa-IR')}</td>
                 <td data-label="موبایل" dir="ltr">{user.phoneNumber || '—'}</td>
-                <td data-label="نقش"><span className={styles.role}>{roleLabel(user)}</span></td>
+                <td data-label="نقش"><span className={styles.role}><ShieldCheck size={14}/>{roleLabel(user)}</span></td>
                 <td data-label="وضعیت"><button type="button" className={`${styles.status} ${user.isActive ? styles.active : styles.inactive}`} onClick={() => void toggleActive(user)} aria-label={`${statusText(user)}؛ تغییر وضعیت ${fullName(user)}`}><span />{statusText(user)}</button></td>
-                <td data-label="عملیات"><div className={styles.actions}><button type="button" onClick={() => setDetailUser(user)} aria-label={`جزئیات ${fullName(user)}`} title="جزئیات"><Eye size={15}/></button><button type="button" onClick={() => startEdit(user)} aria-label={`ویرایش ${fullName(user)}`} title="ویرایش"><Pencil size={15}/></button><button type="button" className={styles.passwordAction} onClick={() => startPasswordChange(user)} aria-label={`تغییر رمز ${fullName(user)}`} title={`تغییر رمز ${fullName(user)}`}><KeyRound size={15}/><span>تغییر رمز</span></button><button type="button" className={styles.delete} onClick={() => void remove(user)} aria-label={`حذف ${fullName(user)}`} title="حذف"><Trash2 size={15}/></button></div></td>
+                <td data-label="عملیات"><div className={styles.actions}><button type="button" className={styles.delete} onClick={() => void remove(user)} aria-label={`حذف ${fullName(user)}`} title="حذف"><Trash2 size={14}/>حذف</button><button type="button" onClick={() => startEdit(user)} aria-label={`ویرایش ${fullName(user)}`} title="ویرایش"><Pencil size={14}/>ویرایش</button></div></td>
               </tr>)}</tbody>
             </table>
           </div>
-          {pageCount > 1 && <footer className={styles.pagination}><span>{((page - 1) * pageSize + 1).toLocaleString('fa-IR')} تا {Math.min(page * pageSize, filtered.length).toLocaleString('fa-IR')} از {filtered.length.toLocaleString('fa-IR')} ردیف</span><PageSizePicker value={pageSize} values={[10, 25, 50]} onChange={size => { setPage(1); setPageSize(size); }}/><div><button type="button" disabled={page <= 1} onClick={() => setPage(value => value - 1)} aria-label="صفحهٔ قبل"><ChevronLeft size={16} /></button><span>{page.toLocaleString('fa-IR')} / {pageCount.toLocaleString('fa-IR')}</span><button type="button" disabled={page >= pageCount} onClick={() => setPage(value => value + 1)} aria-label="صفحهٔ بعد"><ChevronLeft size={16} /></button></div></footer>}
+          <footer className={styles.pagination}><span>{filtered.length ? `${((page - 1) * pageSize + 1).toLocaleString('fa-IR')} تا ${Math.min(page * pageSize, filtered.length).toLocaleString('fa-IR')} از ${filtered.length.toLocaleString('fa-IR')} ردیف` : '۰ ردیف'}</span><PageSizePicker value={pageSize} values={[10, 25, 50]} onChange={size => { setPage(1); setPageSize(size); }}/><div><button type="button" disabled={page <= 1} onClick={() => setPage(value => value - 1)} aria-label="صفحهٔ قبل"><ChevronLeft size={16} /></button><span>{page.toLocaleString('fa-IR')} / {pageCount.toLocaleString('fa-IR')}</span><button type="button" disabled={page >= pageCount} onClick={() => setPage(value => value + 1)} aria-label="صفحهٔ بعد"><ChevronLeft size={16} /></button></div></footer>
         </> : <div className={styles.empty}><UsersRound size={25} /><strong>{query ? 'حسابی با این مشخصات پیدا نشد.' : 'در این فهرست حسابی وجود ندارد.'}</strong><span>فیلتر یا عبارت جست‌وجو را تغییر دهید.</span></div>}
     </section>
 
@@ -336,7 +335,7 @@ export function UsersWorkspace() {
           {!editing.userId && <><label>رمز عبور *<input type="password" autoComplete="new-password" minLength={8} maxLength={1024} value={draft.password} onChange={event => setDraft(value => ({ ...value, password: event.target.value }))} /><small className={styles.help}>حداقل ۸ نویسه؛ فقط حروف انگلیسی و عدد.</small></label><label>تکرار رمز عبور *<input type="password" autoComplete="new-password" minLength={8} maxLength={1024} value={draft.confirmPassword} onChange={event => setDraft(value => ({ ...value, confirmPassword: event.target.value }))} /></label></>}
           {editing.userId > 0 && <label className={styles.activeField}><input type="checkbox" checked={draft.isActive} onChange={event => setDraft(value => ({ ...value, isActive: event.target.checked }))} /> حساب فعال باشد</label>}
         </div>
-        <footer><button type="button" className={styles.cancel} disabled={saving} onClick={() => setEditing(null)}>انصراف</button><button type="button" className={styles.submit} disabled={saving || !draft.roleName} onClick={() => void save()}>{saving ? <LoaderCircle size={16} className={styles.spinning} /> : <Check size={16} />}{saving ? 'در حال ذخیره…' : editing.userId ? 'ذخیره تغییرات' : 'ثبت کاربر'}</button></footer>
+        <footer>{editing.userId > 0 && <button type="button" className={styles.cancel} disabled={saving} onClick={() => { const user = editing; setEditing(null); startPasswordChange(user); }}><KeyRound size={15}/>تغییر رمز</button>}<button type="button" className={styles.cancel} disabled={saving} onClick={() => setEditing(null)}>انصراف</button><button type="button" className={styles.submit} disabled={saving || !draft.roleName} onClick={() => void save()}>{saving ? <LoaderCircle size={16} className={styles.spinning} /> : <Check size={16} />}{saving ? 'در حال ذخیره…' : editing.userId ? 'ذخیره تغییرات' : 'ثبت کاربر'}</button></footer>
       </section>
     </div>}
     {passwordUser && <div className={styles.overlay} role="presentation" onMouseDown={event => { if (event.target === event.currentTarget && !passwordSaving) closePasswordDialog(); }}>

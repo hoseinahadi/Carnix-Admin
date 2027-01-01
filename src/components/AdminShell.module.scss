@@ -1,5 +1,5 @@
 .shell {
-  --nav-width: 224px;
+  --nav-width: 260px;
   --nav-mini-width: 72px;
   min-height: 100vh;
   display: flex;
@@ -56,20 +56,23 @@
 .collapsed .sidebarSearch { justify-content: center; padding: 0; border-color: transparent; background: transparent; }
 .collapsed .sidebarSearch input, .collapsed .sidebarSearch button { display: none; }
 
-.nav { min-height: 0; flex: 1; overflow-y: auto; margin-block-start: 10px; padding-block-end: 8px; scrollbar-width: thin; }
-.navGroup + .navGroup { margin-block-start: 3px; }
+.nav { min-height: 0; flex: 1; overflow-y: auto; margin-block-start: 10px; padding-block-end: 8px; scrollbar-width: thin; scrollbar-color: #969da7 transparent; }
+.nav::-webkit-scrollbar { width: 7px; }
+.nav::-webkit-scrollbar-track { background: transparent; }
+.nav::-webkit-scrollbar-thumb { border-radius: 6px; background: #969da7; }
+.navGroup + .navGroup { margin-block-start: 5px; }
 .groupTitle {
   display: flex;
   align-items: center;
   gap: 10px;
   width: 100%;
-  min-height: 42px;
+  min-height: 44px;
   padding: 7px 9px;
   border: 0;
   border-radius: 8px;
   background: transparent;
   color: var(--ink);
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 700;
   text-align: start;
 }
@@ -81,13 +84,14 @@
 .navLink {
   display: flex;
   align-items: center;
-  min-height: 37px;
+  min-height: 39px;
   margin-block: 2px;
   padding: 6px 9px;
   border-radius: 7px;
   color: var(--muted);
-  font-size: 13px;
+  font-size: 14px;
 }
+.navLink[href$="/admin/api-center"] { max-width: 174px; white-space: normal; line-height: 1.35; }
 .groupTitle.active, .navLink.active { background: var(--selected); color: var(--accent); font-weight: 700; }
 .sidebarTools { display: grid; gap: 5px; }
 .sidebarTools .sidebarSearch { margin: 0; }
