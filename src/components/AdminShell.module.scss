@@ -144,7 +144,7 @@
 :global(.admin-v3-content .primary:hover) { background: #1c48b4; }
 :global(.admin-v3-content .ghost) { border-color: #d8e3f0; color: #36547d; }
 :global(.admin-v3-content .ghost:hover) { border-color: #8db4ee; background: #f4f8ff; }
-:global(.admin-v3-content .modal-layer), :global(.admin-v3-content .drawer-layer) { z-index: 100; }
+:global(.admin-v3-content .modal-layer) { z-index: 100; }
 
 @media (max-width: 900px) {
   .shell { overflow-x: clip; }
@@ -308,7 +308,6 @@
   :global(.admin-v3-content .quick-actions) { grid-template-columns: 1fr; }
   :global(.admin-v3-content .quick-action) { min-height: 58px; }
   :global(.admin-v3-content .modal) { width: calc(100vw - 24px); max-height: calc(100vh - 24px); margin: 12px; }
-  :global(.admin-v3-content .drawer) { width: min(100%, 360px); }
   :global(.admin-v3-content .category-selects) { grid-template-columns: 1fr; }
   :global(.admin-v3-content .feature-editor-grid) { grid-template-columns: 1fr; }
   :global(.admin-v3-content .feature-search-card) { flex-direction: column; align-items: stretch; }

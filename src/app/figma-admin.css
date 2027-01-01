@@ -113,7 +113,6 @@ body, button, input, select, textarea { font-family: Vazirmatn, Tahoma, Arial, s
 
 /* Dialogs and editors */
 .admin-v3-content .modal,
-.admin-v3-content .drawer,
 .admin-v3-content .resource-modal { border: 1px solid #dfe5ed; border-radius: 14px; box-shadow: 0 24px 70px #14223b26; }
 .admin-v3-content .resource-modal-header,
 .admin-v3-content .modal footer { border-color: var(--line); }

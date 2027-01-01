@@ -33,6 +33,7 @@ import { api, fillPath, unwrapData, unwrapList } from "@/lib/api";
 import { AdminImage } from "./AdminImage";
 import { useToast } from "./Toast";
 import { useConfirm } from "./ConfirmProvider";
+import { AdminDetailDialog } from "./AdminDetailDialog";
 import { useAdminUnsavedChanges } from "./AdminUnsavedChanges";
 import { ProductFeaturesEditor } from "./ProductFeaturesEditor";
 import { ProductReferenceField } from "./ProductReferenceField";
@@ -2553,7 +2554,6 @@ export function ResourceManager({ config, onAssignBrand, scopeProductId }: {
   const [vehicleModelsLoading, setVehicleModelsLoading] = useState(false);
   const [modal, setModal] = useState(false);
   const modalRef = useRef<HTMLDivElement>(null);
-  const drawerRef = useRef<HTMLElement>(null);
   const [activeProductTab, setActiveProductTab] =
     useState<ProductEditorTab>("details");
   const [editing, setEditing] = useState<AnyRecord | null>(null);
@@ -2764,8 +2764,8 @@ export function ResourceManager({ config, onAssignBrand, scopeProductId }: {
     setImagesError("");
   }, [config.key]);
   useEffect(() => {
-    if (!modal && !selected) return;
-    const activeDialog = modal ? modalRef.current : drawerRef.current;
+    if (!modal) return;
+    const activeDialog = modalRef.current;
     const previousFocus = document.activeElement instanceof HTMLElement
       ? document.activeElement
       : null;
@@ -2795,21 +2795,14 @@ export function ResourceManager({ config, onAssignBrand, scopeProductId }: {
         first.focus();
       }
     };
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape" && !modal) {
-        setSelected(null);
-      }
-    };
     document.addEventListener("keydown", onTab);
-    window.addEventListener("keydown", onKey);
     return () => {
       document.removeEventListener("keydown", onTab);
-      window.removeEventListener("keydown", onKey);
       document.body.style.overflow = previousOverflow;
       document.body.style.overscrollBehavior = previousOverscroll;
       if (previousFocus?.isConnected) previousFocus.focus();
     };
-  }, [modal, Boolean(selected)]);
+  }, [modal]);
   const loadBrands = useCallback(async () => {
     setBrandLoading(true);
     setBrandError("");
@@ -4944,99 +4937,74 @@ export function ResourceManager({ config, onAssignBrand, scopeProductId }: {
         </div>
       )}
       {selected && (
-        <div
-          className="drawer-layer"
-          role="presentation"
-          onMouseDown={closeDetails}
+        <AdminDetailDialog
+          titleId="resource-detail-title"
+          title={isProduct ? "جزئیات قطعه" : `جزئیات ${config.singular}`}
+          subtitle={!isProduct ? `شناسه: ${String(idOf(selected) ?? "—")}` : undefined}
+          closeLabel="بستن جزئیات"
+          onClose={closeDetails}
+          className={isProduct ? "product-detail-dialog" : "resource-detail-dialog"}
+          bodyClassName={isProduct ? "product-detail-modal-body" : "resource-detail-dialog-body"}
+          headerActions={!isProduct && !config.readOnly && config.update ? (
+            <button
+              type="button"
+              className="admin-detail-dialog-action"
+              onClick={() => {
+                const record = selected;
+                closeDetails();
+                void openEdit(record);
+              }}
+              aria-label={`ویرایش ${config.singular}`}
+            >
+              <Pencil size={15} />
+              <span>ویرایش</span>
+            </button>
+          ) : undefined}
+          footer={isProduct ? <div className={editorStyles.detailModalFooter}>
+            <Link className="ghost" href={"/admin/productTools?productId=" + idOf(selected)}>ابزارهای محصول</Link>
+            <button type="button" className="primary" disabled={detailLoading} onClick={() => {
+              const record = selected;
+              closeDetails();
+              void openEdit(record);
+            }}>ویرایش قطعه</button>
+          </div> : undefined}
         >
-          <aside
-            ref={drawerRef}
-            className={`drawer ${isProduct ? "product-detail-drawer " + editorStyles.drawer : ""}`}
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="resource-drawer-title"
-            onMouseDown={(event) => event.stopPropagation()}
-          >
-            <header>
-              <div>
-                <b id="resource-drawer-title">
-                  {isProduct
-                    ? "جزئیات قطعه"
-                    : `جزئیات ${config.singular}`}
-                </b>
-                {!isProduct && <span>شناسه: {String(idOf(selected) ?? "—")}</span>}
+          {isProduct ? <>
+            {detailLoading && (
+              <div className="loading detail-loading">
+                <i />
+                <span>در حال دریافت جزئیات و تصاویر محصول...</span>
               </div>
-              <div className="drawer-header-actions">
-                {!isProduct && !config.readOnly && config.update && (
-                  <button
-                    type="button"
-                    className="drawer-edit-action"
-                    onClick={() => {
-                      const record = selected;
-                      closeDetails();
-                      void openEdit(record);
-                    }}
-                    aria-label={`ویرایش ${config.singular}`}
-                  >
-                    <Pencil size={15} />
-                    <span>ویرایش</span>
-                  </button>
-                )}
-                <button type="button" onClick={closeDetails} aria-label="بستن">
-                  ×
+            )}
+            {detailError && (
+              <div className="product-detail-warning" role="status">
+                <span>{detailError}</span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (selected) void openDetails(selected);
+                  }}
+                  disabled={detailLoading}
+                >
+                  تلاش دوباره
                 </button>
               </div>
-            </header>
-            {isProduct ? <>
-              <div className="product-detail-drawer-body">
-                {detailLoading && (
-                  <div className="loading detail-loading">
-                    <i />
-                    <span>در حال دریافت جزئیات و تصاویر محصول...</span>
-                  </div>
-                )}
-                {detailError && (
-                  <div className="product-detail-warning" role="status">
-                    <span>{detailError}</span>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        if (selected) void openDetails(selected);
-                      }}
-                      disabled={detailLoading}
-                    >
-                      تلاش دوباره
-                    </button>
-                  </div>
-                )}
-                <ProductDetailsPanel
-                  key={String(idOf(selected))}
-                  product={selected}
-                />
-              </div>
-              <footer className={editorStyles.drawerFooter}>
-                <Link className="ghost" href={"/admin/productTools?productId=" + idOf(selected)}>ابزارهای محصول</Link>
-                <button type="button" className="primary" disabled={detailLoading} onClick={() => {
-                  const record = selected;
-                  closeDetails();
-                  void openEdit(record);
-                }}>ویرایش قطعه</button>
-              </footer>
-            </> : config.key === "categories" ? (
-              <CategoryDetailsPanel
-                category={selected}
-                categories={categories}
-              />
-            ) : config.key === "bundles" ? (
-              <div className="bundle-details-panel">
-                <ResourceDetailsPanel record={selected} config={config} />
-                <BundleItemsManager key={`bundle-details-${idOf(selected)}`} bundleId={Number(idOf(selected))} readOnly />
-              </div>
-            ) : (
-              <ResourceDetailsPanel record={selected} config={config} />
             )}
-          </aside>
-        </div>
+            <ProductDetailsPanel
+              key={String(idOf(selected))}
+              product={selected}
+            />
+          </> : config.key === "categories" ? (
+            <CategoryDetailsPanel category={selected} categories={categories} />
+          ) : config.key === "bundles" ? (
+            <div className="bundle-details-panel">
+              <ResourceDetailsPanel record={selected} config={config} />
+              <BundleItemsManager key={`bundle-details-${idOf(selected)}`} bundleId={Number(idOf(selected))} readOnly />
+            </div>
+          ) : (
+            <ResourceDetailsPanel record={selected} config={config} />
+          )}
+        </AdminDetailDialog>
       )}
     </>
   );

@@ -8,7 +8,7 @@ import { tehranDateKey } from '@/lib/tehran-date';
 import { AdminImage } from './AdminImage';
 import { useToast } from './Toast';
 import { useConfirm } from './ConfirmProvider';
-import { useDialogFocus } from '@/hooks/useDialogFocus';
+import { AdminDetailDialog } from './AdminDetailDialog';
 import styles from './Dashboard.module.css';
 
 type Json = Record<string, unknown> | unknown[] | null;
@@ -98,7 +98,6 @@ export function Dashboard() {
     setSelectedTicket(null);
     setTicketReply('');
   };
-  const ticketDialogRef = useDialogFocus<HTMLElement>(Boolean(selectedTicket), () => { void closeTicket(); });
 
   const load = useCallback(async () => {
     const sequence = ++loadSequence.current;
@@ -317,7 +316,20 @@ export function Dashboard() {
             </table>
           </div> : <p className={styles.empty}>{operationsAvailable ? 'سفارش جدیدی وجود ندارد.' : 'دریافت سفارش‌ها انجام نشد.'}</p>}
         </section>
-        {selectedTicket && <div className="drawer-layer" role="presentation" onMouseDown={() => { void closeTicket(); }}><aside ref={ticketDialogRef} tabIndex={-1} className="drawer ticket-drawer" role="dialog" aria-modal="true" aria-labelledby="admin-ticket-title" onMouseDown={event => event.stopPropagation()}><header><div><b id="admin-ticket-title">{get(selectedTicket, 'subject')}</b><span>تیکت #{get(selectedTicket, 'customerTicketId')} · {customerLabel(selectedTicket)}</span></div><button type="button" aria-label="بستن" disabled={ticketBusy} onClick={() => { void closeTicket(); }}><X size={18} /></button></header><div className="ticket-drawer-content"><div className="ticket-toolbar"><select aria-label="وضعیت تیکت" value={get(selectedTicket, 'status')} disabled={ticketBusy} onChange={event => void changeTicketStatus(event.target.value as 'open' | 'answered' | 'closed')}><option value="open">باز</option><option value="answered">پاسخ داده‌شده</option><option value="closed">بسته</option></select></div><div className="ticket-conversation"><article data-support="false"><b>کاربر</b><time>{date(get(selectedTicket, 'createdAt'))}</time><p>{get(selectedTicket, 'message')}</p></article>{(get(selectedTicket, 'replies') || []).map((reply: any) => <article key={get(reply, 'customerTicketReplyId')} data-support={String(Boolean(get(reply, 'isFromSupport')))}><b>{get(reply, 'isFromSupport') ? 'پشتیبانی' : 'کاربر'}</b><time>{date(get(reply, 'createdAt'))}</time><p>{get(reply, 'body')}</p></article>)}</div>{get(selectedTicket, 'status') !== 'closed' && <div className="ticket-reply"><textarea rows={5} value={ticketReply} disabled={ticketBusy} onChange={event => setTicketReply(event.target.value)} placeholder="پاسخ پشتیبانی را بنویسید…"/><button className="primary" type="button" disabled={!ticketReply.trim() || ticketBusy} onClick={() => void sendTicketReply()}><Send size={16} />ارسال پاسخ</button></div>}</div></aside></div>}
+        {selectedTicket && <AdminDetailDialog
+          titleId="admin-ticket-title"
+          title={get(selectedTicket, 'subject')}
+          subtitle={<>تیکت #{get(selectedTicket, 'customerTicketId')} · {customerLabel(selectedTicket)}</>}
+          closeLabel="بستن جزئیات تیکت"
+          closeDisabled={ticketBusy}
+          onClose={() => { void closeTicket(); }}
+          className="ticket-detail-dialog"
+          bodyClassName="ticket-detail-dialog-body"
+        >
+          <div className="ticket-toolbar"><label>وضعیت تیکت<select aria-label="وضعیت تیکت" value={get(selectedTicket, 'status')} disabled={ticketBusy} onChange={event => void changeTicketStatus(event.target.value as 'open' | 'answered' | 'closed')}><option value="open">باز</option><option value="answered">پاسخ داده‌شده</option><option value="closed">بسته</option></select></label></div>
+          <div className="ticket-conversation"><article data-support="false"><b>کاربر</b><time>{date(get(selectedTicket, 'createdAt'))}</time><p>{get(selectedTicket, 'message')}</p></article>{(get(selectedTicket, 'replies') || []).map((reply: any) => <article key={get(reply, 'customerTicketReplyId')} data-support={String(Boolean(get(reply, 'isFromSupport')))}><b>{get(reply, 'isFromSupport') ? 'پشتیبانی' : 'کاربر'}</b><time>{date(get(reply, 'createdAt'))}</time><p>{get(reply, 'body')}</p></article>)}</div>
+          {get(selectedTicket, 'status') !== 'closed' && <div className="ticket-reply"><textarea rows={5} value={ticketReply} disabled={ticketBusy} onChange={event => setTicketReply(event.target.value)} placeholder="پاسخ پشتیبانی را بنویسید…"/><button className="primary" type="button" disabled={!ticketReply.trim() || ticketBusy} onClick={() => void sendTicketReply()}><Send size={16} />ارسال پاسخ</button></div>}
+        </AdminDetailDialog>}
       </>}
     </div>
   );

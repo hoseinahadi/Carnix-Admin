@@ -7,6 +7,7 @@ import './resource-editor.css';
 import './sales-workspaces.css';
 import './accessibility.css';
 import './figma-admin.css';
+import './admin-detail-modals.css';
 import type { Metadata } from 'next';
 import {AuthProvider} from '@/components/AuthProvider';
 import {ToastProvider} from '@/components/Toast';
